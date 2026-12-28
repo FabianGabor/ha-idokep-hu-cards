@@ -108,6 +108,7 @@ Ezek a beállítások mindegyik módban működnek. Mindegyik elhagyható.
 | `hide_land` | A domb elrejtése | `false` |
 | `hide_background` | A kártya hátterének, keretének, árnyékának és lekerekítésének elrejtése | `false` |
 | `hide_source` | Az „Időkép” link elrejtése. Ha elrejted, kérjük, máshol tüntesd fel, hogy az adatok az Időképről származnak | `false` |
+| `hide_animation` | Az ég mozgásának kikapcsolása. Az ég ilyenkor állókép, ez kevesebb energiát fogyaszt | `false` |
 
 A `forecast_type: current` módban az ég a kártya teljes szélességében a mostani napszakot és időjárást mutatja, és magától követi a hajnalt és az alkonyatot. Szekciós nézetben alacsonyabbra is állítható, mint az előrejelzések. Így lehet belőle például egy másik kártya háttere, amelynek az alja beleolvad a mögötte lévő színbe:
 
@@ -129,7 +130,13 @@ hide_alert: true
 
 #### Időjárás az égen
 
-A panoráma mindegyik módban lerajzolja az időjárást: a felhőket, az esőt, a havazást, a ködöt és a szelet is. Esőben szürke felhők borítják az eget, viharban sötét gomolyfelhők tornyosulnak, zivatarban villámlik, jégesőben kis jégkockák hullanak, felhőszakadásban sűrűbb az eső. A porvihar homokszínűre festi az eget; ezt a Home Assistant „rendkívüli” állapotnak nevezi.
+A `current` módban az ég él: gomolyognak a felhők, hull az eső, a hó vagy a jég, viharban pedig a felhők közül csap le a villám. Mind a 15 időjárásnak saját ege van, nappal és éjjel is. A nap és a hold a napkelte és a napnyugta ideje szerint vándorol, a hold a valódi fázisával látszik. Derült vagy gomolyfelhős időben hajnalban és alkonyatkor vörös az ég.
+
+- A mozgó eget a készülék grafikus processzora rajzolja (WebGL 2). Csak akkor dolgozik, amikor a kártya látszik, lassabb eszközön pedig magától csökkenti a kép részletességét.
+- Ha a készülék ezt nem tudja, a kártya egyszerűbb, rajzolt eget mutat.
+- Ha a készüléken be van kapcsolva a mozgás csökkentése, vagy a `hide_animation` értéke `true`, az ég állókép.
+
+Az óránkénti és a napi előrejelzés rajzolt eget használ, mert ott egyszerre többféle időjárás látszik. Viharban sötét gomolyfelhők tornyosulnak, zivatarban villámlik, jégesőben kis jégkockák hullanak, felhőszakadásban sűrűbb az eső. A porvihar homokszínűre festi az eget; ezt a Home Assistant „rendkívüli” állapotnak nevezi.
 
 ### Időkép napi előrejelzés
 

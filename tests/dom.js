@@ -23,6 +23,7 @@ class FakeElement extends EventTarget {
   set innerHTML(html) {
     this.markup = html;
     this.writes = (this.writes ?? 0) + 1;
+    this.sky = null;
     this.scroller = html.includes('class="scroll"') ? new FakeElement() : null;
     this.focusable = Array.from({ length: html.split("tabindex=").length - 1 }, () => {
       const element = new FakeElement();
@@ -36,7 +37,12 @@ class FakeElement extends EventTarget {
   querySelector(selector) {
     if (selector === "ha-card") return (this.card ??= new FakeElement());
     if (selector === ".source") return this.source ?? null;
+    if (selector === ".living > .sky") return (this.sky ??= new FakeElement());
     return this.scroller ?? null;
+  }
+
+  append(node) {
+    node.parentNode = this;
   }
 
   matches(selector) {

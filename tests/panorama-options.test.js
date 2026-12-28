@@ -142,7 +142,7 @@ test("the editor has a switch for every part", () => {
   assert.deepEqual(names.slice(0, 2).flat(), Object.keys(PARTS));
   assert.deepEqual(names[2], [
     ...["min_height", "fade_start", "fade_end"],
-    ...["hide_land", "hide_background", "hide_source"],
+    ...["hide_land", "hide_background", "hide_source", "hide_animation"],
   ]);
 });
 

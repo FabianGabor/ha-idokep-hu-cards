@@ -116,6 +116,32 @@ test("the visual editor changes the card", async ({ page }) => {
   });
 });
 
+test("the living sky runs in a section, and comes back with its view", async ({ page }) => {
+  // There is no graphics card here, which would mean the simpler drawings.
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      return getContext.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    };
+  });
+  const config = { ...configOf("panorama"), forecast_type: "current", hide_animation: true };
+  await open(page, "teszt-elo-eg", [{ ...config, grid_options: { columns: 12, rows: 5 } }]);
+  const canvas = page.locator("idokep-panorama-card canvas.ready");
+  await expect(canvas).toHaveCSS("opacity", "1");
+  const box = await page.locator("idokep-panorama-card .sky").boundingBox();
+  expect(await canvas.boundingBox()).toEqual(box);
+  const path = new URL(page.url()).pathname;
+  const go = (target) =>
+    page.evaluate((to) => {
+      history.pushState(null, "", to);
+      dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    }, target);
+  await go("/profile");
+  await expect(canvas).toHaveCount(0);
+  await go(path);
+  await expect(canvas).toHaveCSS("opacity", "1");
+});
+
 test("the present sky fills a low section and can be set in the editor", async ({ page }) => {
   const config = {
     ...configOf("panorama"),

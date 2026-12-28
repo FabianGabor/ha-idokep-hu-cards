@@ -27,10 +27,13 @@ import {
   weatherIcon,
 } from "./html.js";
 import { pageText } from "./i18n.js";
+import { hasScene, sceneOf } from "./sky-scenes.js";
+import { LivingSky } from "./sky.js";
 import { bolt, gusts, iceCube, WEATHER_STYLES } from "./weather.js";
 
 /** @import { CardConfig, Day, GridOptions, Hour } from "./types.js" */
 /** @import { Location } from "./location.js" */
+/** @import { PresentSky } from "./sky-scenes.js" */
 
 const MIN_HOURS = 6;
 const MAX_HOURS = 36;
@@ -60,7 +63,7 @@ const FORECAST_OPTIONS = [
   "hide_times",
 ];
 /** Options for the look of the card, with every kind of forecast. */
-const LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source"];
+const LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source", "hide_animation"];
 const MINUTE = 6e4;
 const HOUR = 36e5;
 const DAY = 24 * HOUR;
@@ -76,6 +79,8 @@ const ROW_HEIGHT = 56;
 const ROW_GAP = 8;
 /** The least height of the present sky in a section: two rows. */
 const PRESENT_MIN_HEIGHT = 2 * ROW_HEIGHT + ROW_GAP;
+/** After so many losses of the graphics card the sky is drawn without it. */
+const MAX_SKY_LOSSES = 3;
 /** Seconds after which every animation of the sky is at its start again. */
 const ANIMATION_CYCLE = 10080;
 /** Widths in pixels: a narrower card scrolls, in a wider one everything grows. */
@@ -396,10 +401,15 @@ function lightning(timeline, random) {
   return html;
 }
 
-function moon(time, position, opacity) {
+/** 0 at the new moon, 0.5 when it is full. */
+function moonPhase(time) {
   const lunation = 29.530588;
   const newMoon = Date.UTC(2000, 0, 6, 18, 14);
-  const phase = ((((time - newMoon) / DAY / lunation) % 1) + 1) % 1;
+  return ((((time - newMoon) / DAY / lunation) % 1) + 1) % 1;
+}
+
+function moon(time, position, opacity) {
+  const phase = moonPhase(time);
   const cosine = Math.cos(2 * Math.PI * phase);
   const waxing = phase < 0.5;
   const radius = 24;
@@ -863,15 +873,49 @@ const FOG = "<i></i><i></i><i></i>";
 const sunOf = (location) =>
   new Sun(location.state(location.sensor("sunrise")), location.state(location.sensor("sunset")));
 
+const skyTime = (now) => Math.floor(now / SKY_STEP) * SKY_STEP;
+
+/**
+ * What the living sky has to show now, or null if the weather is unknown.
+ *
+ * @param {Location} location
+ * @param {number} now
+ * @returns {PresentSky | null}
+ */
+export function presentSky(location, now) {
+  const condition = location.state(location.weather);
+  if (!hasScene(condition)) return null;
+  const time = skyTime(now);
+  const sun = sunOf(location).around(time);
+  const minutes = new Present(condition, time).sunMinutes(0, sun);
+  const present = { condition, darkness: darkness(minutes), warmth: 0, sun: [0, 0], sunlight: 0 };
+  // Nobody knows where the sun and the moon are without the times of the sunrise and sunset.
+  if (!sun.known) return { ...present, moon: null };
+  const dayLength = sun.set - sun.rise;
+  const elapsed = time - sun.rise;
+  // Shortly before the sunrise it is below the horizon on the left, not on the right.
+  const isMorning = elapsed > (dayLength + DAY) / 2;
+  const day = (isMorning ? elapsed - DAY : elapsed) / dayLength;
+  const night = (elapsed - dayLength) / (DAY - dayLength);
+  return {
+    ...present,
+    warmth: clamp(1 - Math.abs(minutes) / 75, 0, 1),
+    sun: [0.1 + 0.8 * day, 0.45 + 0.35 * (1 - (2 * day - 1) ** 2)],
+    sunlight: clamp((minutes + 8) / 16, 0, 1),
+    moon: [0.1 + 0.8 * clamp(night, 0, 1), 0.8, moonPhase(time)],
+  };
+}
+
 /**
  * Only the present sky, the same over the whole width.
  *
  * @param {Location} location
  * @param {CardConfig} config
  * @param {number} now
+ * @param {boolean} living whether the living sky will be put into it
  */
-function renderPresent(location, config, now) {
-  const time = Math.floor(now / SKY_STEP) * SKY_STEP;
+function renderPresent(location, config, now, living) {
+  const time = skyTime(now);
   const sun = sunOf(location).around(time);
   const condition = location.state(location.weather);
   const present = new Present(condition, time);
@@ -879,7 +923,7 @@ function renderPresent(location, config, now) {
   const layer = (...args) => weatherLayer(present, condition, ...args);
   let weather = "";
   // Stars or a bright sun would tell that the sky is clear.
-  if (condition) {
+  if (condition && !living) {
     const light = presentLight(present, sun);
     weather = stars(present, sun, random, light.moons) + light.html;
     weather += weatherLayers(present, sun, condition, gusts(16, 45, random));
@@ -897,9 +941,10 @@ function renderPresent(location, config, now) {
       weather += bolt(74, random, 0.7) + bolt(33, random);
     }
   }
-  return `<div class="panorama current${landClass(config)}">
+  const fog = living ? "" : layer("fog", oneOf(["fog"]), FOG);
+  return `<div class="panorama current${living ? " living" : ""}${landClass(config)}">
 <div class="sky"${fadeStyle(config)}>${skyGradients(present, sun)}${weather}</div>
-${config.hide_land ? "" : flatLand()}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}
+${config.hide_land ? "" : flatLand()}${fadeFog(fog, config)}
 ${currentWeather(location, config)}</div>`;
 }
 
@@ -908,8 +953,8 @@ ${currentWeather(location, config)}</div>`;
  * @param {{ hourly?: Hour[], daily?: Day[] }} forecasts
  * @param {CardConfig} config
  */
-export function renderPanorama(location, forecasts, config, now = Date.now()) {
-  if (forecastType(config) === "current") return renderPresent(location, config, now);
+export function renderPanorama(location, forecasts, config, now = Date.now(), living = false) {
+  if (forecastType(config) === "current") return renderPresent(location, config, now, living);
   const isDaily = forecastType(config) === "daily";
   const hours = (forecasts.hourly ?? [])
     .filter((hour) => Date.parse(hour.datetime) > now - HOUR)
@@ -958,6 +1003,9 @@ const switches = (name, options, fields = []) => ({
 export class IdokepPanoramaCard extends IdokepCard {
   /** @type {ReturnType<typeof setInterval> | undefined} */
   _clock;
+  /** @type {LivingSky | undefined} */
+  _sky;
+  _skyLosses = 0;
 
   static key = "panorama";
   static cardSize = 11;
@@ -1019,6 +1067,7 @@ export class IdokepPanoramaCard extends IdokepCard {
     super.setConfig(config);
     this.toggleAttribute("current", this._isPresent);
     this.toggleAttribute("no-background", Boolean(config.hide_background));
+    this.toggleAttribute("still", Boolean(config.hide_animation));
     const height = config.min_height;
     if (height === undefined) this.style.removeProperty("--panorama-min-height");
     else this.style.setProperty("--panorama-min-height", `${height}px`);
@@ -1047,6 +1096,7 @@ export class IdokepPanoramaCard extends IdokepCard {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._stopClock();
+    this._stopSky();
   }
 
   _stopClock() {
@@ -1059,9 +1109,43 @@ export class IdokepPanoramaCard extends IdokepCard {
   }
 
   connectedCallback() {
+    this._skyLosses = 0;
     super.connectedCallback();
     // The animations start again when the card is put back on the page.
     if (this._card) this._setPhase();
+  }
+
+  _render() {
+    const ready = this.isConnected && this._hass && this._locations.length && this._isPresent;
+    const present = ready ? presentSky(this.location, Date.now()) : null;
+    if (present) this._startSky();
+    else this._stopSky();
+    super._render();
+    if (!this._sky) return;
+    // The canvas is not in the markup, so it has to be put back into a new one.
+    const { canvas } = this._sky;
+    const place = this._card.querySelector(".living > .sky");
+    if (canvas.parentNode !== place) place?.append(canvas);
+    this._sky.show(present.condition, sceneOf(present), Boolean(this._config.hide_animation));
+  }
+
+  _startSky() {
+    if (this._sky || this._skyLosses >= MAX_SKY_LOSSES) return;
+    try {
+      this._sky = new LivingSky(() => {
+        this._sky = undefined;
+        this._skyLosses += 1;
+        this._render();
+      });
+    } catch {
+      // The drawings are there for browsers and devices that can't do it.
+      this._skyLosses = MAX_SKY_LOSSES;
+    }
+  }
+
+  _stopSky() {
+    this._sky?.destroy();
+    this._sky = undefined;
   }
 
   _replaceContent(html) {
@@ -1080,7 +1164,8 @@ export class IdokepPanoramaCard extends IdokepCard {
   }
 
   content() {
-    return renderPanorama(this.location, this._forecasts, this._config);
+    const living = Boolean(this._sky);
+    return renderPanorama(this.location, this._forecasts, this._config, Date.now(), living);
   }
 
   _createRoot() {
@@ -1125,6 +1210,11 @@ ${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%
 .layer2 { fill-opacity: .55; }
 .ridge { fill: none; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .fade, .fog { pointer-events: none; }
+.sky > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
+.sky > canvas.ready { opacity: 1; }
+/* The clouds behind the texts can be white. */
+.living .now { text-shadow: 0 0 3px rgba(8,28,44,.55), 0 1px 14px rgba(8,28,44,.6); }
+:host([still]) .panorama :is(i, div) { animation: none; }
 .fog > i { inset: auto -4%; height: 26%; background: linear-gradient(transparent, rgba(235,243,246,.9) 50%, transparent); -webkit-mask: var(--texture) 0 0 / 1300px 260px; mask: var(--texture) 0 0 / 1300px 260px; }
 .fog > i:nth-child(1) { top: 40%; opacity: .75; }
 .fog > i:nth-child(2) { top: 52%; height: 30%; -webkit-mask: none; mask: none; opacity: .55; }
