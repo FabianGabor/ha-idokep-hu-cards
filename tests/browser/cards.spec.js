@@ -511,7 +511,9 @@ for (const [width, height] of [
 
 /** The colors of the page at the given points of the box, as [red, green, blue]. */
 async function colorsOf(page, points) {
-  const image = (await page.locator("#box").screenshot()).toString("base64");
+  // One pixel of the picture is one CSS pixel, on a high-density screen too.
+  const picture = await page.locator("#box").screenshot({ scale: "css" });
+  const image = picture.toString("base64");
   return page.evaluate(
     async ([data, places]) => {
       const bitmap = await createImageBitmap(
