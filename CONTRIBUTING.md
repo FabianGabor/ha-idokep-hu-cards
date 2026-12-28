@@ -35,4 +35,4 @@ A Home Assistant verzióját a `HA_VERSION` változó adja meg, például `HA_VE
 
 ## Kiadás
 
-Kiadás csak a kézzel indított **Kiadás** workflow-val készül. A verzió `ÉÉÉÉ.H.N`, ahogy az integrációnál; a `package.json` verzióját kézzel ne módosítsd.
+Kiadás csak a kézzel indított **Kiadás** workflow-val készül. A verzió `ÉÉÉÉ.H.N`, ahogy az integrációnál; a `package.json` verzióját kézzel ne módosítsd. A workflow csak olyan commitból ad ki, amelyen a CI minden ellenőrzése sikeres volt.
