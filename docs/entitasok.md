@@ -9,7 +9,7 @@ A beállításban csak a helyszín `weather` entitása szerepel. A többit a ká
 - **Integráció:** `idokep_hu` vagy `idokep` (a nyilvántartás `platform` mezője). Ha mindkettő jelen van, az `idokep_hu` helyszíneit ajánlják fel előbb.
 - **Helyszín:** az az eszköz, amelyhez a `weather` entitás tartozik.
 - **Szenzorok:** a helyszín eszközének entitásai a típusuk és a fordítási kulcsuk (`translation_key`) alapján.
-- **Állomások:** ugyanannak a konfigurációs bejegyzésnek azok a további eszközei, amelyeknek van `station_measured_at` szenzoruk. A választómezőben az eszköz modellje `Weather station`.
+- **Állomások:** ugyanannak a konfigurációs bejegyzésnek azok a további eszközei, amelyeknek van `temperature` vagy `station_` kezdetű szenzoruk. A választómezőben az eszköz modellje `Weather station`.
 - **Nevek:** az eszköz neve, az elejéről az „Időkép” szó, az állomásoknál a végéről a zárójeles felhasználónév nélkül.
 
 ## Időjárás (`weather`)

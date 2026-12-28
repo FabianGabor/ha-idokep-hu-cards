@@ -145,6 +145,34 @@ test("panorama gives high temperatures room above, low ones below", () => {
   assert.ok(y.every((value) => value > 40 && value < 85));
 });
 
+test("an hour without a temperature is on the line between its neighbours", () => {
+  const temperatures = [undefined, 0, undefined, undefined, 9, undefined];
+  const html = panorama(hourly(6, (i) => ({ temperature: temperatures[i] })));
+  const y = [...html.matchAll(/--y:([\d.]+)%/g)].map(([, value]) => Number(value));
+  assert.deepEqual(y, [76, 76, 68, 60, 52, 52]);
+  assert.ok(html.includes('class="ridge"'));
+  // No number and no dot for a value that Időkép doesn't have.
+  assert.equal(count(html, " unknown"), 4);
+  assert.equal(count(html, '<div class="degrees"></div>'), 4);
+  assert.ok(!html.includes("NaN"));
+});
+
+test("texts near the right edge of the panorama are not cut off", () => {
+  const dayNames = (start, length) => {
+    const hours = hourly(length).map((hour, index) => ({
+      ...hour,
+      datetime: new Date(Date.parse(start) + index * 36e5).toISOString(),
+    }));
+    return [...panorama(hours, createHass(), Date.parse(start)).matchAll(/class="day".*?>(.*?)</g)];
+  };
+  // Midnight is 23:00 in UTC.
+  assert.equal(dayNames("2026-12-18T20:00:00Z", 7).length, 1);
+  assert.equal(dayNames("2026-12-18T20:00:00Z", 6).length, 0);
+  const hass = withState(createHass(), "sensor.a2", "2026-12-18T20:00:00Z");
+  assert.match(panorama(hourly(12), hass), /class="sun-label" .*Napnyugta 21:00/);
+  assert.match(panorama(hourly(7), hass), /class="sun-label before" .*Napnyugta 21:00/);
+});
+
 test("panorama copes with a flat temperature and extreme wind", () => {
   const html = panorama(hourly(12, () => ({ temperature: 0, wind_speed: 160, wind_bearing: 0 })));
   assert.ok(html.includes("rotate(180deg) scale(1.70)"));
@@ -270,6 +298,104 @@ test("a station without values shows dashes and its compass has no needle", () =
   assert.ok(html.includes('aria-label="szélirány: –"'));
   assert.ok(!html.includes("needle"));
   assert.ok(!html.includes("<sup>"));
+});
+
+test("an unavailable observation is not reported as none", () => {
+  const observation = (state) => {
+    const hass = withState(createHass(), "sensor.a7", state, { place: undefined });
+    return renderSummary(at(hass), { items: ["observation"] });
+  };
+  assert.match(observation("unavailable"), /most nem elérhető/);
+  assert.match(observation("unknown"), /nincs közeli észlelés/);
+  const hass = createHass();
+  delete hass.states["sensor.a7"];
+  assert.match(renderSummary(at(hass), { items: ["observation"] }), /most nem elérhető/);
+});
+
+test("stations stay when their measuring time is disabled", () => {
+  const without = (hass, ...ids) => {
+    for (const id of ids) {
+      delete hass.states[id];
+      delete hass.entities[id];
+    }
+    return hass;
+  };
+  const show = (hass) => renderStations(at(hass), {}, NOW);
+  assert.match(show(without(createHass({ stations: 1 }), "sensor.s1_m")), /1,5<sup>/);
+  const both = show(without(createHass({ stations: 2 }), "sensor.s1_m"));
+  assert.match(both, /2,5<sup>/);
+  assert.match(both, /Hely 1<\/b><span>1,5 °C<\/span>/);
+  // One station has no sensor left: the common sensors still have the freshest values.
+  const one = without(createHass({ stations: 2 }), "sensor.s1_m", "sensor.s1_t", "sensor.s1_h");
+  assert.equal(at(one).stations.length, 1);
+  assert.match(show(one), /2,5<sup>/);
+  // Without the common sensors a single station shows its own ones.
+  assert.match(show(without(createHass({ stations: 1 }), "sensor.s1_t")), /80 <small>%/);
+});
+
+test("a measurement of yesterday has the name of its day", () => {
+  const show = (now) => renderStations(at(createHass({ stations: 2 })), {}, Date.parse(now));
+  assert.ok(show("2026-12-18T22:59:00Z").includes("Mérve: 17:20"));
+  // Midnight in Budapest, not in UTC.
+  assert.ok(show("2026-12-18T23:00:00Z").includes("Mérve: péntek 17:20"));
+});
+
+test("the compass has its letters and a tick every 15 degrees", () => {
+  const html = renderStations(at(createHass({ stations: 2 })), {}, NOW);
+  assert.deepEqual(
+    [...html.matchAll(/<text x="(-?\d+)" y="(-?\d+)">(\S+?)</g)].map((match) => match.slice(1)),
+    [
+      ["0", "-50", "É"],
+      ["54", "4", "K"],
+      ["0", "58", "D"],
+      ["-54", "4", "Ny"],
+    ],
+  );
+  const ticks = [...html.matchAll(/V(-\d+)" transform="rotate\((\d+)\)"/g)];
+  assert.deepEqual(
+    ticks.map(([, , angle]) => Number(angle)),
+    Array.from({ length: 24 }, (_, index) => index * 15),
+  );
+  assert.equal(ticks.filter(([, end]) => end === "-38").length, 4, "the main directions");
+});
+
+test("the stations card starts with a location that has a station", () => {
+  const card = customElements.get("idokep-stations-card");
+  const hass = createHass({ stations: 1 });
+  hass.states["weather.aaa"] = hass.states[WEATHER];
+  hass.entities["weather.aaa"] = { entity_id: "weather.aaa", platform: "idokep_hu" };
+  assert.deepEqual(card.getStubConfig(hass), { entity: WEATHER });
+  const none = createHass();
+  assert.deepEqual(card.getStubConfig(none), { entity: WEATHER });
+});
+
+test("the tooltip of a day has everything the column shows", () => {
+  const html = renderDaily(
+    at(createHass()),
+    daily(2, (i) => ({ precipitation: i * 1.25 })),
+    {},
+  );
+  const titles = [...html.matchAll(/title="(.*?)"/g)].map(([, title]) => title);
+  assert.match(titles[0], /^december 18\., péntek, .*5°, −1°, Köd$/);
+  assert.match(titles[1], /^december 19\., szombat, .*5°, −1°, 1,3 mm$/);
+  assert.equal(count(html, 'style="height:'), 1, "no bar for a dry day");
+});
+
+test("a single remaining alert sensor is enough for the alerts card", () => {
+  for (const kept of ["binary_sensor.level_red", "sensor.type_fog"]) {
+    const hass = createHass();
+    for (const id of Object.keys(hass.entities)) {
+      if (/level_|type_|\.b2$/.test(id) && id !== kept) {
+        delete hass.entities[id];
+        delete hass.states[id];
+      }
+    }
+    const html = renderAlerts(at(hass), {});
+    assert.ok(!html.includes("nincs riasztásszenzor"), kept);
+    assert.equal(count(html, "<strong>Nincs</strong>"), 1, kept);
+    assert.equal(count(html, 'class="type"'), kept.includes("fog") ? 1 : 0);
+    assert.equal(count(html, "<strong>–</strong>"), kept.includes("red") ? 2 : 3, "not known");
+  }
 });
 
 test("user-made names and texts of Időkép never become markup", () => {

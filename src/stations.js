@@ -24,12 +24,12 @@ const STATION_KEYS = {
  * Return a function that finds the entity of a value.
  *
  * With several stations the location has common sensors, which switch to a station
- * with fresh data. With a single one, or a chosen one, its own sensors are used.
+ * with fresh data. Without them, or for a chosen station, its own sensors are used.
  */
 function source(location, deviceId) {
   const station = deviceId
     ? location.stations.find((item) => item.deviceId === deviceId)
-    : location.stations.length === 1 && location.stations[0];
+    : !location.hasCommonSensors && location.stations.length === 1 && location.stations[0];
   if (station) return (key) => station.entities[`sensor.${STATION_KEYS[key]}`];
   return (key) => location.sensor(`measured_${key}`);
 }
@@ -49,13 +49,13 @@ function compass(location, entity) {
   return `<svg class="compass" viewBox="-60 -60 120 120" aria-label="${escapeHtml(label.join(": "))}"${opens(entity)}><g class="ticks">${ticks.join("")}</g>${letter("n", 0, -50)}${letter("e", 54, 4)}${letter("s", 0, 58)}${letter("w", -54, 4)}${needle}</svg>`;
 }
 
-function stationRow(location, station, shown) {
+function stationRow(location, station, shown, now) {
   const time = station.entities["sensor.station_measured_at"];
   const measuredAt = location.state(time);
   const temperature = location.formatted(station.entities["sensor.temperature"]);
   const text = [
     temperature,
-    measuredAt && location.t("station.measured", { time: location.time(measuredAt) }),
+    measuredAt && location.t("station.measured", { time: location.timeOfDay(measuredAt, now) }),
   ].filter(Boolean);
   return `<li><div${opens(time)}><b>${escapeHtml(station.name)}</b><span>${escapeHtml(text.join(", ") || location.t("station.stale"))}</span>${shown ? `<em>${escapeHtml(location.t("station.shown"))}</em>` : ""}</div></li>`;
 }
@@ -64,7 +64,7 @@ function stationRow(location, station, shown) {
  * @param {Location} location
  * @param {CardConfig} config
  */
-export function renderStations(location, config) {
+export function renderStations(location, config, now = Date.now()) {
   if (!location.stations.length) {
     return `<div class="empty">${escapeHtml(location.t("station.none"))}</div>`;
   }
@@ -87,7 +87,7 @@ export function renderStations(location, config) {
   const list =
     config.hide_stations || location.stations.length < 2
       ? ""
-      : `<ul>${location.stations.map((station) => stationRow(location, station, isShown(station))).join("")}</ul>`;
+      : `<ul>${location.stations.map((station) => stationRow(location, station, isShown(station), now)).join("")}</ul>`;
   return `<div class="measurements">${main}
 <div>${measure("humidity")}${measure("pressure")}</div>
 <div class="wind">${compass(location, entityOf("wind_bearing"))}<div>${measure("wind_speed")}${measure("wind_gust")}</div></div>
@@ -101,7 +101,7 @@ export class IdokepStationsCard extends IdokepCard {
   static getStubConfig(hass) {
     // Prefer a location that has a station.
     const station = Object.values(hass.entities ?? {}).find(
-      (entry) => isIdokep(entry) && entry.translation_key === "station_measured_at",
+      (entry) => isIdokep(entry) && /^station_/.test(entry.translation_key),
     );
     const entity = station && weatherOf(hass, station.entity_id);
     return entity ? { entity } : super.getStubConfig(hass);

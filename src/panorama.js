@@ -267,22 +267,36 @@ function sunLabels(location, timeline, sun) {
     .filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR)
     .map(
       ([key, time]) =>
-        `<div class="sun-label" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(`${location.t(key)} ${location.time(time)}`)}</span></div>`,
+        // Near the right edge the text is before the line, otherwise it would be cut off.
+        `<div class="sun-label${time > timeline.end - 5 * HOUR ? " before" : ""}" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(`${location.t(key)} ${location.time(time)}`)}</span></div>`,
     )
     .join("");
 }
 
-/** Vertical position (in %) of temperatures, or null when some are missing. */
-function temperatureScale(hours) {
-  const values = hours.map((hour) => hour.temperature);
-  if (!values.every(isNumber)) return null;
+/** Height (in %) of the middle of the temperature curve. */
+const MIDDLE = 64;
+
+/**
+ * Vertical position (in %) of every hour on the temperature curve.
+ *
+ * An hour without a temperature is on the line between its neighbours; without any
+ * temperature the ground is flat.
+ */
+function curveHeights(hours) {
+  const known = hours.flatMap((hour, index) => (isNumber(hour.temperature) ? [index] : []));
+  if (!known.length) return hours.map(() => MIDDLE);
+  const values = known.map((index) => hours[index].temperature);
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const middle = (low + high) / 2;
   const range = Math.max(high - low, 7);
-  const scale = (value) => 64 - ((value - middle) / range) * 24;
-  scale.middle = scale(middle);
-  return scale;
+  return hours.map((_, index) => {
+    const before = known.findLast((item) => item <= index) ?? known[0];
+    const after = known.find((item) => item >= index) ?? known.at(-1);
+    const [from, to] = [hours[before].temperature, hours[after].temperature];
+    const value =
+      after > before ? from + ((to - from) * (index - before)) / (after - before) : from;
+    return MIDDLE - ((value - (low + high) / 2) / range) * 24;
+  });
 }
 
 /** A smooth curve through the points, in SVG path syntax. */
@@ -301,12 +315,11 @@ function curve(points) {
   return path;
 }
 
-function land(timeline, scale) {
-  if (!scale) return "";
+function land(timeline, heights) {
   const ridge = (layer) =>
-    timeline.hours.map((hour, index) => [
+    heights.map((height, index) => [
       timeline.column(index + 0.5) * 10,
-      scale.middle + (scale(hour.temperature) - scale.middle) * (1 - layer * 0.22) + layer * 7,
+      MIDDLE + (height - MIDDLE) * (1 - layer * 0.22) + layer * 7,
     ]);
   const layers = [0, 1, 2, 3].map((layer) => {
     const points = ridge(layer);
@@ -319,7 +332,10 @@ function land(timeline, scale) {
     return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
   });
   const top = ridge(0);
-  return `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}<path class="ridge" d="${curve([...top, [1000, top.at(-1)[1]]])}"/></svg>`;
+  const line = timeline.hours.some((hour) => isNumber(hour.temperature))
+    ? `<path class="ridge" d="${curve([...top, [1000, top.at(-1)[1]]])}"/>`
+    : "";
+  return `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line}</svg>`;
 }
 
 /** The words of Időkép for the wind, once for neighbouring hours that share them. */
@@ -343,7 +359,7 @@ function windTexts(timeline) {
 /** Height of a precipitation bar in pixels. */
 const barHeight = (probability) => Math.round(probability * 0.62);
 
-function hourColumn(location, timeline, scale, hour, index) {
+function hourColumn(location, timeline, height, hour, index) {
   const { datetime, precipitation_probability: chance, wind_speed: wind } = hour;
   const labelled = location.hour(datetime) % 3 === 0;
   const unit = (name) => location.attribute(location.weather, name) ?? "";
@@ -358,9 +374,8 @@ function hourColumn(location, timeline, scale, hour, index) {
     hour.precipitation && `${location.number(hour.precipitation)} ${unit("precipitation_unit")}`,
   ].filter(Boolean);
   const heading = [title, temperature].filter(Boolean).join(", ");
-  const top = scale && temperature ? scale(hour.temperature) : 60;
   // Low on the card the details open upwards, otherwise they would be cut off.
-  const side = top > 55 ? " up" : "";
+  const side = height > 55 ? " up" : "";
   const edge = index < 4 ? " first" : index > timeline.count - 5 ? " last" : "";
   const bar =
     chance >= 5
@@ -369,19 +384,19 @@ function hourColumn(location, timeline, scale, hour, index) {
   const arrow = isNumber(hour.wind_bearing)
     ? `<svg viewBox="-8 -8 16 16" style="transform:rotate(${hour.wind_bearing + 180}deg) scale(${isNumber(wind) ? Math.min(1.7, 0.8 + wind / 40).toFixed(2) : 1})"><path d="M0 -6.5L4 5L0 2.6L-4 5Z"/></svg>`
     : "";
-  return `<div class="hour${labelled ? " labelled" : ""}${edge}${side}" tabindex="${index ? -1 : 0}" role="img" aria-label="${escapeHtml([heading, ...details].join(", "))}" style="--y:${top.toFixed(1)}%"><div class="degrees">${temperature}</div>
+  return `<div class="hour${labelled ? " labelled" : ""}${temperature ? "" : " unknown"}${edge}${side}" tabindex="${index ? -1 : 0}" role="img" aria-label="${escapeHtml([heading, ...details].join(", "))}" style="--y:${height.toFixed(1)}%"><div class="degrees">${temperature}</div>
 <div class="tip"><strong>${escapeHtml(heading)}</strong>${details.map((text) => `<span>${escapeHtml(text)}</span>`).join("")}</div>${bar}
 <div class="axis"><div class="arrow">${arrow}</div><div class="speed">${labelled && isNumber(wind) ? Math.round(wind) : ""}</div><div class="time">${labelled ? escapeHtml(location.date(datetime, { hour: "numeric" })) : ""}</div></div></div>`;
 }
 
-/** The name of the day at every midnight, above the precipitation bars. */
+/** The name of the day at every midnight, above the precipitation bars, if there is room for it. */
 function dayLabels(location, timeline) {
   const { hours } = timeline;
   const day = (hour) =>
     location.date(hour.datetime, { year: "numeric", month: "numeric", day: "numeric" });
   return hours
     .map((hour, index) => {
-      if (!index || day(hour) === day(hours[index - 1])) return "";
+      if (!index || index > hours.length - 4 || day(hour) === day(hours[index - 1])) return "";
       const chance = Math.max(
         ...hours.slice(index, index + 3).map((item) => item.precipitation_probability ?? 0),
       );
@@ -423,7 +438,7 @@ export function renderPanorama(location, forecast, config, now = Date.now()) {
     location.state(location.sensor("sunset")),
   );
   const random = randomNumbers();
-  const scale = temperatureScale(hours);
+  const heights = curveHeights(hours);
   const condition = location.state(location.weather);
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
   const clouds = `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
@@ -434,9 +449,9 @@ export function renderPanorama(location, forecast, config, now = Date.now()) {
   return `<div class="scroll"><div class="panorama" style="min-width:${Math.round(timeline.columns * COLUMN_WIDTH)}px">
 <div class="sky">${skyGradients(timeline, sun)}${twilight(timeline, sun)}${stars(timeline, sun, random)}${sunAndMoon(timeline, sun)}
 ${layer("clouds", cloudiness, clouds)}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
-${land(timeline, scale)}${layer("fog", oneOf(["fog"]), "<i></i><i></i><i></i>")}${sunLabels(location, timeline, sun)}
+${land(timeline, heights)}${layer("fog", oneOf(["fog"]), "<i></i><i></i><i></i>")}${sunLabels(location, timeline, sun)}
 <div class="winds">${windTexts(timeline)}</div>${wind}${dayLabels(location, timeline)}
-<div class="hours" style="left:${timeline.column(0).toFixed(2)}%">${hours.map((hour, index) => hourColumn(location, timeline, scale, hour, index)).join("")}</div>
+<div class="hours" style="left:${timeline.column(0).toFixed(2)}%">${hours.map((hour, index) => hourColumn(location, timeline, heights[index], hour, index)).join("")}</div>
 ${current}</div></div>`;
 }
 
@@ -510,11 +525,13 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .fog > i:nth-child(3) { top: 60%; height: 28%; -webkit-mask-position: 500px 0; mask-position: 500px 0; opacity: .9; }
 .sun-label { position: absolute; top: 16%; width: 1px; height: 28%; background: linear-gradient(transparent, rgba(255,255,255,.7)); }
 .sun-label span { position: absolute; left: 8px; bottom: 0; white-space: nowrap; font-size: 14px; font-weight: 500; text-shadow: 0 1px 8px rgba(10,30,50,.5); }
+.sun-label.before span { left: auto; right: 8px; }
 .hours { position: absolute; inset: 0; display: flex; }
 .hour { position: relative; flex: 1; outline-offset: -3px; }
 .degrees { position: absolute; left: 50%; top: calc(var(--y) - 34px); transform: translateX(-50%); font-size: 18px; font-weight: 600; opacity: 0; text-shadow: 0 1px 8px rgba(8,28,44,.55); }
 .hour::before { content: ""; position: absolute; left: 50%; top: var(--y); width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; opacity: 0; }
 .hour:is(.labelled, :hover, :focus) .degrees, .hour:is(.labelled, :hover, :focus)::before { opacity: 1; }
+.unknown::before { display: none; }
 .hour:is(:hover, :focus)::after { content: ""; position: absolute; left: 50%; top: var(--y); bottom: 9%; border-left: 1px solid var(--ink); opacity: .5; }
 .tip { position: absolute; z-index: 4; left: 50%; top: calc(var(--y) + 14px); transform: translateX(-50%); display: none; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: var(--ground); font-size: 14px; line-height: 1.35; white-space: nowrap; pointer-events: none; }
 .up .tip { top: auto; bottom: calc(100% - var(--y) + 38px); }
@@ -535,7 +552,7 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .now { position: absolute; left: 20px; top: 18px; max-width: 230px; pointer-events: none; text-shadow: 0 1px 18px rgba(8,34,54,.45); }
 .now [data-entity] { pointer-events: auto; }
 .name { font-size: 26px; font-weight: 600; line-height: 1.2; }
-.temperature { width: max-content; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
+.temperature { width: max-content; font-size: 84px; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
 .temperature sup { font-size: .55em; line-height: 0; vertical-align: .52em; }
 .now .condition { margin-top: 6px; font-size: 22px; font-weight: 600; line-height: 1.25; }
 .now .forecast { margin-top: 3px; font-size: 15px; line-height: 1.35; }

@@ -37,9 +37,9 @@ export const hourly = () =>
 
 function createHass(options) {
   let hass = data.createHass({ stations: 2, ...options });
-  for (const id of ["sensor.a1", "sensor.a2"]) {
-    hass = data.withState(hass, id, move(hass.states[id].state));
-  }
+  // Sunrise and sunset of today, whatever the time is.
+  hass = data.withState(hass, "sensor.a1", new Date(new Date().setHours(7, 30, 0)).toISOString());
+  hass = data.withState(hass, "sensor.a2", new Date(new Date().setHours(16, 1, 0)).toISOString());
   const red = { alerts: [{ level: "red", description: "Piros figyelmeztetés viharos szélre" }] };
   hass = data.withState(hass, "binary_sensor.b2", "on", red);
   hass = data.withState(hass, "binary_sensor.level_red", "on", red);
@@ -69,5 +69,6 @@ globalThis.show = async (key, config = {}, options = {}) => {
 globalThis.change = (card, ...args) => {
   card.hass = data.withState(card.hass, ...args);
 };
+globalThis.hourly = hourly;
 globalThis.WEATHER = data.WEATHER;
 globalThis.ready = true;

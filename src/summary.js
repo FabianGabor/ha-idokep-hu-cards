@@ -31,7 +31,12 @@ const ITEMS = {
     const entity = location.sensor("nearest_observation");
     const attribute = (name) => location.attribute(entity, name);
     const place = attribute("place");
-    if (!place) return { entity, value: null, label: location.t("observation.none") };
+    if (!place) {
+      // The integration says "unknown" when there is no observation nearby.
+      const none = location.stateObj(entity)?.state === "unknown";
+      const label = location.t(none ? "observation.none" : "observation.unavailable");
+      return { entity, value: null, label };
+    }
     const temperature = attribute("temperature");
     return {
       entity,

@@ -118,6 +118,7 @@ var HU = {
   "item.no_entity": "{name}: a szenzor hiányzik vagy le van tiltva",
   "option.storm": "Vihar a következő órában",
   "observation.none": "nincs közeli észlelés",
+  "observation.unavailable": "a legközelebbi észlelés most nem elérhető",
   "storm.on": "Vihar jöhet",
   "storm.off": "Nem lesz vihar",
   "station.none": "Ehhez a helyszínhez nincs időjárás-állomás.",
@@ -218,6 +219,7 @@ var EN = {
   "item.no_entity": "{name}: the sensor is missing or disabled",
   "option.storm": "Storm in the next hour",
   "observation.none": "no observation nearby",
+  "observation.unavailable": "the nearest observation is not available now",
   "storm.on": "Storm possible",
   "storm.off": "No storm",
   "station.none": "This location has no weather station.",
@@ -251,6 +253,7 @@ var pageText = (key, values) => translate(pageLanguage(), key, values);
 
 // src/location.js
 var UNKNOWN_STATES = ["unknown", "unavailable"];
+var STATION_SENSOR = /^sensor\.(temperature$|station_)/;
 var DEVICE_PREFIX = /^Időkép\s+/;
 var DOMAINS = ["idokep_hu", "idokep"];
 var isIdokep = (entry) => DOMAINS.includes(entry?.platform);
@@ -317,6 +320,10 @@ var Location = class {
   binarySensor(key) {
     return this._entities[`binary_sensor.${key}`];
   }
+  /** Whether the location has sensors that show the station with the freshest data. */
+  get hasCommonSensors() {
+    return Object.keys(this._entities).some((key) => key.startsWith("sensor.measured_"));
+  }
   /** Every entity whose state can appear on a card. */
   get entityIds() {
     return [
@@ -334,7 +341,7 @@ var Location = class {
     for (const deviceId of Object.keys(this.hass.devices)) {
       if (deviceId === this.deviceId || configEntry(this.hass, deviceId) !== entry) continue;
       const entities = deviceEntities(this.hass, deviceId);
-      if (!entities["sensor.station_measured_at"]) continue;
+      if (!Object.keys(entities).some((key) => STATION_SENSOR.test(key))) continue;
       const device = this.hass.devices[deviceId];
       const title = (device.name ?? "").replace(DEVICE_PREFIX, "");
       this._stations.push({
@@ -396,6 +403,12 @@ var Location = class {
   }
   time(value) {
     return this.date(value, { hour: "numeric", minute: "2-digit" });
+  }
+  /** The time, with the name of the day if it is not today. */
+  timeOfDay(value, now) {
+    const day = (time) => this.date(time, { year: "numeric", month: "numeric", day: "numeric" });
+    if (day(value) === day(now)) return this.time(value);
+    return `${this.date(value, { weekday: "long" })} ${this.time(value)}`;
   }
   /** The hour (0-23) in the time zone of the dashboard. */
   hour(value) {
@@ -1219,19 +1232,27 @@ function sunLabels(location, timeline, sun) {
     ["sunrise", sun.rise],
     ["sunset", sun.set]
   ].filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR).map(
-    ([key, time]) => `<div class="sun-label" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(`${location.t(key)} ${location.time(time)}`)}</span></div>`
+    ([key, time]) => (
+      // Near the right edge the text is before the line, otherwise it would be cut off.
+      `<div class="sun-label${time > timeline.end - 5 * HOUR ? " before" : ""}" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(`${location.t(key)} ${location.time(time)}`)}</span></div>`
+    )
   ).join("");
 }
-function temperatureScale(hours) {
-  const values = hours.map((hour) => hour.temperature);
-  if (!values.every(isNumber)) return null;
+var MIDDLE = 64;
+function curveHeights(hours) {
+  const known = hours.flatMap((hour, index) => isNumber(hour.temperature) ? [index] : []);
+  if (!known.length) return hours.map(() => MIDDLE);
+  const values = known.map((index) => hours[index].temperature);
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const middle = (low + high) / 2;
   const range = Math.max(high - low, 7);
-  const scale = (value) => 64 - (value - middle) / range * 24;
-  scale.middle = scale(middle);
-  return scale;
+  return hours.map((_, index) => {
+    const before = known.findLast((item) => item <= index) ?? known[0];
+    const after = known.find((item) => item >= index) ?? known.at(-1);
+    const [from, to] = [hours[before].temperature, hours[after].temperature];
+    const value = after > before ? from + (to - from) * (index - before) / (after - before) : from;
+    return MIDDLE - (value - (low + high) / 2) / range * 24;
+  });
 }
 function curve(points) {
   const at = (index) => points[clamp(index, 0, points.length - 1)];
@@ -1247,11 +1268,10 @@ function curve(points) {
   }
   return path;
 }
-function land(timeline, scale) {
-  if (!scale) return "";
-  const ridge = (layer) => timeline.hours.map((hour, index) => [
+function land(timeline, heights) {
+  const ridge = (layer) => heights.map((height, index) => [
     timeline.column(index + 0.5) * 10,
-    scale.middle + (scale(hour.temperature) - scale.middle) * (1 - layer * 0.22) + layer * 7
+    MIDDLE + (height - MIDDLE) * (1 - layer * 0.22) + layer * 7
   ]);
   const layers = [0, 1, 2, 3].map((layer) => {
     const points = ridge(layer);
@@ -1263,7 +1283,8 @@ function land(timeline, scale) {
     return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
   });
   const top = ridge(0);
-  return `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/></svg>`;
+  const line = timeline.hours.some((hour) => isNumber(hour.temperature)) ? `<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/>` : "";
+  return `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line}</svg>`;
 }
 function windTexts(timeline) {
   const runs = [];
@@ -1278,7 +1299,7 @@ function windTexts(timeline) {
   ).join("");
 }
 var barHeight = (probability) => Math.round(probability * 0.62);
-function hourColumn(location, timeline, scale, hour, index) {
+function hourColumn(location, timeline, height, hour, index) {
   const { datetime, precipitation_probability: chance, wind_speed: wind } = hour;
   const labelled = location.hour(datetime) % 3 === 0;
   const unit = (name) => location.attribute(location.weather, name) ?? "";
@@ -1292,12 +1313,11 @@ function hourColumn(location, timeline, scale, hour, index) {
     hour.precipitation && `${location.number(hour.precipitation)} ${unit("precipitation_unit")}`
   ].filter(Boolean);
   const heading = [title, temperature].filter(Boolean).join(", ");
-  const top = scale && temperature ? scale(hour.temperature) : 60;
-  const side = top > 55 ? " up" : "";
+  const side = height > 55 ? " up" : "";
   const edge = index < 4 ? " first" : index > timeline.count - 5 ? " last" : "";
   const bar = chance >= 5 ? `<div class="chance" style="height:${barHeight(chance)}px">${labelled ? `<span>${chance}%</span>` : ""}</div>` : "";
   const arrow = isNumber(hour.wind_bearing) ? `<svg viewBox="-8 -8 16 16" style="transform:rotate(${hour.wind_bearing + 180}deg) scale(${isNumber(wind) ? Math.min(1.7, 0.8 + wind / 40).toFixed(2) : 1})"><path d="M0 -6.5L4 5L0 2.6L-4 5Z"/></svg>` : "";
-  return `<div class="hour${labelled ? " labelled" : ""}${edge}${side}" tabindex="${index ? -1 : 0}" role="img" aria-label="${escapeHtml([heading, ...details].join(", "))}" style="--y:${top.toFixed(1)}%"><div class="degrees">${temperature}</div>
+  return `<div class="hour${labelled ? " labelled" : ""}${temperature ? "" : " unknown"}${edge}${side}" tabindex="${index ? -1 : 0}" role="img" aria-label="${escapeHtml([heading, ...details].join(", "))}" style="--y:${height.toFixed(1)}%"><div class="degrees">${temperature}</div>
 <div class="tip"><strong>${escapeHtml(heading)}</strong>${details.map((text) => `<span>${escapeHtml(text)}</span>`).join("")}</div>${bar}
 <div class="axis"><div class="arrow">${arrow}</div><div class="speed">${labelled && isNumber(wind) ? Math.round(wind) : ""}</div><div class="time">${labelled ? escapeHtml(location.date(datetime, { hour: "numeric" })) : ""}</div></div></div>`;
 }
@@ -1305,7 +1325,7 @@ function dayLabels(location, timeline) {
   const { hours } = timeline;
   const day = (hour) => location.date(hour.datetime, { year: "numeric", month: "numeric", day: "numeric" });
   return hours.map((hour, index) => {
-    if (!index || day(hour) === day(hours[index - 1])) return "";
+    if (!index || index > hours.length - 4 || day(hour) === day(hours[index - 1])) return "";
     const chance = Math.max(
       ...hours.slice(index, index + 3).map((item) => item.precipitation_probability ?? 0)
     );
@@ -1336,7 +1356,7 @@ function renderPanorama(location, forecast, config, now = Date.now()) {
     location.state(location.sensor("sunset"))
   );
   const random = randomNumbers();
-  const scale = temperatureScale(hours);
+  const heights = curveHeights(hours);
   const condition = location.state(location.weather);
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
   const clouds = `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
@@ -1345,9 +1365,9 @@ function renderPanorama(location, forecast, config, now = Date.now()) {
   return `<div class="scroll"><div class="panorama" style="min-width:${Math.round(timeline.columns * COLUMN_WIDTH)}px">
 <div class="sky">${skyGradients(timeline, sun)}${twilight(timeline, sun)}${stars(timeline, sun, random)}${sunAndMoon(timeline, sun)}
 ${layer("clouds", cloudiness, clouds)}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
-${land(timeline, scale)}${layer("fog", oneOf(["fog"]), "<i></i><i></i><i></i>")}${sunLabels(location, timeline, sun)}
+${land(timeline, heights)}${layer("fog", oneOf(["fog"]), "<i></i><i></i><i></i>")}${sunLabels(location, timeline, sun)}
 <div class="winds">${windTexts(timeline)}</div>${wind}${dayLabels(location, timeline)}
-<div class="hours" style="left:${timeline.column(0).toFixed(2)}%">${hours.map((hour, index) => hourColumn(location, timeline, scale, hour, index)).join("")}</div>
+<div class="hours" style="left:${timeline.column(0).toFixed(2)}%">${hours.map((hour, index) => hourColumn(location, timeline, heights[index], hour, index)).join("")}</div>
 ${current}</div></div>`;
 }
 var CLOUD_TEXTURE = encodeURIComponent(
@@ -1415,11 +1435,13 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .fog > i:nth-child(3) { top: 60%; height: 28%; -webkit-mask-position: 500px 0; mask-position: 500px 0; opacity: .9; }
 .sun-label { position: absolute; top: 16%; width: 1px; height: 28%; background: linear-gradient(transparent, rgba(255,255,255,.7)); }
 .sun-label span { position: absolute; left: 8px; bottom: 0; white-space: nowrap; font-size: 14px; font-weight: 500; text-shadow: 0 1px 8px rgba(10,30,50,.5); }
+.sun-label.before span { left: auto; right: 8px; }
 .hours { position: absolute; inset: 0; display: flex; }
 .hour { position: relative; flex: 1; outline-offset: -3px; }
 .degrees { position: absolute; left: 50%; top: calc(var(--y) - 34px); transform: translateX(-50%); font-size: 18px; font-weight: 600; opacity: 0; text-shadow: 0 1px 8px rgba(8,28,44,.55); }
 .hour::before { content: ""; position: absolute; left: 50%; top: var(--y); width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; opacity: 0; }
 .hour:is(.labelled, :hover, :focus) .degrees, .hour:is(.labelled, :hover, :focus)::before { opacity: 1; }
+.unknown::before { display: none; }
 .hour:is(:hover, :focus)::after { content: ""; position: absolute; left: 50%; top: var(--y); bottom: 9%; border-left: 1px solid var(--ink); opacity: .5; }
 .tip { position: absolute; z-index: 4; left: 50%; top: calc(var(--y) + 14px); transform: translateX(-50%); display: none; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: var(--ground); font-size: 14px; line-height: 1.35; white-space: nowrap; pointer-events: none; }
 .up .tip { top: auto; bottom: calc(100% - var(--y) + 38px); }
@@ -1440,7 +1462,7 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .now { position: absolute; left: 20px; top: 18px; max-width: 230px; pointer-events: none; text-shadow: 0 1px 18px rgba(8,34,54,.45); }
 .now [data-entity] { pointer-events: auto; }
 .name { font-size: 26px; font-weight: 600; line-height: 1.2; }
-.temperature { width: max-content; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
+.temperature { width: max-content; font-size: 84px; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
 .temperature sup { font-size: .55em; line-height: 0; vertical-align: .52em; }
 .now .condition { margin-top: 6px; font-size: 22px; font-weight: 600; line-height: 1.25; }
 .now .forecast { margin-top: 3px; font-size: 15px; line-height: 1.35; }
@@ -1468,7 +1490,7 @@ var STATION_KEYS = {
   precipitation_24h: "station_precipitation_24h"
 };
 function source(location, deviceId) {
-  const station = deviceId ? location.stations.find((item) => item.deviceId === deviceId) : location.stations.length === 1 && location.stations[0];
+  const station = deviceId ? location.stations.find((item) => item.deviceId === deviceId) : !location.hasCommonSensors && location.stations.length === 1 && location.stations[0];
   if (station) return (key) => station.entities[`sensor.${STATION_KEYS[key]}`];
   return (key) => location.sensor(`measured_${key}`);
 }
@@ -1483,17 +1505,17 @@ function compass(location, entity) {
   const label = [location.t("station.wind_bearing"), location.formatted(entity) ?? MISSING2];
   return `<svg class="compass" viewBox="-60 -60 120 120" aria-label="${escapeHtml(label.join(": "))}"${opens(entity)}><g class="ticks">${ticks.join("")}</g>${letter("n", 0, -50)}${letter("e", 54, 4)}${letter("s", 0, 58)}${letter("w", -54, 4)}${needle}</svg>`;
 }
-function stationRow(location, station, shown) {
+function stationRow(location, station, shown, now) {
   const time = station.entities["sensor.station_measured_at"];
   const measuredAt = location.state(time);
   const temperature = location.formatted(station.entities["sensor.temperature"]);
   const text = [
     temperature,
-    measuredAt && location.t("station.measured", { time: location.time(measuredAt) })
+    measuredAt && location.t("station.measured", { time: location.timeOfDay(measuredAt, now) })
   ].filter(Boolean);
   return `<li><div${opens(time)}><b>${escapeHtml(station.name)}</b><span>${escapeHtml(text.join(", ") || location.t("station.stale"))}</span>${shown ? `<em>${escapeHtml(location.t("station.shown"))}</em>` : ""}</div></li>`;
 }
-function renderStations(location, config) {
+function renderStations(location, config, now = Date.now()) {
   if (!location.stations.length) {
     return `<div class="empty">${escapeHtml(location.t("station.none"))}</div>`;
   }
@@ -1511,7 +1533,7 @@ function renderStations(location, config) {
   const main = `<div class="temperature" aria-label="${escapeHtml(location.formatted(temperature) ?? MISSING2)}"${opens(temperature)}>${escapeHtml(degrees2?.value ?? MISSING2)}${degrees2 ? "<sup>°</sup>" : ""}</div>`;
   const active = location.attribute(temperature, "station");
   const isShown = (station) => config.station ? station.deviceId === config.station : station.title === active;
-  const list = config.hide_stations || location.stations.length < 2 ? "" : `<ul>${location.stations.map((station) => stationRow(location, station, isShown(station))).join("")}</ul>`;
+  const list = config.hide_stations || location.stations.length < 2 ? "" : `<ul>${location.stations.map((station) => stationRow(location, station, isShown(station), now)).join("")}</ul>`;
   return `<div class="measurements">${main}
 <div>${measure("humidity")}${measure("pressure")}</div>
 <div class="wind">${compass(location, entityOf("wind_bearing"))}<div>${measure("wind_speed")}${measure("wind_gust")}</div></div>
@@ -1522,7 +1544,7 @@ var IdokepStationsCard = class extends IdokepCard {
   static cardSize = 5;
   static getStubConfig(hass) {
     const station = Object.values(hass.entities ?? {}).find(
-      (entry) => isIdokep(entry) && entry.translation_key === "station_measured_at"
+      (entry) => isIdokep(entry) && /^station_/.test(entry.translation_key)
     );
     const entity = station && weatherOf(hass, station.entity_id);
     return entity ? { entity } : super.getStubConfig(hass);
@@ -1591,7 +1613,11 @@ var ITEMS = {
     const entity = location.sensor("nearest_observation");
     const attribute = (name) => location.attribute(entity, name);
     const place = attribute("place");
-    if (!place) return { entity, value: null, label: location.t("observation.none") };
+    if (!place) {
+      const none = location.stateObj(entity)?.state === "unknown";
+      const label = location.t(none ? "observation.none" : "observation.unavailable");
+      return { entity, value: null, label };
+    }
     const temperature = attribute("temperature");
     return {
       entity,
