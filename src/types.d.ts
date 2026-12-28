@@ -82,6 +82,8 @@ export interface CardConfig {
   min_height?: number;
   fade_start?: number;
   fade_end?: number;
+  sun_size?: number;
+  moon_size?: number;
   hide_phenomena?: boolean;
   hide_precipitation?: boolean;
   items?: string[];

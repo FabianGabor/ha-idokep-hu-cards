@@ -16,6 +16,7 @@ import {
   strikeNear,
   unitOf,
 } from "./sky-lightning.js";
+import { MOON_SURFACE } from "./sky-moon.js";
 import {
   CLOUDS,
   DETAIL_NOISE,
@@ -44,6 +45,8 @@ export class SkyRenderer {
   _kinds = {};
   /** @type {Program | undefined} */
   _final;
+  /** @type {WebGLTexture | undefined} */
+  _moon;
   /** @type {number | undefined} the strike that is drawn */
   _strike;
 
@@ -74,6 +77,8 @@ export class SkyRenderer {
     }));
     this._strikeTexture = this._texture();
     this._strikeCanvas = document.createElement("canvas");
+    this._moonImage = new Image();
+    this._moonImage.src = MOON_SURFACE;
   }
 
   /**
@@ -84,6 +89,8 @@ export class SkyRenderer {
   *prepare({ storm }) {
     const kind = storm ? "storm" : "fair";
     if (this._kinds[kind]) return;
+    while (!this._moonImage.complete) yield;
+    this._moon ??= this._surface(this._moonImage);
     const [noiseSource, cloudSource] = storm ? [STORM_NOISE, STORM] : [FAIR_NOISE, CLOUDS];
     const sources = [noiseSource, cloudSource, this._final ? "" : FINAL, storm ? "" : DETAIL_NOISE];
     // All of them start at once, because browsers can compile several at the same time.
@@ -166,6 +173,7 @@ export class SkyRenderer {
       D0: pictures[1].light,
       D1: pictures[1].depth,
       BT: this._strikeTexture,
+      MOON: this._moon,
     };
     Object.entries(textures).forEach(([name, texture], unit) =>
       this._bind(this._final, name, unit, gl.TEXTURE_2D, texture),
@@ -300,6 +308,20 @@ export class SkyRenderer {
     ]) {
       gl.texParameteri(gl.TEXTURE_2D, name, value);
     }
+    return texture;
+  }
+
+  /** The surface of the moon, which is mostly drawn smaller than its picture. */
+  _surface(image) {
+    const gl = this._gl;
+    const texture = this._texture();
+    // Without its picture the moon is an even disc.
+    const picture = image.naturalWidth
+      ? image
+      : new ImageData(new Uint8ClampedArray(4).fill(225), 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return texture;
   }
 

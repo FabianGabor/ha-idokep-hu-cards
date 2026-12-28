@@ -247,9 +247,11 @@ export const hasScene = (condition) => Object.hasOwn(SCENES, condition ?? "");
 
 /**
  * @param {PresentSky} present
+ * @param {{ sunSize?: number, moonSize?: number }} [sizes] compared to the usual ones
  * @returns {Scene}
  */
-export function sceneOf({ condition, darkness, warmth, sun, sunlight, moon }) {
+export function sceneOf(present, { sunSize = 1, moonSize = 1 } = {}) {
+  const { condition, darkness, warmth, sun, sunlight, moon } = present;
   const { always, day, night } = SCENES[condition];
   // Only a sky with gaps in the clouds turns red.
   const evening = always.open ? blend(day, DUSK, warmth) : day;
@@ -258,6 +260,8 @@ export function sceneOf({ condition, darkness, warmth, sun, sunlight, moon }) {
     ...scene,
     night: darkness,
     sun,
+    sunSize,
+    moonSize,
     glow: scene.open ? evening.glow.map((value) => value * sunlight) : NOTHING.glow,
     stars: scene.stars * darkness,
     moon: moon ?? [0, 0, 0],

@@ -105,6 +105,7 @@ Ezek a beállítások mindegyik módban működnek. Mindegyik elhagyható.
 |---|---|---|
 | `min_height` | A kártya legkisebb magassága képpontban, 0–1000. `0` esetén a kártya a befoglaló elemet tölti ki, ezért annak legyen saját magassága | a mód és a nézet szerinti magasság |
 | `fade_start`, `fade_end` | Az ég a két magasság között fokozatosan átlátszóvá válik. Felülről mért százalék, 0–100; ha csak az egyiket adod meg, a másik 0, illetve 100 | nincs átmenet |
+| `sun_size`, `moon_size` | A Nap és a Hold mérete százalékban, 50–200 | `100` |
 | `hide_land` | A domb elrejtése | `false` |
 | `hide_background` | A kártya hátterének, keretének, árnyékának és lekerekítésének elrejtése | `false` |
 | `hide_source` | Az „Időkép” link elrejtése. Ha elrejted, kérjük, máshol tüntesd fel, hogy az adatok az Időképről származnak | `false` |
@@ -130,13 +131,15 @@ hide_alert: true
 
 #### Időjárás az égen
 
-A `current` módban az ég él: gomolyognak a felhők, hull az eső, a hó vagy a jég, viharban pedig a felhők közül csap le a villám. Mind a 15 időjárásnak saját ege van, nappal és éjjel is. A nap és a hold a napkelte és a napnyugta ideje szerint vándorol, a hold a valódi fázisával látszik. Derült vagy gomolyfelhős időben hajnalban és alkonyatkor vörös az ég.
+A `current` módban az ég él: gomolyognak a felhők, hull az eső, a hó vagy a jég, viharban pedig a felhők közül csap le a villám. Mind a 15 időjárásnak saját ege van, nappal és éjjel is. A nap és a hold a napkelte és a napnyugta ideje szerint vándorol, a hold a valódi felszínével és fázisával látszik. Derült vagy gomolyfelhős időben hajnalban és alkonyatkor vörös az ég.
 
 - A mozgó eget a készülék grafikus processzora rajzolja (WebGL 2). Csak akkor dolgozik, amikor a kártya látszik, lassabb eszközön pedig magától csökkenti a kép részletességét.
 - Ha a készülék ezt nem tudja, a kártya egyszerűbb, rajzolt eget mutat.
 - Ha a készüléken be van kapcsolva a mozgás csökkentése, vagy a `hide_animation` értéke `true`, az ég állókép.
 
 Az óránkénti és a napi előrejelzés rajzolt eget használ, mert ott egyszerre többféle időjárás látszik. Viharban sötét gomolyfelhők tornyosulnak, zivatarban villámlik, jégesőben kis jégkockák hullanak, felhőszakadásban sűrűbb az eső. A porvihar homokszínűre festi az eget; ezt a Home Assistant „rendkívüli” állapotnak nevezi.
+
+A hold felszíne a Clementine holdszonda felvételeiből készült, közkincs [USGS-térkép](https://astrogeology.usgs.gov/search/map/moon_clementine_uvvis_global_mosaic_118m) alapján látszik.
 
 ### Időkép napi előrejelzés
 

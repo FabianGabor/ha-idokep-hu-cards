@@ -74,6 +74,8 @@ var HU = {
   "form.min_height": "Legkisebb magasság (px)",
   "form.fade_start": "Az ég halványodásának kezdete (%)",
   "form.fade_end": "Az ég halványodásának vége (%)",
+  "form.sun_size": "A Nap mérete (%)",
+  "form.moon_size": "A Hold mérete (%)",
   "form.hide_land": "Domb elrejtése",
   "form.hide_background": "Kártya hátterének és keretének elrejtése",
   "form.hide_source": "Időkép-link elrejtése",
@@ -113,6 +115,8 @@ var HU = {
   "helper.min_height": "Mindegyik módban. 0 esetén a kártya a rendelkezésre álló helyet tölti ki, üresen hagyva az alapértelmezett magasság marad",
   "helper.fade_start": "Mindegyik módban. Felülről mérve ettől a magasságtól halványul az ég; üresen 0, ha a vége meg van adva",
   "helper.fade_end": "Mindegyik módban. Felülről mérve innentől teljesen átlátszó az ég; üresen 100, ha a kezdete meg van adva",
+  "helper.sun_size": "Mindegyik módban. 50 és 200 között, üresen 100",
+  "helper.moon_size": "Mindegyik módban. 50 és 200 között, üresen 100",
   "helper.hide_land": "Mindegyik módban",
   "helper.hide_background": "Mindegyik módban",
   "helper.hide_source": "Mindegyik módban. Ha elrejted, máshol tüntesd fel a forrást",
@@ -224,6 +228,8 @@ var EN = {
   "form.min_height": "Minimum height (px)",
   "form.fade_start": "Start of the sky's fade (%)",
   "form.fade_end": "End of the sky's fade (%)",
+  "form.sun_size": "Size of the sun (%)",
+  "form.moon_size": "Size of the moon (%)",
   "form.hide_land": "Hide land",
   "form.hide_background": "Hide background and border of the card",
   "form.hide_source": "Hide Időkép link",
@@ -263,6 +269,8 @@ var EN = {
   "helper.min_height": "In every mode. With 0 the card fills the space it is given; leave empty for the default height",
   "helper.fade_start": "In every mode. The sky starts to fade at this height, measured from the top; 0 if empty and the end is set",
   "helper.fade_end": "In every mode. The sky is transparent from this height, measured from the top; 100 if empty and the start is set",
+  "helper.sun_size": "In every mode. Between 50 and 200, 100 if empty",
+  "helper.moon_size": "In every mode. Between 50 and 200, 100 if empty",
   "helper.hide_land": "In every mode",
   "helper.hide_background": "In every mode",
   "helper.hide_source": "In every mode. If you hide it, credit the source somewhere else",
@@ -1362,7 +1370,8 @@ function blend(one, other, part) {
   return scene;
 }
 var hasScene = (condition) => Object.hasOwn(SCENES, condition ?? "");
-function sceneOf({ condition, darkness: darkness2, warmth, sun, sunlight, moon: moon2 }) {
+function sceneOf(present, { sunSize = 1, moonSize = 1 } = {}) {
+  const { condition, darkness: darkness2, warmth, sun, sunlight, moon: moon2 } = present;
   const { always, day, night } = SCENES[condition];
   const evening = always.open ? blend(day, DUSK, warmth) : day;
   const scene = { ...NOTHING, ...always, ...blend(evening, night, darkness2) };
@@ -1370,6 +1379,8 @@ function sceneOf({ condition, darkness: darkness2, warmth, sun, sunlight, moon: 
     ...scene,
     night: darkness2,
     sun,
+    sunSize,
+    moonSize,
     glow: scene.open ? evening.glow.map((value) => value * sunlight) : NOTHING.glow,
     stars: scene.stars * darkness2,
     moon: moon2 ?? [0, 0, 0],
@@ -1557,6 +1568,9 @@ function drawStrike(canvas, index, view) {
   const red = () => "rgb(205,0,0)";
   stroke(g, main, (part) => 1.25 * bright(part), red);
 }
+
+// src/sky-moon.js
+var MOON_SURFACE = "data:image/webp;base64,UklGRnQhAABXRUJQVlA4IGghAACwuACdASoAAQABPm0skUWkIqGYKjYMQAbEtK2FMDRp7sZfOvue+fia8/PXH2l/W+Pt3dW1/Osno/ObOMeN/9/OT/D//JWNQdfcfNkVO6yMqBXQTqmNJhxqQym8keHmANRdQtvxfVYLZeA/9uEniJu12B7FMYmLbLEbDJ5mDwE48XJ8f28D/VEvCkN9i24Kd/W4aeV3CSlzuKb1DDNjmPTZ/P5llnAWcN00GQTbbtqhfukwndjziVqvY4W/V54juepr/vElh2oiDwK3dPgWCeU0ZeRoMX76OT2na8XdjfhTlYgNeQgi3qiRna6dvckihOci3quY3yEqbb7ZvMy2SI3wN6shhkaH6t4f0gDjZJvcM5EFCXFNCpTwYe0fHQmbVj3qz7AvuUIYFRwAlh3IAUTs4gCzTnmc/6o2ZICGCchiiPWz2xv0/pb1WoAVy9DMy24aVeHpgw/HvOqLDYDbMHfEjzrBDazEkvi1JzuCZWx2TY0Q+09pFTB7NeL8TzO0ZDrVpTAW+c7BSY2qQAMyuNxlyjxp4vvLStuDfXzKkCvTLdvqvZv500DOGCaDjmLN5HoDUne8EvMtgvzUOukLgA44tyVonknjKTPxBoviBeGwfs/NtLMmAXihHulbKSi2oVQu9yrCzrl5oSPVk1UUVD8CXQzFE2WG/X4RJYdc+BO1whjQtucNqgor11DBGufRTDh3zHzBfLC1VI//UPELtP/6Ve058U3tYB68h2sZhfOxoBONHCtAcb2qnJONFCSewHylqjKr4XmQiIrEJRZU8KgfvCaJu7tN2+SVuKXhGFv0Jz2EAuyx4YRxdgVlOh9O4w6UZC9BkgyW9duQHFsTGsh5fF8hlo0aoUy2+sDRa05QOET7nFRwqI8TFda8SPHgZ6KtvjgEMasIY19pyJFcw1ae0lOiXBorTGEavBBKlh6Ic39tA6tG1rPO4NjYEhdow7FhviAS3Rr7a9/AkVpdegKn15NwaSTKyqmAHUxgc6Qf2US+TgwP0aThmeNw0tFX3NurDZTfJpoB9DCGBrMHtG5gViTXXiROonx7mqKr5Izezc70ru474hgk81To1MiC1kxIOp7VnN3aqCbIfHzlOOsqodG7qR9MjtX3hqZpCUs0zlz3uGb/M3yE3NKxUTEVxpT1pW7A3S89Qn8vixvc4mTSVWthe6y3TT1Y/rzVkIteftMogB1Cj0aCJbwfqlDvDtwDv2/+YG1U9t+sW5tGd2jUaj1zol0XaCD2rinMf6pGR0w3vpjlLwtd8cQzOmBy7BVnJFJht31uaptmtnw82aC8ex15/cMGOxqd1xPROepndFAa58e+PXAWhwZTnW1Ic59sdvVpAzfMiN8bB2x+G80XY7QPjYsnOvxrK1mJW5zLvjWBLofuTfy7275eM2DeIvretIp9giofBLN0kRPq+0XFeanusw+fgTSTRR2Ob6bUEPPz/5aIyT9F9YtLcKTmYrFpdZWcqFOoQyHTs3sdZN8fSg/CVEGgJiZSxDCcbJ97arZONjmCktO0rgIiN1xXh9UiAg+wWkD/7rEZhr5vksxbULaiinQy2aSpqV4SYLEjbaeZUtmJoRkLaPL2Bom+i3McfdUUnOi/3oMimHVTFC5EOib0uvc8UiW+mx1DGDWNMimILux/zXeLyq8m8s1IrCeYdP1Hti11jboYUs1QQSqJEq5vg9/gmkM3+l2juPYsJigN4kNOO4Bxh17Qkw4ZS0RbRrXiPsZusUEziQriQ0pN0gQ7tOA3rU1SCd1OMUKywQIv2Jk3AMtw0VSwQFgY01W46ILHqpCOMWuyeHxHzI9koJJxyFZT1eQSN5iJLdvuWiQ2TjhKyZFAxUoMhnw5/Nr4YX7NJhNba/ht01pLnDXTHC2vcA1qW2hsnqXJSOC+mx2EwcTnIeHlNOrQvOVf6uNcWo75aJN5boLDMpfjXhI9UE0KYewkfUqAZTDOWcPyGFmscTKNszGaGwhK9z6AAP65DbOie0j5AmKsODl1pJAAC72H0l5wyiSRbuMHaGMyUwZYj39Jn5/EM6MY/IKU2w9y/72sQ2RL1hWMCJ7H/Si0osVSnREwx/HoMOBvc2dzoqtetBO1GtkF2eWhAViS/Ls2PF+DKbcpPmZU+oCWrESGlVKymIJBrgKX1HfDdee5cK6qTeCVZLlXdwCcSzCOevisBXpwD9p17LQ0kLTGoZZc+ubu1kYZQhRxloW8F1B47myFrFXutfqpgwBRgdVdRsqxf/TY0EZ04QLaFK0QV1yGqJRQxa94LF0/cSkle/lKUHYFF1q53q+Kdd/A5dwOViNoUfitcI3XkJAQcLCClHIw/W/e4zxUWZogigOYNeSZYcuVIHC/Eq2z2c3sod0fVmJxpWcERlcg5yR6CFpigjzbQANOH3FJbXsTI1LqmMXqcp6DqN+FIsqsk1Q9YoWjSv/DnB4oFElDWXosKT57XrVX1MP+r8ALDyaefBq7Z9QlnPAtABSSsZftfhWWKAG+wbunUGwx39E9P594QU4UDqsFWRTGG7q/AYQ0wRpuJdtb8v1YF9yGGmiGsfifQZJdofUaTejaQpQ1c0TYmf2aurkK5wELEi1XLqTJnfNCS+Yr47Mgqg6iIOOVamoYFIVdB5nktU8836y2OdyK6duW0Cc8zjva5/aICO04dliv/4pOZT60aewzKDG+G5NbNhwtOkSM1g5JLSIjE4s/KJz2SQkAczmkRMkf8fDpXVqaBnaXb8kF1B0LTWz1dyPKQc8/6jCaBUUXuXZIrV4bELVV5HnDAxDkrhK/DQHEEOti9UMFDuvw/WezJlgsInrZI+JbsP3mWdTMfXwt0eJVQcTkRlhokWFHcmObee221W4nah7sY6Axi6/dzEHJ41ovNZFo40TELj1r7HzMUMbSZ627yPkGFxoagC62piFEg/I3QVI/x9M5GykE/jWNpIBzq0oh492JHroIpIYQ7T95PlaFeiA68PlC33F7dTOXr9IsgFFyRZXarz8sBUofK45oaliqkVoWfP8UqDw1kaRD1LB4VzF3zj5FsV/8S+GWs32x+O30itFRcHav7YFRD2lyN4Kfuh3lfvEG0+RyVOtGanskptqleHKHEjVgizSeBYeH/2RBIAMA3AKmgtNa/SAjX/69Vi+rz/DXadx4TSbpZTcOgP7PqorqUAxFy9KZTcNHzE0KCRlZYCIteKxq1n29xbjrEozmVjslk8+bv7ulYDqVZgYl10qHO+OMsTpUuavw6jOQn8O3szdslr6oT4YlwKg+FfxxSKeKu+LA6te2NISFy/wE4K7YMwXsgn61gMULldBg2TQxcBoraIpPKV622wJYSCJt3I1slBOtqc8XZ5NLADONSxh3H1Wv6bfDxz2jNoRCvLSbod/0gv8zzw0E2E9AJfHoI13rzJWI+yYDhmxSxb+Ad7dQx/OUDW6FPhSjQqA+zjirD2MGMNnZE+3HXlVfQ7n3pNX6XhV97GwXIZHr3FTxwWFU8GowbxL3tuNeYQOY8AKFd6UD5zbCnP60IVrUNJtCb78tRct1Fs/uWSJnwi95rT4MUmQWv7//xDivjjcX+ELWCMYpWM6QmaTy1Tviv3znu9YTVRyDphzomREi/FtfOrE1oowzChyccLGXNT+fHH9dSMpxiaPNaf+MNtco21ZBf6npS0jvGqUR1ADL/AV+OxIGgJ9xpZBQKZJEjfKrhNWupZyvHxspo70sRo1eTjTD2zMFIOo24gW0O0fReE9XPR4zaVm4r0ibxVvcq8zP/PyDM7GZab3/kPSjDPsoG6QMnGfvVQZqwXCYJXfD/VFNIaTzP8Hkh+zD8cFqPaxOKxH7HL8ErrhN+fmTUoh+MfWDIdZFdo1IFzY4UDmn0ClQQ0MUtA8VQs+zaM3bja1KKglwYS47f7q7qzFlnOTZeetHTPRWI29ZnC+4O7U3p7ZlXooqLIo3/Corw84LjXEIvpfXXkWGslS69SmS6vlyWeLlCx7MMuNbZXR0uHyW5uI/IqoP9ImTUlgedvVj/rvKx5mM1WAJcGPo1S9TC4p+lC4rEjMjpxuj2rjmIHolFzhla3POrxt+G73aHO+a/7jDlJ7+s6+4L6immcUw01MXoyP0foG5We3pbIk7xLuRBKzb+5zlupxu2L4XVs+NDNdLvXwzLz65UOP5DmMKrUJTwrnMcQjtMK1//uX23WjWzq1qVbz7FbsH1m2LMlfP97gu7Si3aq1jie7yc68Nzl0QbN+ObGV7r99fPTSjwk8qeubsRgHXsIrovCMRWiUOWwyNdCcOG3Ms2//mlUQ4Y2OPOGheXhqIatnsKe9toLogLAZYnLVTFC6WyhlvKxdL50BkzRIcwUx0SbWKEvPsG8rLLR05IxPzwjO4yCAfsgf1rr7D8nrlywQCrgjtaYdgeb1Z90riOgm5SUpP0lVTYBySe9364nl9qtsPIgwo119ovjSrG9+jN7UYHb9WVZkNdB/RDg5ag2eyVZQ+BEbVICw3Dpn1zbQset1poGw/xOcW/ZU9PaMyCroMUGe9DrWpwv+bKKXMJ1oILjumvOxmXEyrC6dj7qOQWFxSFI9Q1nxpzPQgzfxCUAhAEOdT5WT4FNiiz+/CDZSVcyQ/m9GoUt8lD5SbJG0cCeFrUnmh+AMjnDOYR514NeQDPih9uxmgX/PzK8K4cT20w4xVjbARMCXG0GK3RqBrQm+MrrUnMF5I3c3M1qXt0uhJaBBO7VnoNcIMXF0QAmCpfie2oMgNbT7yaWRo4POz/fYSEMCNARgTgqWrCyCqDX/VlONuMjlmnFcqXg5NHrITBpkNtgEvPqEMdZylcfhql6vP6IZGfqFoplWjT5Lw96El8RSklz0g4FBHQp7o8c93gFhOKijAcTQ5jWQOxDMYRFYA1NnO0+yED2tLkHE5JqNyk2KYrwuUsKD2ryy7WAqWHFGzl1koUiIrK/czbpJGrwWRDlXayXskTFUET0y9xUljb/2kBgvADEBnN6EWCIWH8Cq+csXWNNyRJA5SHd9gwDPPnJ6lENdUaKSTR7RaW1XWzZSESZAeA/juSD62msr7gf8SJy9h9fg5oaftIYC6b8CxFb4g2G9xXeEe0rBTl/wAppi9CzV+D4tKcSyagCustzUHQAUAXgsBDQTW6u7FXvfF+aYYYeTXKWYzD+eKaWhg0sqYmhfByvhxJhQOQRDxFYBFSSsRjF6W7Q1EfP19DKbur9HQX7NtrrIKEnQK8f48oNO4wqoo3d1zdZRr21lYEMo/crA0Y+BFv0Y4LxZLBbgwsIERKgcX9TBJry0qD/h6rywPwpPfEqkjblUQTfGRrqY/NJSSdFyD0yjKvWYqiYJ9RXpYCxUyz4tCO/YOwkpVfdX+x4R9e4N3sxS4zIB6OplMbBr0fVdOtaUBlQ/UZWkMMsGS2uPwFGTLXLGfiyjQP5g5iiHA5PuRVW6JWEPTHE5su5QNYmjcjISYvPtavCtIA6vqSCdBQ5+1C+qZ2X4fYJGpgzGRlQZsjF3vfsgLssLe8bnTVGNkU3PpeAP6kUhzrYUBUUy888H2oW1Qa1oZrCXmaxsJVL6S0RlXJAJ7JVizWM2ymcYx5ZU7lnpVi8Ud/p6zCFdEcV5e6y36hplDwS3r6l3uD9h2WW95ckz31kREKrOp/XuL2ZQ+HJ0kEexd2i+/sdiFPcYqZ+58dns7C34zKp+IM8GmjOko6ri9xjZpDVxe77Rcp72C4E7gfU4iw6l1f5BN2jexm6Iqrbu2tmYffihRxwG1d83ZLUserkxfMHCdItYMtukk6jSC1G1ZnvMqAPXW8N5veIie7r7EqCPAkXumEclgbprkyYCajqjup7bWUzWDFNymvHJpQUVB6FuZOVlyGPgUlpyI6o0qbXCK2/0Sts2lLH86lJ7sC0xEEN6BOrWTDMq/pY+U6uXiYsyxeLkIszVy3uI5QJtaDJ8RnGayZhasXHpeymBmMbTTP3F7l1R77WrdtSIqoXNznhOiSqTRdkiBU2uGhIbAZea3NCHKlVyweaAIDI10Bl5g3sjS2RZEH2Zb93aS5MqEF4bYyCPKCBYxTugJl0bmD3bsTIi6EAmqKiuA3gaoAZ7nmnzkmzWiW5fkc5QKgeB48N6u/kWBT9fJJDcLkU6q9i17mXo+NQrTpDACDtMosJpiKzZQ9XA3TNFnqP9wPF420SrTY399PiXNp/FRr+13w/gjftjEj+d4iq3j6VsnOweC8b4Na7idhH+OoE1TLI4h7goWPrC9ddUz0CuNrs5fhsLXkog3qRba+EWcerzIZ0X2P6xDBYceyjKgI0gAv9tDBnPg0b13VGC29i+d+3iCeWlloPkrYVf3I3r/4nkZ+Ollyx6w6lnmUNLL3rzR/nsEjgtxO9x8FUiQb7XRnz8hnpg8J3vbQV/Yv03gcbzq+0CFX7ep3SciuuxVwiSpGwKWqwhA3TuuiygIK3y4yPVuJFX8ahd1qIxXJhVXNU+oZADU5S4/89gKCVZKkupPeknTzFc6S+6FX0Jx3XgKd0JbVO1m8WX47GimNmGw7TMhOfsUIcbQk9CR1FYL/aTf3yNgC9X4voUyNYKunBhOL0sRNKwLT+pjxvcGq6zdZ4FwBQ9IExOfSAiyg6Ws85NpFv7o4EB4ppXmB80aaxHRWCluzMwcSkeMRHjAXb+yvk0YOF+OY2o2YiLNDrll0cFGd4ADUIT/pZ70mxbg/U+2cBV0INN4Zb8Ioz4TZfwGa0c8uarQklVWOKXoXRfuC2tQ7+CeqZiuKCkeR/qI8Z68L2cKKOI7Ruam8+FF//ODsVlXTV2G+XNcwMUxPFzuvIRlzoFyrGrCeWlFqED+LX7rvoBCWI0AcaMogbG9mp/h/Zso8N8dtuPG7rJnZ76m4UCnt13bvuomIgwWGFrw6mpPOyvyY4TK1Wrr2QEGalBVoGd0AGUmJgTGDEVzNTM1bX04MTipa8a5KQF4dLg/oWa9Y5sFK5SQlWc1vGVB1IJB1NVaJ+K00cTc/QJKDkFJ7W5nW1cL6QEPWhoocEyyW70qQicGcLXo19vT9KzI6sid7Dw2RYPDV2sf8DEBY6kvOxOIW14pT7Dz8cKlM3LTk1TOLBVqrOKa9mUX3KdPgg898D6/ATDnahxM2aoBvaZQrKx0LjwRGg1cjI2Tit2UXbgunTWCVPHiGVVYaf5yYZSFnLyZj3+Oto7PILnTutFzl6gXCJOV4pUku9Zk3DSfYtFFvFxQ87A1du8CLCZuW60Ryq+j3m5YvCfo70bQ2uSeV1+COmDkysBxtnW2nJxR4xhPl47JIBkgW0OxeJayzC2+MDVOCIlhD8GRmtSeSZal5PK1118gyFIw3vSSAmGfTzStmHaqwQP3ljo2cB5JfFVSKlF+Vv/qt1gGfqSjlBKTX4L8h/ETuHpGt+2+s5yI+CEmMHRf/jrNT1gLfGcjkqQ+rp1cHJMip7162UQCRuaLJLQs44I2gpZGRsI2BY85K1FBExmt2L3KGfib6O2xVW9Pe4HEKq16qNsmkFRZeTa8n+94Y9wieVmmGL0FpiBcTCPoYOdef9OL6xqrvRwuieGTEZcisGirG65+ATTjYTIw+fYL+ccLqk7U0ntVifvx/KnZpyBw7Eu3N5ptuMqPI1wUwIfmbbCL08BLIWqYMSDFgM+BeOcA5uqb8sXRFdH7fDNLTWt+N1fw2fCstlAlIVqVS0RQpWqN6fX2QlIRgn7WhLv59x+Ja8QonOBwOliM4xEUkLbSJtMXG9M7TpPpKAfKTW0MgK353cQerknVX7GElFr5jWy+fXfemla2vz0NcAy1sW2ZRAP2g+0FLezX615wlzWSuqwo1IgsJgb2mdoECe0qwYXxwbkGWawm/MS6bvyDR6X2zWfvHHtC5+MhDTMUEVxHd4VKE5A8eGFzIqgN4oONsQQPZujajVqTz9vOTa3gnIERkbZu9Eq8YRh5Acm+GDVt0F7WtpbdXShR4eU5iOUUDF2udX3oX0RJ2wS2ZjShFSyAo+PgFt7tkjfatYiKNKJ7g1yxGsFvs9d3d8Kv6R/dUwBC8USd+/hThGxyFSqTFUfCsuZ0Zksd6RuCtheaTL8A9S4QVQAZw5DSRyvnnobk+oCGJU8DMCcBWUFTV3HM0asw8Mc9V+grMPPSBAq36DBUaEcO/oWDfkHhjmDx269zQylmHo8iTQ2Obrr5kw2D3PcGMefSUUS6xJNJN9LaDYEbVPA+2yQ0/s1/j5Gc98CwxkXUESQ1gBN9srLeNz1PFc6p92njVRquSswnj1Le/EIIebMHZ1sq8kpnj4ruGOaGo52D8cbogM3BHdcR5ws8/yYigM4MrVhm2ziYuQLYshoxn21N50OVnyn208e4/IrX63iKFtlRaUUxhp+uOudxt5/OvNqCJFnuRmXQUMTFDZah/UnnZEsReTF5BEkZngoGNTzGc/NDB950grrBYDmMlXvP1Oaru+q0sMK0M8OL0XKrt7WdgIaFdrvai5WMhEhdo9v5ezdU6PYieJZ9gjxdhM27FfEYQtDLOBvZ4FY5d6G3kKLfEoouPuOnE/tY6jyeP5QWMttBTRE/xm46NoxHJR+gWug8L6K7nCUBChUKO4WuRCH3YNko/QAWhAA3zFoyc7WVkhOp454EYm+/k7X+ZSyQf3VIKHFscI8Kwfd9vzOlQo8c98EwYBgIzMCVVaS7QN/HPRblzH9Gz4wSUX1JqsWikbFJP3z41eFrQeA5agyreJOowPAP0Koq1r8ZHbP1n+y1HMrgMu5OStxqnVSsqBV+UgAINGT8c9QZH2on6t6IF5gPHO6aRmmROFuO27kuRFHnn9DqXE8CujA6ZHd7/5A8dFS0vczfdTdWL90f4iY+lOrz+/5XO3fIAo17N19ZIZxz+3lunv07zxdT9vSYagX8AdiFtwvc3XKUfmUpeQi3NsmhZ6vh1ayjByMoNIgvfgKn5LGX4Wjr0l1obj1JFPKxheT0Sr8TfiKwUEM1+ibrDC9KWWCXpQ5QVRxRnxPSRk9jjMscmFogo9jYn1XJD6+UbrQgMCip3j7n1W07oJ4TvRFxUtTBxzrixY3lJkEJXv2A9DKE3LE/perwgvsEHRbqkfaRUyrtnw/HtmEm9q8PKsKH5q5xh9IkRFobK3QLDuWWzZ/p05PAjilSc/y3vTZ4Xz1expYDr1dVPLN2XPUpyyWYdyicwVIACRZCmmuJqtzxhLI8zNyN/6G9t7pqA2UkRzeOikSy/GC4+FOyk9mJWfbIj4eVJmeJbdTlN6pxTYZsquCl2ugJBkLiGXsILaGGQ85ABNbQiXbIY+4XyFKPhqQaXD2CLlGWRu+LJucPEWIEFnKEK6F3useNzXX64ycxY/+NDLNSuWBSOew66q4MDiSdDRsPZjVhylVG4Xw4fm4UAMMzk/1TNmN12gPhWlKSTsM+9wezj4jS+WDn9JViF0DmoLdZux4LzpiGEJ8q4VHAHvbSQi426UfzYS/MP89WzH6vS0nh0jsPhZ8fLAwPSVMQ+uMWhRDHOD7WO7znhqajgVBaMeqSUKiyG/JqNKBO9pxBLsgWHd52423rsVPPSV3igNBrmJKhy+y3/UXOX29c3VzIzo0EQYfAki0KuG1nvPHcKNtAY1WSYvmvQf4exX3LMLbUiwJrs1fVR+UAOs2rYLqEgMRIYjT6Wrew7pYFGyE27Fxcmr6TiXS1rTzMIV+nHt1q6ccCftWOkfbQZDoCqEWtj7biOmP7mW8AKy19feAwidx4o0kraFxvto6COcAwOwZs14/J5FC1xwaAAPqvz48pm6mLk9Wf5wzjLo2jE75/kYGRn3+FyxJVSNdMELi5YzhiXLtG1frz2Lzi24iu/C5iqgO9mlV/NOnxAWPOe/mgJlbZKthN/ZITEef9MxkduT/sKQ5y5lKKWXAE8V2/AoVrpI+VhFzwhQdAVS7pzX90ooeZsHX9uugIeyRXnNPKdLoLYSj8bb0Qs4QhLenE6CuHO6U0rs/Vbt+8DEqdBs5wPoNijlkzi0ij7uetYX/8b3g171HG+arK8SCoyqobAuM6W5cggdTiifDVDI++KxDmovklFgB1Y/StGb3U9ssZJKW+UEXC9XuGETgIhylB1l78iARGETSfLFDZrkHjBQ5VA5gxdVSw1bVNoCtD+ZLtUHUKSmwdCk1Gi33Tl3AoaLLpaIsdAs+r8cRXoiNWh5s48Xg90fHDbjVSDFeCL1xGmOOsmpYDzoIhajlw/LTZbhdgIn/gay9fIgnK5d8ZrlVWYxfEiVTVnQ5v/LuwQPfceT5sOYavd/t2qD1Hx3YKBjBAAQxxaF+7a8jDfsaMqtUR7kx4KofkvNyWE02Bt5TuLY/b4NTLExV2uEr1fnxiGyhHiipnv6GiI9QQp+ZminGd5cMq+G8zDNB2GybFYKQ5AK5C6mPZLq4FrQSj6LLcNVXyUggYNH08oJKFxZLRsmAcD8ScM9E4qtOG4Vfcsu0sXAzujX8+kp6KgE0rzapP4nWavRbeKJxtYPytTfO1rqy2/eCTYtCFJ9/+yQSUbaSYsy3DGEJmKucAIh59/725fmioqL+bjCbV1DkbaM2GIwKduYUVZgJc3Uf9yjwPeErjPSZv5oJcmPoa9jcoYyLAEfULr91rKOLjKG9K1lnfbA4Dk17x2MCApv19txgAwrieT3zKEYyDz2ipWytSueIlenZjYRm6M5FmBzoUY3ZUbeKSQRbOn3WHLq0Ij8hpO/0EQfu+elLVLpvF/tzXe21vs9npjY/2UDfc6bTHq4yiHAlpDTeR+GYR4gdBaLhR+tpfWUt0Tyh3R5dhnEI/e76yHjHKFtsnZP0Hoge6cTEOrTueQ3Lw5cBJJn26sJhTigs/vYm3e1UHcjrer0ZosQ2oOZsF4Uufe6lp7eLM7d7MG/+uodeg53EG+AEioz3hTnfb6mmwcFIjvl7pA7x7HMUyqll8o01andlTGmRX2MYT85OVZff8wZ7yUHE/FdAZk8y4ZCqDHERjmzo5FcwNgB4HDmG1o0y9neIpRuu17oNAdzs3n9ZYdAzxxrV4ynryPEOC9VFadvo5rHowfNYN9oXe7Ajf8T5fvDiSGI/AtLadEhADp7aVmDb9MoYpEKD5ea6RpimCF6DdFq401qFMCFaLYcOxgnJomqGBnw0PIbRylpyqnGv0U9rxAwABoHVuS3wOqq10ooi/qBTBYeNjygo4bQ5aG+E2tatuRzHDr3A/cnlw1pAP1x1kEb29bXPn11Ur4AAdlTg/jDvlWkyQRzVNC+sDO7mk5sAXHT/QthP8/rvcS4OQQ29X9UO584TNCpw6U3imf+yExjksX7U4B7odODZeRwzquZjf5r/lQCZofBwW0FS2kf2n5nE5foGjG4STRjtXuFEBixaGfdYhk6B3aLNu8U17c2yJQ7ZtrXV7ci5W9IKbhlcrG5JilqouUIkDGX46ONWff0zVGn2GQAAAAA==";
 
 // src/sky-shaders.js
 var HEAD = `#version 300 es
@@ -1958,23 +1972,39 @@ vec3 starry(vec2 p) {
   }
   return c;
 }
-// The moon with its phase, dark seas and a soft halo.
-vec3 lunar(vec2 p) {
-  vec2 d = (p - moon.xy) * res / min(res.x, res.y);
-  float R = .062, l = length(d);
-  vec3 c = vec3(.50, .60, .85) * (.0016 / (.012 + l * l * 1.6));
-  if (l < R * 1.05) {
-    vec2 e = d / R;
-    float z = sqrt(max(0., 1. - dot(e, e)));
-    float a = moon.z * 6.2832;
-    float lit = smoothstep(-.06, .22, dot(vec3(e, z), vec3(sin(a), 0., -cos(a))));
-    float sea = smoothstep(.42, .66, fb(e * 1.7 + 4.));
-    float pit = vn(e * 9.);
-    c +=
-        smoothstep(1.03, .96, l / R) *
-        (lit * (1. - .52 * sea) * (.86 + .2 * pit) * (.72 + .28 * z) * vec3(.74, .725, .68) + .012);
-  }
-  return c;
+uniform sampler2D MOON;
+uniform float moonSize, sunSize;
+// The moon with its real surface and phase, shining into the air around it. A veil of clouds
+// spreads its light, so its edge and its seas get blurred too.
+vec3 lunar(vec2 p, float veil) {
+  float m = min(res.x, res.y), R = .1 * moonSize;
+  vec2 d = (p - moon.xy) * res / m;
+  float phase = moon.z * 6.2832, l = length(d);
+  float full = .5 - .5 * cos(phase), whole = full * full;
+  // The light comes from the part that the sun shines on.
+  vec2 e = d - vec2(sin(phase) * R * .75 * (1. - whole), 0.);
+  float v = length(e * vec2(mix(1.25, 1., full), mix(.8, 1., full))) - R * mix(.35, 1., whole);
+  float w = .9 * R * (1. - whole), x = .5 * (v + sqrt(v * v + w * w)) / .062;
+  vec3 c = vec3(.62, .72, .95) * (.25 + .75 * full) *
+           (.30 * exp(-x * 2.6) + .10 * exp(-x * .75) + .022 / (.35 + x * x * .10));
+  float soft = 1.2 / (R * m) + .45 * veil;
+  if (l > R * (1. + soft))
+    return c;
+  e = d / R;
+  float z = sqrt(max(0., 1. - dot(e, e)));
+  // It leans to the left when it rises and to the right when it sets.
+  float a = (moon.x - .5) * 1.5;
+  vec2 k = mat2(cos(a), sin(a), -sin(a), cos(a)) * e;
+  float s = pow(texture(MOON, k * vec2(.5, -.5) + .5, veil * 3.).r, 2.5) * 1.45;
+  s = mix(s, .55, veil * .8) * mix(1., .3 + .7 * z, veil);
+  a *= .6;
+  k = mat2(cos(a), sin(a), -sin(a), cos(a)) * e;
+  // Its dust sends the light back to where it came from, so the edge of the full moon is not dark.
+  float lit = smoothstep(-.03, .42, dot(vec3(k, z), vec3(sin(phase), 0., -cos(phase))) + (s - .5) * .06);
+  vec3 body = s * (lit * mix(1., .90 + .10 * z, full) * vec3(1.275, 1.231, 1.125) + vec3(.010, .013, .020)) +
+              lit * vec3(.05, .055, .06);
+  float air = mix(mix(.8, .10, min(lit * 2., 1.)), 1., veil);
+  return mix(c, body + c * air, smoothstep(1. + soft, 1. - soft, l / R));
 }
 // Snowflakes near and far, swaying as they fall.
 float flakes(vec2 p, float s, float v, float seed, float soft) {
@@ -2066,16 +2096,16 @@ void main() {
   c0 = mix(c0, d0, mixed);
   l = mix(l * l, l2 * l2, mixed) * 4.;
   vec3 sky = mix(skyLow, skyTop, smoothstep(0., .8, q.y));
-  float sd = length((q - sun) * res / m);
-  sky += glow * (.020 / (.035 + sd * sd * 3.2) + .0032 / (.0022 + sd * sd * 1.6) +
-                 exp(-sd * sd * 620.) * 2.6 + exp(-sd * sd * 150.) * .9);
+  float sd = length((q - sun) * res / m), sc = sd / sunSize;
+  sky += glow * (.020 / (.035 + sd * sd * 3.2) + .0032 / (.0022 + sc * sc * 1.6) +
+                 exp(-sc * sc * 620.) * 2.6 + exp(-sc * sc * 150.) * .9);
   if (stars > 0.) {
     float disc = length((q - moon.xy) * res / m);
     sky += starry(uv) * stars * smoothstep(.02, .35, q.y) *
-           mix(1., smoothstep(.060, .064, disc), step(.001, moonlight));
+           mix(1., smoothstep(.97, 1.03, disc / (.1 * moonSize)), step(.001, moonlight));
   }
   if (moonlight > 0.)
-    sky += lunar(q) * moonlight;
+    sky += lunar(q, smoothstep(.15, .9, 1. - c0.a)) * moonlight;
   vec2 sv = (q - sun) * res / m;
   vec2 way = sv / max(length(sv), 1e-4);
   if (horizon > 0.) {
@@ -2083,6 +2113,12 @@ void main() {
     sky = mix(skyLow, skyTop, smoothstep(0., .35, abs(y)));
   }
   vec3 c = sky * c0.a + c0.rgb + glow * (1. - c0.a) * c0.a * .35 / (.1 + sd * sd * 5.);
+  if (moonlight > 0.) {
+    // Thin clouds near the moon catch its light.
+    float md = max(length((q - moon.xy) * res / m) - .1 * moonSize, 0.);
+    c += moonlight * (.5 - .5 * cos(moon.z * 6.2832)) * vec3(.60, .70, .95) * (1. - c0.a) *
+         (.1 + .9 * c0.a) * (.16 * exp(-md * 9.) + .07 * exp(-md * 3.));
+  }
   if (glow.x > 0.) {
     float seen = 0.;
     for (int i = 0; i < 5; i++)
@@ -2091,7 +2127,7 @@ void main() {
                 .35 * (vn(way * 9. + 40. - quick * .04) - .5);
     c += glow * (.12 + .88 * seen) *
          (.055 * ray / (.10 + sd * 1.5 + sd * sd * 3.) * (1. - smoothstep(.35, 1.1, sd)) +
-          .35 * exp(-sd * sd * 90.));
+          .35 * exp(-sc * sc * 90.));
   }
   vec3 b = texture(BT, vec2(q.x, 1. - q.y)).rgb;
   float show = smoothstep(reveal - .05, reveal, q.y);
@@ -2192,6 +2228,8 @@ var SkyRenderer = class {
   _kinds = {};
   /** @type {Program | undefined} */
   _final;
+  /** @type {WebGLTexture | undefined} */
+  _moon;
   /** @type {number | undefined} the strike that is drawn */
   _strike;
   /** @param {HTMLCanvasElement} canvas */
@@ -2220,6 +2258,8 @@ var SkyRenderer = class {
     }));
     this._strikeTexture = this._texture();
     this._strikeCanvas = document.createElement("canvas");
+    this._moonImage = new Image();
+    this._moonImage.src = MOON_SURFACE;
   }
   /**
    * Get ready for a scene, in steps short enough for one frame each.
@@ -2229,6 +2269,8 @@ var SkyRenderer = class {
   *prepare({ storm }) {
     const kind = storm ? "storm" : "fair";
     if (this._kinds[kind]) return;
+    while (!this._moonImage.complete) yield;
+    this._moon ??= this._surface(this._moonImage);
     const [noiseSource, cloudSource] = storm ? [STORM_NOISE, STORM] : [FAIR_NOISE, CLOUDS];
     const sources = [noiseSource, cloudSource, this._final ? "" : FINAL, storm ? "" : DETAIL_NOISE];
     const started = sources.map((source2) => source2 && this._compile(source2));
@@ -2304,7 +2346,8 @@ var SkyRenderer = class {
       C1: pictures[0].depth,
       D0: pictures[1].light,
       D1: pictures[1].depth,
-      BT: this._strikeTexture
+      BT: this._strikeTexture,
+      MOON: this._moon
     };
     Object.entries(textures).forEach(
       ([name, texture], unit) => this._bind(this._final, name, unit, gl.TEXTURE_2D, texture)
@@ -2437,6 +2480,16 @@ var SkyRenderer = class {
     ]) {
       gl.texParameteri(gl.TEXTURE_2D, name, value);
     }
+    return texture;
+  }
+  /** The surface of the moon, which is mostly drawn smaller than its picture. */
+  _surface(image2) {
+    const gl = this._gl;
+    const texture = this._texture();
+    const picture = image2.naturalWidth ? image2 : new ImageData(new Uint8ClampedArray(4).fill(225), 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return texture;
   }
   /** A block of noise, worked out by the graphics card slice by slice. */
@@ -2718,6 +2771,9 @@ var MIN_DAYS = 3;
 var MAX_DAYS2 = 30;
 var DEFAULT_DAYS = 14;
 var MAX_MIN_HEIGHT = 1e3;
+var SIZE_OPTIONS = ["sun_size", "moon_size"];
+var MIN_SIZE = 50;
+var MAX_SIZE = 200;
 var FORECAST_TYPES = ["hourly", "daily", "current"];
 var CURRENT_OPTIONS = [
   "hide_name",
@@ -3441,7 +3497,8 @@ var IdokepPanoramaCard = class extends IdokepCard {
         switches("look_options", LOOK_OPTIONS, [
           wholeNumberField("min_height", 0, MAX_MIN_HEIGHT),
           wholeNumberField("fade_start", 0, 100),
-          wholeNumberField("fade_end", 0, 100)
+          wholeNumberField("fade_end", 0, 100),
+          ...SIZE_OPTIONS.map((name) => wholeNumberField(name, MIN_SIZE, MAX_SIZE))
         ])
       ],
       [
@@ -3449,6 +3506,7 @@ var IdokepPanoramaCard = class extends IdokepCard {
         ...HOURLY_OPTIONS,
         ...DAILY_OPTIONS,
         ...ANY_FORECAST_OPTIONS,
+        ...SIZE_OPTIONS,
         ...LOOK_OPTIONS
       ]
     );
@@ -3463,6 +3521,7 @@ var IdokepPanoramaCard = class extends IdokepCard {
     checkWholeNumber(config, "min_height", 0, MAX_MIN_HEIGHT);
     checkWholeNumber(config, "fade_start", 0, 100);
     checkWholeNumber(config, "fade_end", 0, 100);
+    for (const name of SIZE_OPTIONS) checkWholeNumber(config, name, MIN_SIZE, MAX_SIZE);
     const [start, end2] = fadeOf(config) ?? [0, 100];
     if (start >= end2) throw new Error(pageText("error.fade", { start, end: end2 }));
   }
@@ -3474,9 +3533,15 @@ var IdokepPanoramaCard = class extends IdokepCard {
     this.toggleAttribute("current", this._isPresent);
     this.toggleAttribute("no-background", Boolean(config.hide_background));
     this.toggleAttribute("still", Boolean(config.hide_animation));
-    const height = config.min_height;
-    if (height === void 0) this.style.removeProperty("--panorama-min-height");
-    else this.style.setProperty("--panorama-min-height", `${height}px`);
+    const share = (size) => size === void 0 ? void 0 : `${size / 100}`;
+    const { min_height: height, sun_size: sunSize, moon_size: moonSize } = config;
+    this._setStyle("--panorama-min-height", height === void 0 ? void 0 : `${height}px`);
+    this._setStyle("--sun-size", share(sunSize));
+    this._setStyle("--moon-size", share(moonSize));
+  }
+  _setStyle(name, value) {
+    if (value === void 0) this.style.removeProperty(name);
+    else this.style.setProperty(name, value);
   }
   getGridOptions() {
     const options = super.getGridOptions();
@@ -3521,7 +3586,13 @@ var IdokepPanoramaCard = class extends IdokepCard {
     const { canvas } = this._sky;
     const place = this._card.querySelector(".living > .sky");
     if (canvas.parentNode !== place) place?.append(canvas);
-    this._sky.show(present.condition, sceneOf(present), Boolean(this._config.hide_animation));
+    const {
+      sun_size: sunSize = 100,
+      moon_size: moonSize = 100,
+      hide_animation: still
+    } = this._config;
+    const scene = sceneOf(present, { sunSize: sunSize / 100, moonSize: moonSize / 100 });
+    this._sky.show(present.condition, scene, Boolean(still));
   }
   _startSky() {
     if (this._sky || this._skyLosses >= MAX_SKY_LOSSES) return;
@@ -3584,12 +3655,12 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 .sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
 .sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
 .sky .dusk { background: linear-gradient(transparent 5%, rgba(190,100,140,.3) 30%, rgba(240,130,110,.55) 55%, rgba(255,176,106,.85)); }
-.sky .sun { --size: 92px; inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
+.sky .sun { --size: calc(92px * var(--sun-size, 1)); inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
 /* Not a wide shadow, because Chromium draws a visible edge on it. */
-.sun::before { content: ""; position: absolute; inset: -200px; border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
-.current .sky .sun { --size: clamp(48px, 26cqh, 92px); }
+.sun::before { content: ""; position: absolute; inset: calc(-200px * var(--sun-size, 1)); border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
+.current .sky .sun { --size: calc(clamp(48px, 26cqh, 92px) * var(--sun-size, 1)); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
-.moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
+.moon { position: absolute; --size: calc(62px * var(--moon-size, 1)); top: 19%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
 .shade { opacity: .62; }
 .clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
 .rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }

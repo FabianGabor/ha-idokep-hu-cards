@@ -419,23 +419,39 @@ vec3 starry(vec2 p) {
   }
   return c;
 }
-// The moon with its phase, dark seas and a soft halo.
-vec3 lunar(vec2 p) {
-  vec2 d = (p - moon.xy) * res / min(res.x, res.y);
-  float R = .062, l = length(d);
-  vec3 c = vec3(.50, .60, .85) * (.0016 / (.012 + l * l * 1.6));
-  if (l < R * 1.05) {
-    vec2 e = d / R;
-    float z = sqrt(max(0., 1. - dot(e, e)));
-    float a = moon.z * 6.2832;
-    float lit = smoothstep(-.06, .22, dot(vec3(e, z), vec3(sin(a), 0., -cos(a))));
-    float sea = smoothstep(.42, .66, fb(e * 1.7 + 4.));
-    float pit = vn(e * 9.);
-    c +=
-        smoothstep(1.03, .96, l / R) *
-        (lit * (1. - .52 * sea) * (.86 + .2 * pit) * (.72 + .28 * z) * vec3(.74, .725, .68) + .012);
-  }
-  return c;
+uniform sampler2D MOON;
+uniform float moonSize, sunSize;
+// The moon with its real surface and phase, shining into the air around it. A veil of clouds
+// spreads its light, so its edge and its seas get blurred too.
+vec3 lunar(vec2 p, float veil) {
+  float m = min(res.x, res.y), R = .1 * moonSize;
+  vec2 d = (p - moon.xy) * res / m;
+  float phase = moon.z * 6.2832, l = length(d);
+  float full = .5 - .5 * cos(phase), whole = full * full;
+  // The light comes from the part that the sun shines on.
+  vec2 e = d - vec2(sin(phase) * R * .75 * (1. - whole), 0.);
+  float v = length(e * vec2(mix(1.25, 1., full), mix(.8, 1., full))) - R * mix(.35, 1., whole);
+  float w = .9 * R * (1. - whole), x = .5 * (v + sqrt(v * v + w * w)) / .062;
+  vec3 c = vec3(.62, .72, .95) * (.25 + .75 * full) *
+           (.30 * exp(-x * 2.6) + .10 * exp(-x * .75) + .022 / (.35 + x * x * .10));
+  float soft = 1.2 / (R * m) + .45 * veil;
+  if (l > R * (1. + soft))
+    return c;
+  e = d / R;
+  float z = sqrt(max(0., 1. - dot(e, e)));
+  // It leans to the left when it rises and to the right when it sets.
+  float a = (moon.x - .5) * 1.5;
+  vec2 k = mat2(cos(a), sin(a), -sin(a), cos(a)) * e;
+  float s = pow(texture(MOON, k * vec2(.5, -.5) + .5, veil * 3.).r, 2.5) * 1.45;
+  s = mix(s, .55, veil * .8) * mix(1., .3 + .7 * z, veil);
+  a *= .6;
+  k = mat2(cos(a), sin(a), -sin(a), cos(a)) * e;
+  // Its dust sends the light back to where it came from, so the edge of the full moon is not dark.
+  float lit = smoothstep(-.03, .42, dot(vec3(k, z), vec3(sin(phase), 0., -cos(phase))) + (s - .5) * .06);
+  vec3 body = s * (lit * mix(1., .90 + .10 * z, full) * vec3(1.275, 1.231, 1.125) + vec3(.010, .013, .020)) +
+              lit * vec3(.05, .055, .06);
+  float air = mix(mix(.8, .10, min(lit * 2., 1.)), 1., veil);
+  return mix(c, body + c * air, smoothstep(1. + soft, 1. - soft, l / R));
 }
 // Snowflakes near and far, swaying as they fall.
 float flakes(vec2 p, float s, float v, float seed, float soft) {
@@ -527,16 +543,16 @@ void main() {
   c0 = mix(c0, d0, mixed);
   l = mix(l * l, l2 * l2, mixed) * 4.;
   vec3 sky = mix(skyLow, skyTop, smoothstep(0., .8, q.y));
-  float sd = length((q - sun) * res / m);
-  sky += glow * (.020 / (.035 + sd * sd * 3.2) + .0032 / (.0022 + sd * sd * 1.6) +
-                 exp(-sd * sd * 620.) * 2.6 + exp(-sd * sd * 150.) * .9);
+  float sd = length((q - sun) * res / m), sc = sd / sunSize;
+  sky += glow * (.020 / (.035 + sd * sd * 3.2) + .0032 / (.0022 + sc * sc * 1.6) +
+                 exp(-sc * sc * 620.) * 2.6 + exp(-sc * sc * 150.) * .9);
   if (stars > 0.) {
     float disc = length((q - moon.xy) * res / m);
     sky += starry(uv) * stars * smoothstep(.02, .35, q.y) *
-           mix(1., smoothstep(.060, .064, disc), step(.001, moonlight));
+           mix(1., smoothstep(.97, 1.03, disc / (.1 * moonSize)), step(.001, moonlight));
   }
   if (moonlight > 0.)
-    sky += lunar(q) * moonlight;
+    sky += lunar(q, smoothstep(.15, .9, 1. - c0.a)) * moonlight;
   vec2 sv = (q - sun) * res / m;
   vec2 way = sv / max(length(sv), 1e-4);
   if (horizon > 0.) {
@@ -544,6 +560,12 @@ void main() {
     sky = mix(skyLow, skyTop, smoothstep(0., .35, abs(y)));
   }
   vec3 c = sky * c0.a + c0.rgb + glow * (1. - c0.a) * c0.a * .35 / (.1 + sd * sd * 5.);
+  if (moonlight > 0.) {
+    // Thin clouds near the moon catch its light.
+    float md = max(length((q - moon.xy) * res / m) - .1 * moonSize, 0.);
+    c += moonlight * (.5 - .5 * cos(moon.z * 6.2832)) * vec3(.60, .70, .95) * (1. - c0.a) *
+         (.1 + .9 * c0.a) * (.16 * exp(-md * 9.) + .07 * exp(-md * 3.));
+  }
   if (glow.x > 0.) {
     float seen = 0.;
     for (int i = 0; i < 5; i++)
@@ -552,7 +574,7 @@ void main() {
                 .35 * (vn(way * 9. + 40. - quick * .04) - .5);
     c += glow * (.12 + .88 * seen) *
          (.055 * ray / (.10 + sd * 1.5 + sd * sd * 3.) * (1. - smoothstep(.35, 1.1, sd)) +
-          .35 * exp(-sd * sd * 90.));
+          .35 * exp(-sc * sc * 90.));
   }
   vec3 b = texture(BT, vec2(q.x, 1. - q.y)).rgb;
   float show = smoothstep(reveal - .05, reveal, q.y);

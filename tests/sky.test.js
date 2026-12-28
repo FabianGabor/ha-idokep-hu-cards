@@ -94,6 +94,15 @@ beforeEach(() => {
   browser.warn = console.warn;
   console.warn = (...args) => browser.warnings.push(args);
   document.createElement = () => new FakeCanvas();
+  globalThis.Image = class {
+    get complete() {
+      return !browser.problems.loading;
+    }
+    get naturalWidth() {
+      return browser.problems.image ? 0 : 256;
+    }
+  };
+  globalThis.ImageData = class {};
   globalThis.matchMedia = () => browser.calm;
   globalThis.ResizeObserver = class ResizeObserver extends FakeObserver {};
   globalThis.IntersectionObserver = class IntersectionObserver extends FakeObserver {};
@@ -106,7 +115,7 @@ afterEach(() => {
   delete globalThis.devicePixelRatio;
   for (const name of [
     ...["matchMedia", "ResizeObserver", "IntersectionObserver"],
-    ...["requestAnimationFrame", "cancelAnimationFrame"],
+    ...["requestAnimationFrame", "cancelAnimationFrame", "Image", "ImageData"],
   ]) {
     delete globalThis[name];
   }
@@ -204,6 +213,13 @@ test("without the sunrise and the sunset neither the sun nor the moon has a plac
   assert.deepEqual([night.moonlight, night.stars, night.night], [0, 1, 1]);
 });
 
+test("the sun and the moon have their usual size unless another is given", () => {
+  const sizesOf = ({ sunSize, moonSize }) => [sunSize, moonSize];
+  assert.deepEqual(sizesOf(sceneOf(present("sunny"))), [1, 1]);
+  assert.deepEqual(sizesOf(sceneOf(present("sunny"), { sunSize: 0.5 })), [0.5, 1]);
+  assert.deepEqual(sizesOf(sceneOf(present("sunny"), { moonSize: 2 })), [1, 2]);
+});
+
 // The lightning
 
 test("a strike comes about every five seconds, and there are never three flashes in a second", () => {
@@ -292,6 +308,18 @@ test("the sky appears after its preparation and goes on moving", () => {
   assert.equal(frames(5), 0);
   assert.equal(browser.context.calls.released, 1);
   assert.equal(browser.disconnected, 2);
+});
+
+test("the first picture waits for the surface of the moon, but a broken one doesn't stop it", () => {
+  Object.assign(browser.problems, { loading: true, image: true });
+  const sky = start("clear-night");
+  frames(200);
+  assert.equal(isReady(sky), false);
+  browser.problems.loading = false;
+  frames(100);
+  assert.equal(isReady(sky), true);
+  assert.deepEqual(browser.warnings, []);
+  sky.destroy();
 });
 
 test("a display with more frames a second doesn't get more pictures", () => {

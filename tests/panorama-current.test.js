@@ -262,6 +262,20 @@ test("the least height and the background follow the configuration", () => {
   assert.ok(!card.attributes.has("no-background") && card.attributes.has("current"));
 });
 
+test("the sizes of the sun and the moon are percents of the usual ones", () => {
+  const sizes = (card) => ["--sun-size", "--moon-size"].map((name) => card.style.values[name]);
+  for (const forecast_type of ["hourly", "daily", "current"]) {
+    const card = create({ forecast_type, sun_size: 50, moon_size: 200 });
+    assert.deepEqual(sizes(card), ["0.5", "2"]);
+    card.setConfig({ entity: WEATHER, forecast_type, moon_size: 160 });
+    assert.deepEqual(sizes(card), [undefined, "1.6"]);
+  }
+  for (const value of [0, 49, 201, 99.5, "100", null]) {
+    assert.throws(() => create({ sun_size: value }), /sun_size/);
+    assert.throws(() => create({ moon_size: value }), /moon_size/);
+  }
+});
+
 test("the link to Időkép stays unless it is hidden", () => {
   for (const type of ["hourly", "daily", "current"]) {
     assert.ok(markup(create({ forecast_type: type })).includes('class="source"'));
