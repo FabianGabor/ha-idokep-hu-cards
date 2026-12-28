@@ -16,7 +16,7 @@ Node.js 22.8+. `npm install`, then `npm run check` before every commit (format c
 ## Rules
 
 - Never change a card type (`custom:idokep-…-card`) or the meaning of an option: existing dashboards depend on them.
-- The cards work with both domains of the integration, `idokep_hu` and `idokep` (`DOMAINS` in `location.js`). Older versions of the integration bring the same cards; whichever loads first stays, and loading both must not fail.
+- The cards work with both domains of the integration, `idokep_hu` and `idokep` (`DOMAINS` in `location.js`). Older versions of the integration bring the same cards; whichever loads first stays, and loading both must not fail. The built-in ones usually win and know only `idokep`, so locations of `idokep_hu` need an old integration without cards, or none.
 - Missing entities must give a readable message or be left out; never show a guess, and never report "no alert" when it is unknown. Show the wording of Időkép unchanged; don't turn it into numbers.
 - Everything that goes into the markup passes `escapeHtml`.
 - User-facing text (README, card texts, release notes, workflow step names, issue templates) is Hungarian, informal. Code, comments and commit messages are English.
