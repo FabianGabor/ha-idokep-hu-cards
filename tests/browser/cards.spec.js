@@ -623,8 +623,12 @@ test("the clouds go on from where they were when the present sky is drawn again"
 
 // The living sky
 
+/** The processor draws it here instead of a graphics card, while other tests are running too. */
+const SLOW = { timeout: 40_000 };
+
 /** Show the living sky and wait for its first picture, or tell that this browser has no WebGL 2. */
 async function showLiving(page, condition, config = {}) {
+  test.setTimeout(150_000);
   await page.evaluate(() => (globalThis.living = true));
   const canDraw = await page.evaluate(() =>
     Boolean(document.createElement("canvas").getContext("webgl2")),
@@ -638,7 +642,7 @@ async function changeLiving(page, condition) {
     (state) => globalThis.change(globalThis.card, globalThis.WEATHER, state),
     condition,
   );
-  await expect(page.locator(".living canvas.ready")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".living canvas.ready")).toHaveCSS("opacity", "1", SLOW);
 }
 /** Performance advice of the driver is not a problem of the card. */
 const ignoreDriver = () => {
@@ -663,11 +667,13 @@ test("the living sky is bright in the daytime, dark in a storm and at night", as
   const fair = await lightOf(page);
   await changeLiving(page, "hail");
   // The next picture is drawn in a later frame, after the programs of a storm are ready.
-  await expect.poll(async () => (await lightOf(page)).average).toBeLessThan(fair.average - 40);
+  await expect
+    .poll(async () => (await lightOf(page)).average, SLOW)
+    .toBeLessThan(fair.average - 40);
   expect((await lightOf(page)).spread).toBeGreaterThan(8);
   await page.clock.setFixedTime(new Date("2027-01-04T22:30:00+01:00"));
   await changeLiving(page, "partlycloudy");
-  await expect.poll(async () => (await lightOf(page)).average).toBeLessThan(80);
+  await expect.poll(async () => (await lightOf(page)).average, SLOW).toBeLessThan(80);
   expect((await lightOf(page)).spread).toBeGreaterThan(3);
   expect(fair.spread).toBeGreaterThan(8);
   ignoreDriver();
@@ -684,9 +690,9 @@ test("the living sky moves, but not with hide_animation", async ({ page }) => {
     const config = { ...globalThis.card._config, hide_animation: false };
     globalThis.card.setConfig(config);
   });
-  await expect.poll(async () => (await picture()) !== still).toBe(true);
+  await expect.poll(async () => (await picture()) !== still, SLOW).toBe(true);
   const moving = await picture();
-  await expect.poll(async () => (await picture()) !== moving).toBe(true);
+  await expect.poll(async () => (await picture()) !== moving, SLOW).toBe(true);
   ignoreDriver();
 });
 
