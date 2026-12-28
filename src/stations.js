@@ -4,6 +4,9 @@ import { configForm, ENTITY_FIELD, IdokepCard, idokepFilter, TITLE_FIELDS } from
 import { escapeHtml, opens } from "./html.js";
 import { isIdokep, weatherOf } from "./location.js";
 
+/** @import { CardConfig } from "./types.js" */
+/** @import { Location } from "./location.js" */
+
 const MISSING = "–";
 /** Translation keys of the sensors of a single station. */
 const STATION_KEYS = {
@@ -54,9 +57,13 @@ function stationRow(location, station, shown) {
     temperature,
     measuredAt && location.t("station.measured", { time: location.time(measuredAt) }),
   ].filter(Boolean);
-  return `<li${opens(time)}><b>${escapeHtml(station.name)}</b><span>${escapeHtml(text.join(", ") || location.t("station.stale"))}</span>${shown ? `<em>${escapeHtml(location.t("station.shown"))}</em>` : ""}</li>`;
+  return `<li><div${opens(time)}><b>${escapeHtml(station.name)}</b><span>${escapeHtml(text.join(", ") || location.t("station.stale"))}</span>${shown ? `<em>${escapeHtml(location.t("station.shown"))}</em>` : ""}</div></li>`;
 }
 
+/**
+ * @param {Location} location
+ * @param {CardConfig} config
+ */
 export function renderStations(location, config) {
   if (!location.stations.length) {
     return `<div class="empty">${escapeHtml(location.t("station.none"))}</div>`;
@@ -133,10 +140,11 @@ export class IdokepStationsCard extends IdokepCard {
 .compass text { font-size: 11px; font-weight: 600; text-anchor: middle; fill: var(--ink); }
 .needle { fill: var(--accent); }
 ul { list-style: none; margin: 18px 0 0; padding: 0; font-size: 14px; }
-li { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+li { border-top: 1px solid var(--line); }
+li div { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 8px 0; line-height: 1.4; }
 li b { min-width: 10em; font-weight: 600; }
 li span { color: var(--soft); }
-li em { font-style: normal; color: var(--accent); font-weight: 600; }
+li em { font-style: normal; font-weight: 600; }
 @container (max-width: 760px) { .measurements { grid-template-columns: 1fr 1fr; justify-content: stretch; } }
 @container (max-width: 560px) { .temperature { font-size: 64px; } .wind { grid-column: 1 / -1; order: 1; } }
 `;

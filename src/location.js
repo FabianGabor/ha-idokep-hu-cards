@@ -2,6 +2,8 @@
 
 import { translate } from "./i18n.js";
 
+/** @import { Entity, EntityEntry, Hass } from "./types.js" */
+
 const UNKNOWN_STATES = ["unknown", "unavailable"];
 const DEVICE_PREFIX = /^Időkép\s+/;
 
@@ -11,9 +13,12 @@ const DEVICE_PREFIX = /^Időkép\s+/;
  */
 export const DOMAINS = ["idokep_hu", "idokep"];
 
+/** @param {EntityEntry | undefined} entry */
 export const isIdokep = (entry) => DOMAINS.includes(entry?.platform);
 
-/** Weather entities of the locations; those of the new integration come first. */
+/** Weather entities of the locations; those of the new integration come first.
+ * @param {Hass} hass
+ */
 export function idokepWeatherEntities(hass) {
   const weathers = Object.values(hass.entities ?? {}).filter((entry) =>
     entry.entity_id.startsWith("weather."),
@@ -23,10 +28,15 @@ export function idokepWeatherEntities(hass) {
   );
 }
 
-/** Whether the integration has any entity, i.e. it is installed and set up. */
+/** Whether the integration has any entity, i.e. it is installed and set up.
+ * @param {Hass} hass
+ */
 export const hasIdokep = (hass) => Object.values(hass.entities ?? {}).some(isIdokep);
 
-/** Return the weather entity of the location that an Időkép entity belongs to. */
+/** Return the weather entity of the location that an Időkép entity belongs to.
+ * @param {Hass} hass
+ * @param {string} entityId
+ */
 export function weatherOf(hass, entityId) {
   const deviceId = hass.entities?.[entityId]?.device_id;
   if (!deviceId) return undefined;
@@ -38,6 +48,10 @@ export function weatherOf(hass, entityId) {
   return entry && weathers.find((id) => configEntry(hass, hass.entities[id].device_id) === entry);
 }
 
+/**
+ * @param {Hass} hass
+ * @param {string} deviceId
+ */
 const configEntry = (hass, deviceId) => {
   const device = hass.devices?.[deviceId];
   return device?.primary_config_entry ?? device?.config_entries?.[0];
@@ -61,6 +75,10 @@ function deviceEntities(hass, deviceId) {
  * IDs and every language work.
  */
 export class Location {
+  /**
+   * @param {Hass} hass
+   * @param {string} weather
+   */
   constructor(hass, weather) {
     this.hass = hass;
     this.weather = weather;
@@ -132,6 +150,10 @@ export class Location {
     return this._stations;
   }
 
+  /**
+   * @param {string | undefined} entityId
+   * @returns {Entity | undefined}
+   */
   stateObj(entityId) {
     return entityId ? this.hass.states[entityId] : undefined;
   }

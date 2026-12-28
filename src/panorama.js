@@ -14,6 +14,9 @@ import {
 } from "./card.js";
 import { colorsAt, degrees, escapeHtml, icon, isNumber, mix, opens } from "./html.js";
 
+/** @import { CardConfig, GridOptions, Hour } from "./types.js" */
+/** @import { Location } from "./location.js" */
+
 const MIN_HOURS = 6;
 const MAX_HOURS = 36;
 const HOUR = 36e5;
@@ -69,6 +72,7 @@ function randomNumbers() {
 
 /** Horizontal positions (in %) of hours and times. */
 class Timeline {
+  /** @param {Hour[]} hours */
   constructor(hours) {
     this.hours = hours;
     this.count = hours.length;
@@ -400,6 +404,11 @@ function currentWeather(location) {
 ${alert ? `<div class="alert ${alert.level ?? ""}"${opens(alert.entity)}>${icon(alert.active ? "alert" : shield)}<span>${escapeHtml(alert.text)}</span></div>` : ""}</div>`;
 }
 
+/**
+ * @param {Location} location
+ * @param {Hour[] | undefined} forecast
+ * @param {CardConfig} config
+ */
 export function renderPanorama(location, forecast, config, now = Date.now()) {
   const hours = (forecast ?? [])
     .filter((hour) => Date.parse(hour.datetime) > now - HOUR)
@@ -439,6 +448,7 @@ export class IdokepPanoramaCard extends IdokepCard {
   static key = "panorama";
   static forecasts = ["hourly"];
   static cardSize = 11;
+  /** @type {GridOptions} */
   static gridOptions = { columns: "full", rows: 9, min_rows: 7, min_columns: 6 };
 
   static getStubConfig(hass) {
@@ -461,13 +471,13 @@ export class IdokepPanoramaCard extends IdokepCard {
   _createRoot() {
     super._createRoot();
     // One Tab stop for all hours; the arrow keys move between them.
-    this.shadowRoot.addEventListener("keydown", (event) => {
+    this.shadowRoot.addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-      const hour = event.target.closest?.(".hour");
+      const hour = /** @type {HTMLElement} */ (event.target).closest?.(".hour");
       if (!step || !hour) return;
       event.preventDefault();
       const next = step > 0 ? hour.nextElementSibling : hour.previousElementSibling;
-      next?.focus();
+      /** @type {HTMLElement | null} */ (next)?.focus();
     });
   }
 

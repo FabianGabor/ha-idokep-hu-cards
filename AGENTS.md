@@ -6,12 +6,12 @@ Dashboard cards for the Időkép integration of Home Assistant ([HA-Idokep](http
 
 - `src/`: plain ES modules without runtime dependencies. `card.js` is the base class, the other modules hold one card each, `index.js` registers them. `location.js` finds entities by device and `translation_key`, never by entity ID. Texts are in `i18n.js`, in Hungarian and English with the same keys.
 - `dist/ha-idokep-hu-cards.js`: the build of `src/`, committed because HACS installs from it. Never edit it by hand. It has to stay a single file: HACS puts a version only in the URL of the main file and browsers cache `/hacsfiles/` for a month, so separate modules would stay old after an update.
-- `tests/`: Node's own runner on a small stand-in for the browser (`dom.js`), no network.
+- `tests/*.test.js`: Node's own runner on a small stand-in for the browser (`dom.js`), no network. `tests/browser/`: the bundle in Chromium, Firefox and WebKit, with layout and accessibility checks. `tests/home-assistant/`: the bundle in a real Home Assistant with a stand-in integration.
 - `docs/entitasok.md`: the entities and attributes that the cards need from the integration. Update it with the code.
 
 ## Commands
 
-Node.js 22.8+. `npm install`, then `npm run check` before every commit (format check, build, tests with coverage limits). Check layout changes in a real Home Assistant too: light, dark, wide and narrow.
+Node.js 22.8+. `npm install`, then `npm run check` before every commit (format, ESLint and type check, build, tests with coverage limits). `npm run test:browser` and `npm run test:ha` run the other suites; CI runs all of them, also every night. Every change needs tests with edge cases. Check layout changes in a real Home Assistant too: light, dark, wide and narrow.
 
 ## Rules
 

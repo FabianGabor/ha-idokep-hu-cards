@@ -10,6 +10,9 @@ import {
 } from "./card.js";
 import { colorsAt, degrees, escapeHtml, icon, isNumber, weatherIcon } from "./html.js";
 
+/** @import { CardConfig, Day, GridOptions } from "./types.js" */
+/** @import { Location } from "./location.js" */
+
 const MAX_DAYS = 30;
 const PHENOMENON_ICONS = {
   cold_front: "snowflake-variant",
@@ -48,6 +51,11 @@ function temperatureColor(value, fahrenheit) {
   return `rgb(${rgb})`;
 }
 
+/**
+ * @param {Location} location
+ * @param {Day[] | undefined} forecast
+ * @param {CardConfig} config
+ */
 export function renderDaily(location, forecast, config) {
   const days = (forecast ?? []).slice(0, config.days ?? MAX_DAYS);
   if (!days.length) {
@@ -125,6 +133,7 @@ export class IdokepDailyCard extends IdokepCard {
   static key = "daily";
   static forecasts = ["daily"];
   static cardSize = 8;
+  /** @type {GridOptions} */
   static gridOptions = { columns: "full", min_columns: 6 };
 
   static getStubConfig(hass) {

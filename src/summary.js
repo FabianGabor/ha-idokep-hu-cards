@@ -4,6 +4,9 @@ import { configForm, ENTITY_FIELD, IdokepCard, TITLE_FIELDS } from "./card.js";
 import { escapeHtml, icon, isNumber, opens } from "./html.js";
 import { pageText } from "./i18n.js";
 
+/** @import { CardConfig } from "./types.js" */
+/** @import { Location } from "./location.js" */
+
 const MISSING = "–";
 const capitalize = (text) => text && text[0].toUpperCase() + text.slice(1);
 
@@ -58,6 +61,10 @@ export const SUMMARY_ITEMS = Object.keys(ITEMS);
 /** Key of the text that names an item on its own, without a value above it. */
 const nameKey = (name) => (name === "storm" ? "option.storm" : `item.${name}`);
 
+/**
+ * @param {Location} location
+ * @param {CardConfig} config
+ */
 export function renderSummary(location, config) {
   const names = config.items?.length ? config.items : SUMMARY_ITEMS;
   const items = names.map((name) => {

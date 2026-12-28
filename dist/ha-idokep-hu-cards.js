@@ -286,6 +286,10 @@ function deviceEntities(hass, deviceId) {
   return found;
 }
 var Location = class {
+  /**
+   * @param {Hass} hass
+   * @param {string} weather
+   */
   constructor(hass, weather) {
     this.hass = hass;
     this.weather = weather;
@@ -344,6 +348,10 @@ var Location = class {
     }
     return this._stations;
   }
+  /**
+   * @param {string | undefined} entityId
+   * @returns {Entity | undefined}
+   */
   stateObj(entityId) {
     return entityId ? this.hass.states[entityId] : void 0;
   }
@@ -498,15 +506,36 @@ var IdokepCard = class extends HTMLElement {
   static key = "";
   static styles = "";
   /** Forecasts to subscribe to: "hourly" and/or "daily". */
-  static forecasts = [];
+  static forecasts = (
+    /** @type {string[]} */
+    []
+  );
   static cardSize = 4;
+  /** @type {GridOptions} */
   static gridOptions = { columns: 12, min_columns: 6 };
+  /**
+   * @param {Hass} hass
+   * @returns {CardConfig}
+   */
   static getStubConfig(hass) {
     return { entity: idokepWeatherEntities(hass)[0] ?? "" };
   }
+  /** @type {CardConfig} */
+  _config;
+  /** @type {Hass} */
+  _hass;
+  /** @type {Location[]} */
   _locations = [];
+  /** @type {{ hourly?: Hour[], daily?: Day[] }} */
   _forecasts = {};
   _subscriptions = /* @__PURE__ */ new Map();
+  /** The class of the card, for its static properties. */
+  get _class() {
+    return (
+      /** @type {typeof IdokepCard} */
+      this.constructor
+    );
+  }
   /** The content of the card, as HTML. */
   content() {
     return "";
@@ -549,10 +578,10 @@ var IdokepCard = class extends HTMLElement {
     return this._locations[0];
   }
   getCardSize() {
-    return this.constructor.cardSize;
+    return this._class.cardSize;
   }
   getGridOptions() {
-    return { ...this.constructor.gridOptions };
+    return { ...this._class.gridOptions };
   }
   connectedCallback() {
     this._update();
@@ -572,7 +601,7 @@ var IdokepCard = class extends HTMLElement {
   _subscribe() {
     const wanted = /* @__PURE__ */ new Set();
     if (this.isConnected) {
-      for (const type2 of this.constructor.forecasts) {
+      for (const type2 of this._class.forecasts) {
         for (const id of this.weatherEntities()) {
           const state = this._hass.states[id]?.state;
           if (state && state !== "unavailable") wanted.add(`${type2} ${id}`);
@@ -615,7 +644,7 @@ var IdokepCard = class extends HTMLElement {
   _title(values) {
     const { title, hide_title: hidden } = this._config;
     if (hidden) return "";
-    const text = title || this.location.t(`${this.constructor.key}.title`, values);
+    const text = title || this.location.t(`${this._class.key}.title`, values);
     return `<h2>${escapeHtml(text)}</h2>`;
   }
   _html() {
@@ -637,7 +666,7 @@ var IdokepCard = class extends HTMLElement {
   }
   _createRoot() {
     const root = this.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${BASE_STYLES}${this.constructor.styles}</style><ha-card></ha-card>`;
+    root.innerHTML = `<style>${BASE_STYLES}${this._class.styles}</style><ha-card></ha-card>`;
     this._card = root.querySelector("ha-card");
     root.addEventListener("click", (event) => this._open(event));
     root.addEventListener("keydown", (event) => {
@@ -648,8 +677,17 @@ var IdokepCard = class extends HTMLElement {
   /** Replace the markup but keep the scroll position and the focus. */
   _replaceContent(html) {
     const scrolled = this._card.querySelector(".scroll")?.scrollLeft ?? 0;
-    const focusable = () => [...this._card.querySelectorAll("[tabindex]")];
-    const focused = focusable().indexOf(this.shadowRoot.activeElement);
+    const focusable = () => Array.from(
+      this._card.querySelectorAll("[tabindex]"),
+      (node) => (
+        /** @type {HTMLElement} */
+        node
+      )
+    );
+    const focused = focusable().indexOf(
+      /** @type {HTMLElement} */
+      this.shadowRoot.activeElement
+    );
     this._card.innerHTML = html;
     const scroller = this._card.querySelector(".scroll");
     if (scroller) scroller.scrollLeft = scrolled;
@@ -864,6 +902,7 @@ var IdokepDailyCard = class extends IdokepCard {
   static key = "daily";
   static forecasts = ["daily"];
   static cardSize = 8;
+  /** @type {GridOptions} */
   static gridOptions = { columns: "full", min_columns: 6 };
   static getStubConfig(hass) {
     return { ...super.getStubConfig(hass), days: MAX_DAYS };
@@ -1021,6 +1060,7 @@ function randomNumbers() {
   };
 }
 var Timeline = class {
+  /** @param {Hour[]} hours */
   constructor(hours) {
     this.hours = hours;
     this.count = hours.length;
@@ -1317,6 +1357,7 @@ var IdokepPanoramaCard = class extends IdokepCard {
   static key = "panorama";
   static forecasts = ["hourly"];
   static cardSize = 11;
+  /** @type {GridOptions} */
   static gridOptions = { columns: "full", rows: 9, min_rows: 7, min_columns: 6 };
   static getStubConfig(hass) {
     return { ...super.getStubConfig(hass), hours: MAX_HOURS };
@@ -1335,7 +1376,10 @@ var IdokepPanoramaCard = class extends IdokepCard {
     super._createRoot();
     this.shadowRoot.addEventListener("keydown", (event) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-      const hour = event.target.closest?.(".hour");
+      const hour = (
+        /** @type {HTMLElement} */
+        event.target.closest?.(".hour")
+      );
       if (!step || !hour) return;
       event.preventDefault();
       const next = step > 0 ? hour.nextElementSibling : hour.previousElementSibling;
@@ -1447,7 +1491,7 @@ function stationRow(location, station, shown) {
     temperature,
     measuredAt && location.t("station.measured", { time: location.time(measuredAt) })
   ].filter(Boolean);
-  return `<li${opens(time)}><b>${escapeHtml(station.name)}</b><span>${escapeHtml(text.join(", ") || location.t("station.stale"))}</span>${shown ? `<em>${escapeHtml(location.t("station.shown"))}</em>` : ""}</li>`;
+  return `<li><div${opens(time)}><b>${escapeHtml(station.name)}</b><span>${escapeHtml(text.join(", ") || location.t("station.stale"))}</span>${shown ? `<em>${escapeHtml(location.t("station.shown"))}</em>` : ""}</div></li>`;
 }
 function renderStations(location, config) {
   if (!location.stations.length) {
@@ -1514,10 +1558,11 @@ var IdokepStationsCard = class extends IdokepCard {
 .compass text { font-size: 11px; font-weight: 600; text-anchor: middle; fill: var(--ink); }
 .needle { fill: var(--accent); }
 ul { list-style: none; margin: 18px 0 0; padding: 0; font-size: 14px; }
-li { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+li { border-top: 1px solid var(--line); }
+li div { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 8px 0; line-height: 1.4; }
 li b { min-width: 10em; font-weight: 600; }
 li span { color: var(--soft); }
-li em { font-style: normal; color: var(--accent); font-weight: 600; }
+li em { font-style: normal; font-weight: 600; }
 @container (max-width: 760px) { .measurements { grid-template-columns: 1fr 1fr; justify-content: stretch; } }
 @container (max-width: 560px) { .temperature { font-size: 64px; } .wind { grid-column: 1 / -1; order: 1; } }
 `;

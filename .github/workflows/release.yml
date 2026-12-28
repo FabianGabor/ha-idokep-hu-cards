@@ -23,6 +23,7 @@ jobs:
     name: Kiadás
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
     env:
       CHANNEL: ${{ inputs.channel }}
@@ -32,6 +33,17 @@ jobs:
         run: |
           echo "::error::Stabil kiadás csak a main ágról indítható."
           exit 1
+
+      # Browsers and Home Assistant are tested there; the release only changes the version.
+      - name: A CI eredményének ellenőrzése
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::Ezen a commiton még nem futott le hibátlanul a CI. Várd meg, vagy indítsd el kézzel."
+            exit 1
+          fi
 
       - name: Tároló letöltése
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
