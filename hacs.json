@@ -1,0 +1,7 @@
+{
+  "name": "Időkép kártyák",
+  "filename": "ha-idokep-hu-cards.js",
+  "country": "HU",
+  "homeassistant": "2026.10.0",
+  "hacs": "2.0.1"
+}

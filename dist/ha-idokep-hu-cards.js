@@ -1,0 +1,1670 @@
+/*! Időkép kártyák 0.0.0 | MIT | https://github.com/FabianGabor/ha-idokep-hu-cards */
+
+// src/html.js
+var ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+var escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ENTITIES[character]);
+var isNumber = (value) => typeof value === "number" && Number.isFinite(value);
+var degrees = (value) => `${Math.round(value) < 0 ? "−" : ""}${Math.abs(Math.round(value))}°`;
+var icon = (name, classes = "") => `<ha-icon${classes && ` class="${classes}"`} icon="mdi:${name}"></ha-icon>`;
+var opens = (entityId) => entityId ? ` data-entity="${escapeHtml(entityId)}" tabindex="0" role="button"` : "";
+var WEATHER_ICONS = {
+  "clear-night": "weather-night",
+  cloudy: "weather-cloudy",
+  exceptional: "weather-cloudy-alert",
+  fog: "weather-fog",
+  hail: "weather-hail",
+  lightning: "weather-lightning",
+  "lightning-rainy": "weather-lightning-rainy",
+  partlycloudy: "weather-partly-cloudy",
+  pouring: "weather-pouring",
+  rainy: "weather-rainy",
+  snowy: "weather-snowy",
+  "snowy-rainy": "weather-snowy-rainy",
+  sunny: "weather-sunny",
+  windy: "weather-windy",
+  "windy-variant": "weather-windy-variant"
+};
+var weatherIcon = (condition) => WEATHER_ICONS[condition] ?? "weather-cloudy";
+var parseHex = (color) => [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+var mix = (from, to, ratio) => from.map((value, index) => Math.round(value + (to[index] - value) * ratio));
+function colorsAt(stops, position) {
+  const upper = stops.findIndex(([stop]) => position <= stop);
+  if (upper === 0) return stops[0].slice(1).map(parseHex);
+  if (upper === -1) return stops.at(-1).slice(1).map(parseHex);
+  const [from, ...fromColors] = stops[upper - 1];
+  const [to, ...toColors] = stops[upper];
+  return fromColors.map(
+    (color, index) => mix(parseHex(color), parseHex(toColors[index]), (position - from) / (to - from))
+  );
+}
+
+// src/i18n.js
+var HU = {
+  "panorama.name": "Időkép panoráma",
+  "panorama.description": "A következő órák egyetlen égbolt-panorámán: hőmérséklet, felhőzet, csapadék, szél, napkelte és napnyugta.",
+  "daily.name": "Időkép napi előrejelzés",
+  "daily.description": "Legfeljebb 30 nap hőmérséklete, csapadéka és időjárási jelenségei.",
+  "daily.title": "A következő {count} nap",
+  "summary.name": "Időkép mai áttekintés",
+  "summary.description": "Várható csapadék, időjárási jelenségek, a legközelebbi észlelés és a vihar esélye.",
+  "summary.title": "Mai áttekintés",
+  "alerts.name": "Időkép riasztások",
+  "alerts.description": "Sárga, narancs és piros figyelmeztetések, valamint a riasztások típusonként.",
+  "alerts.title": "Riasztások",
+  "stations.name": "Időkép időjárás-állomások",
+  "stations.description": "Az Időkép-állomások mérései iránytűvel.",
+  "stations.title": "Időjárás-állomások mérései",
+  "locations.name": "Időkép helyszínek",
+  "locations.description": "Több település időjárása egymás mellett.",
+  "locations.title": "Több helyszín egyszerre",
+  "form.entity": "Helyszín",
+  "form.entities": "Helyszínek",
+  "form.title": "Cím",
+  "form.hide_title": "Cím elrejtése",
+  "form.hours": "Órák száma",
+  "form.days": "Napok száma",
+  "form.hide_phenomena": "Időjárási jelenségek elrejtése",
+  "form.hide_precipitation": "Csapadék elrejtése",
+  "form.items": "Megjelenített adatok",
+  "form.hide_levels": "Figyelmeztetési szintek elrejtése",
+  "form.hide_types": "Riasztástípusok elrejtése",
+  "form.only_active": "Csak az érvényben lévők",
+  "form.station": "Állomás",
+  "form.hide_stations": "Állomások listájának elrejtése",
+  "helper.entity": "Az Időkép helyszín időjárás entitása",
+  "helper.title": "Üresen hagyva az alapértelmezett cím látszik",
+  "helper.items": "Ha egyet sem választasz, mindegyik látszik",
+  "helper.station": "Üresen hagyva mindig az az állomás látszik, amelyiknek friss adata van",
+  "error.entity": "Adj meg egy Időkép helyszínt (az Időkép integráció weather entitását)",
+  "error.entities": "Adj meg legalább egy Időkép helyszínt (az Időkép integráció weather entitását)",
+  "error.number": "A(z) {name} értéke {min} és {max} közötti egész szám legyen",
+  "error.items": "Ismeretlen adat: {value}",
+  "error.not_found": "Az entitás nem található: {entity}",
+  "error.no_integration": "Az Időkép integráció nincs telepítve vagy beállítva, ezért a kártyának nincs mit mutatnia",
+  details: "Részletek",
+  sunrise: "Napkelte",
+  sunset: "Napnyugta",
+  "wind.unit": "szél, {unit}",
+  "wind.speed": "Szélsebesség {value} {unit}",
+  "precipitation.chance": "Csapadék esélye {value}%",
+  "precipitation.unit": "Csapadék, {unit}",
+  "forecast.loading": "Az előrejelzés betöltése…",
+  "forecast.missing": "Az előrejelzés most nem elérhető",
+  "alert.unknown": "A figyelmeztetések most nem elérhetők",
+  "alert.none": "Nincs figyelmeztetés érvényben",
+  "alert.no_entity": "Ehhez a helyszínhez nincs riasztásszenzor, vagy mindegyik le van tiltva",
+  "alert.yellow": "Sárga figyelmeztetés",
+  "alert.orange": "Narancs figyelmeztetés",
+  "alert.red": "Piros figyelmeztetés",
+  "alert.active": "Figyelmeztetés érvényben",
+  "alert.count": "{count} érvényben",
+  "alert.no": "Nincs",
+  "alert.now": "{name}, most",
+  "alert.today": "{name}, a mai napra",
+  "type.thunderstorm": "zivatar",
+  "type.wind": "szél",
+  "type.rain": "eső",
+  "type.freezing_rain": "ónos eső",
+  "type.blowing_snow": "hófúvás",
+  "type.snow": "havazás",
+  "type.fog": "köd",
+  "type.frost": "fagy",
+  "type.heat": "hőség",
+  "item.precipitation": "csapadék várható ma",
+  "item.phenomenon_today": "időjárási jelenség ma",
+  "item.phenomenon_tomorrow": "időjárási jelenség holnap",
+  "item.observation": "legközelebbi észlelés",
+  "item.storm": "a következő órában",
+  "item.no_entity": "{name}: a szenzor hiányzik vagy le van tiltva",
+  "option.storm": "Vihar a következő órában",
+  "observation.none": "nincs közeli észlelés",
+  "storm.on": "Vihar jöhet",
+  "storm.off": "Nem lesz vihar",
+  "station.none": "Ehhez a helyszínhez nincs időjárás-állomás.",
+  "station.not_found": "A kiválasztott állomás nem ehhez a helyszínhez tartozik, vagy már törölték.",
+  "station.temperature": "hőmérséklet",
+  "station.humidity": "páratartalom",
+  "station.pressure": "légnyomás",
+  "station.wind_bearing": "szélirány",
+  "station.wind_speed": "szélerő",
+  "station.wind_gust": "széllökés",
+  "station.precipitation_intensity": "csapadékintenzitás",
+  "station.precipitation_24h": "csapadék az elmúlt 24 órában",
+  "station.measured": "Mérve: {time}",
+  "station.stale": "nincs friss mérés",
+  "station.shown": "ezt mutatja",
+  "station.at": "{value} az állomáson mérve",
+  "compass.n": "É",
+  "compass.e": "K",
+  "compass.s": "D",
+  "compass.w": "Ny"
+};
+var EN = {
+  "panorama.name": "Időkép panorama",
+  "panorama.description": "The next hours as one panorama of the sky: temperature, clouds, precipitation, wind, sunrise and sunset.",
+  "daily.name": "Időkép daily forecast",
+  "daily.description": "Temperature, precipitation and weather phenomena for up to 30 days.",
+  "daily.title": "The next {count} days",
+  "summary.name": "Időkép today",
+  "summary.description": "Expected precipitation, weather phenomena, the nearest observation and the chance of a storm.",
+  "summary.title": "Today",
+  "alerts.name": "Időkép alerts",
+  "alerts.description": "Yellow, orange and red alerts, and the level of each type.",
+  "alerts.title": "Alerts",
+  "stations.name": "Időkép weather stations",
+  "stations.description": "Measurements of Időkép stations with a compass.",
+  "stations.title": "Weather station measurements",
+  "locations.name": "Időkép locations",
+  "locations.description": "The weather of several places side by side.",
+  "locations.title": "Several locations at once",
+  "form.entity": "Location",
+  "form.entities": "Locations",
+  "form.title": "Title",
+  "form.hide_title": "Hide title",
+  "form.hours": "Number of hours",
+  "form.days": "Number of days",
+  "form.hide_phenomena": "Hide weather phenomena",
+  "form.hide_precipitation": "Hide precipitation",
+  "form.items": "Displayed data",
+  "form.hide_levels": "Hide alert levels",
+  "form.hide_types": "Hide alert types",
+  "form.only_active": "Only active ones",
+  "form.station": "Station",
+  "form.hide_stations": "Hide list of stations",
+  "helper.entity": "The weather entity of the Időkép location",
+  "helper.title": "Leave empty for the default title",
+  "helper.items": "Everything is shown if you select nothing",
+  "helper.station": "Leave empty to always show a station that has fresh data",
+  "error.entity": "Set an Időkép location (a weather entity of the Időkép integration)",
+  "error.entities": "Set at least one Időkép location (a weather entity of the Időkép integration)",
+  "error.number": "{name} must be a whole number between {min} and {max}",
+  "error.items": "Unknown item: {value}",
+  "error.not_found": "Entity not found: {entity}",
+  "error.no_integration": "The Időkép integration is not installed or set up, so the card has nothing to show",
+  details: "Details",
+  sunrise: "Sunrise",
+  sunset: "Sunset",
+  "wind.unit": "wind, {unit}",
+  "wind.speed": "Wind speed {value} {unit}",
+  "precipitation.chance": "Chance of precipitation {value}%",
+  "precipitation.unit": "Precipitation, {unit}",
+  "forecast.loading": "Loading the forecast…",
+  "forecast.missing": "The forecast is not available now",
+  "alert.unknown": "Alerts are not available now",
+  "alert.none": "No alerts in effect",
+  "alert.no_entity": "This location has no alert sensors, or all of them are disabled",
+  "alert.yellow": "Yellow alert",
+  "alert.orange": "Orange alert",
+  "alert.red": "Red alert",
+  "alert.active": "Alert in effect",
+  "alert.count": "{count} in effect",
+  "alert.no": "None",
+  "alert.now": "{name}, now",
+  "alert.today": "{name}, for today",
+  "type.thunderstorm": "thunderstorm",
+  "type.wind": "wind",
+  "type.rain": "rain",
+  "type.freezing_rain": "freezing rain",
+  "type.blowing_snow": "blowing snow",
+  "type.snow": "snow",
+  "type.fog": "fog",
+  "type.frost": "frost",
+  "type.heat": "heat",
+  "item.precipitation": "precipitation expected today",
+  "item.phenomenon_today": "weather phenomenon today",
+  "item.phenomenon_tomorrow": "weather phenomenon tomorrow",
+  "item.observation": "nearest observation",
+  "item.storm": "in the next hour",
+  "item.no_entity": "{name}: the sensor is missing or disabled",
+  "option.storm": "Storm in the next hour",
+  "observation.none": "no observation nearby",
+  "storm.on": "Storm possible",
+  "storm.off": "No storm",
+  "station.none": "This location has no weather station.",
+  "station.not_found": "The selected station belongs to another location or was deleted.",
+  "station.temperature": "temperature",
+  "station.humidity": "humidity",
+  "station.pressure": "pressure",
+  "station.wind_bearing": "wind direction",
+  "station.wind_speed": "wind speed",
+  "station.wind_gust": "wind gust",
+  "station.precipitation_intensity": "precipitation intensity",
+  "station.precipitation_24h": "precipitation in the last 24 hours",
+  "station.measured": "Measured: {time}",
+  "station.stale": "no fresh measurement",
+  "station.shown": "shown now",
+  "station.at": "{value} measured at the station",
+  "compass.n": "N",
+  "compass.e": "E",
+  "compass.s": "S",
+  "compass.w": "W"
+};
+function translate(language, key, values = {}) {
+  const strings = String(language || "").startsWith("hu") ? HU : EN;
+  return (strings[key] ?? key).replace(
+    /\{(\w+)\}/g,
+    (match, name) => name in values ? values[name] : match
+  );
+}
+var pageLanguage = () => globalThis.document?.documentElement?.lang || "hu";
+var pageText = (key, values) => translate(pageLanguage(), key, values);
+
+// src/location.js
+var UNKNOWN_STATES = ["unknown", "unavailable"];
+var DEVICE_PREFIX = /^Időkép\s+/;
+var DOMAINS = ["idokep_hu", "idokep"];
+var isIdokep = (entry) => DOMAINS.includes(entry?.platform);
+function idokepWeatherEntities(hass) {
+  const weathers = Object.values(hass.entities ?? {}).filter(
+    (entry) => entry.entity_id.startsWith("weather.")
+  );
+  return DOMAINS.flatMap(
+    (domain) => weathers.filter((entry) => entry.platform === domain).map((entry) => entry.entity_id)
+  );
+}
+var hasIdokep = (hass) => Object.values(hass.entities ?? {}).some(isIdokep);
+function weatherOf(hass, entityId) {
+  const deviceId = hass.entities?.[entityId]?.device_id;
+  if (!deviceId) return void 0;
+  const weathers = idokepWeatherEntities(hass);
+  const ofDevice = weathers.find((id) => hass.entities[id].device_id === deviceId);
+  if (ofDevice) return ofDevice;
+  const entry = configEntry(hass, deviceId);
+  return entry && weathers.find((id) => configEntry(hass, hass.entities[id].device_id) === entry);
+}
+var configEntry = (hass, deviceId) => {
+  const device = hass.devices?.[deviceId];
+  return device?.primary_config_entry ?? device?.config_entries?.[0];
+};
+function deviceEntities(hass, deviceId) {
+  const found = {};
+  for (const entry of Object.values(hass.entities ?? {})) {
+    if (entry.device_id === deviceId && isIdokep(entry) && entry.translation_key) {
+      found[`${entry.entity_id.split(".")[0]}.${entry.translation_key}`] = entry.entity_id;
+    }
+  }
+  return found;
+}
+var Location = class {
+  constructor(hass, weather) {
+    this.hass = hass;
+    this.weather = weather;
+    this.deviceId = hass.entities?.[weather]?.device_id;
+    this._entities = this.deviceId ? deviceEntities(hass, this.deviceId) : {};
+  }
+  /** Use a newer `hass` object that has the same registries. */
+  update(hass) {
+    this.hass = hass;
+  }
+  get language() {
+    return this.hass.locale?.language ?? this.hass.language;
+  }
+  t(key, values) {
+    return translate(this.language, key, values);
+  }
+  get name() {
+    const device = this.hass.devices?.[this.deviceId];
+    const name = device?.name_by_user || device?.name || this.attribute(this.weather, "friendly_name") || this.weather;
+    return name.replace(DEVICE_PREFIX, "");
+  }
+  sensor(key) {
+    return this._entities[`sensor.${key}`];
+  }
+  binarySensor(key) {
+    return this._entities[`binary_sensor.${key}`];
+  }
+  /** Every entity whose state can appear on a card. */
+  get entityIds() {
+    return [
+      this.weather,
+      ...Object.values(this._entities),
+      ...this.stations.flatMap((station) => Object.values(station.entities))
+    ];
+  }
+  /** Stations of the location: other devices of the same config entry. */
+  get stations() {
+    if (this._stations) return this._stations;
+    const entry = this.deviceId && configEntry(this.hass, this.deviceId);
+    this._stations = [];
+    if (!entry) return this._stations;
+    for (const deviceId of Object.keys(this.hass.devices)) {
+      if (deviceId === this.deviceId || configEntry(this.hass, deviceId) !== entry) continue;
+      const entities = deviceEntities(this.hass, deviceId);
+      if (!entities["sensor.station_measured_at"]) continue;
+      const device = this.hass.devices[deviceId];
+      const title = (device.name ?? "").replace(DEVICE_PREFIX, "");
+      this._stations.push({
+        deviceId,
+        entities,
+        // The value of the `station` attribute of the common sensors.
+        title,
+        // The user name in the brackets identifies a person, so it isn't shown.
+        name: device.name_by_user || title.replace(/\s*\([^)]*\)$/, "")
+      });
+    }
+    return this._stations;
+  }
+  stateObj(entityId) {
+    return entityId ? this.hass.states[entityId] : void 0;
+  }
+  /** Return the state, or null if it is missing, unknown or unavailable. */
+  state(entityId) {
+    const state = this.stateObj(entityId)?.state;
+    return state === void 0 || UNKNOWN_STATES.includes(state) ? null : state;
+  }
+  attribute(entityId, name) {
+    return this.stateObj(entityId)?.attributes[name];
+  }
+  /** Return the state the way Home Assistant shows it, or null if there is none. */
+  formatted(entityId) {
+    const state = this.state(entityId);
+    if (state === null) return null;
+    return this.hass.formatEntityState?.(this.stateObj(entityId)) ?? state;
+  }
+  /** Split a formatted measurement into its number and unit. */
+  measurement(entityId) {
+    const value = this.formatted(entityId);
+    if (value === null) return null;
+    const unit = this.attribute(entityId, "unit_of_measurement") ?? "";
+    return unit && value.endsWith(unit) ? { value: value.slice(0, -unit.length).trim(), unit } : { value, unit: "" };
+  }
+  condition(condition) {
+    if (!condition) return "";
+    return this.hass.localize?.(`component.weather.entity_component._.state.${condition}`) || condition;
+  }
+  number(value, options) {
+    return Number(value).toLocaleString(this.language, options);
+  }
+  date(value, options) {
+    const { time_zone: zone, time_format: format } = this.hass.locale ?? {};
+    const result = { ...options };
+    if (zone !== "local" && this.hass.config?.time_zone) {
+      result.timeZone = this.hass.config.time_zone;
+    }
+    if (options.hour && (format === "12" || format === "24")) {
+      result.hourCycle = format === "12" ? "h12" : "h23";
+    }
+    return new Date(value).toLocaleString(this.language, result);
+  }
+  time(value) {
+    return this.date(value, { hour: "numeric", minute: "2-digit" });
+  }
+  /** The hour (0-23) in the time zone of the dashboard. */
+  hour(value) {
+    const zone = this.hass.locale?.time_zone !== "local" && this.hass.config?.time_zone;
+    return Number(
+      new Intl.DateTimeFormat("en-US", {
+        hour: "2-digit",
+        hourCycle: "h23",
+        ...zone && { timeZone: zone }
+      }).format(new Date(value))
+    );
+  }
+  /** The most severe alert now, or null if the location has no alert sensor. */
+  get alert() {
+    const entity = this.binarySensor("weather_alert");
+    if (!entity) return null;
+    const state = this.state(entity);
+    if (state !== "on") {
+      const text2 = this.t(state === "off" ? "alert.none" : "alert.unknown");
+      return { active: false, known: state === "off", level: null, text: text2, entity };
+    }
+    const alerts = this.attribute(entity, "alerts") ?? [];
+    const worst = ["red", "orange", "yellow"].map((level3) => alerts.find((alert) => alert?.level === level3)).find(Boolean);
+    const level2 = worst?.level ?? null;
+    const text = worst?.description || this.t(level2 ? `alert.${level2}` : "alert.active");
+    return { active: true, known: true, level: level2, text, entity };
+  }
+  /** Text to show instead of a forecast that has no items. */
+  missingForecast(forecast) {
+    const loading = forecast === void 0 && this.state(this.weather) !== null;
+    return this.t(loading ? "forecast.loading" : "forecast.missing");
+  }
+};
+
+// src/styles.js
+var BASE_STYLES = `
+:host {
+  display: block;
+  height: 100%;
+  --ground: var(--idokep-ground-color, var(--card-background-color, #fff));
+  --ink: var(--primary-text-color, #212121);
+  --soft: var(--secondary-text-color, #727272);
+  --line: var(--divider-color, #e0e0e0);
+  --rain: var(--idokep-rain-color, #3d8fc9);
+  --accent: var(--idokep-accent-color, #3a8fa8);
+  --flag: var(--idokep-phenomenon-color, #d9752b);
+}
+ha-card {
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  container-type: inline-size;
+  color: var(--ink);
+}
+ha-card * { box-sizing: border-box; }
+ha-icon { flex: none; --mdc-icon-size: 24px; }
+[data-entity] { cursor: pointer; }
+[tabindex]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; border-radius: 6px; }
+.body { padding: 16px; }
+h2 { margin: 0 0 14px; font-size: 20px; font-weight: 500; line-height: 1.25; }
+.scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+strong { font-weight: 600; }
+.empty { color: var(--soft); }
+.yellow { --level: #ffd43b; --on-level: #1b1500; }
+.orange { --level: #ff9a3d; --on-level: #1b1500; }
+.red { --level: #d92d3f; --on-level: #fff; }
+`;
+
+// src/card.js
+var GLOBAL_KEYS = ["entities", "devices", "locale", "localize", "formatEntityState", "config"];
+var isWeather = (value) => typeof value === "string" && value.startsWith("weather.");
+function checkWholeNumber(config, name, min, max) {
+  const value = config[name];
+  if (value === void 0) return;
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(pageText("error.number", { name, min, max }));
+  }
+}
+var idokepFilter = (filter) => DOMAINS.map((integration) => ({ integration, ...filter }));
+var ENTITY_FIELD = {
+  name: "entity",
+  required: true,
+  selector: { entity: { filter: idokepFilter({ domain: "weather" }) } }
+};
+var TITLE_FIELDS = [
+  { name: "title", selector: { text: {} } },
+  { name: "hide_title", selector: { boolean: {} } }
+];
+var wholeNumberField = (name, min, max) => ({
+  name,
+  selector: { number: { min, max, step: 1, mode: "box" } }
+});
+function configForm(schema, helpers = []) {
+  return {
+    schema,
+    computeLabel: ({ name }) => pageText(`form.${name}`),
+    computeHelper: ({ name }) => helpers.includes(name) ? pageText(`helper.${name}`) : void 0
+  };
+}
+async function end(stop) {
+  try {
+    await stop?.();
+  } catch {
+  }
+}
+var IdokepCard = class extends HTMLElement {
+  /** Key of the card in the translations. */
+  static key = "";
+  static styles = "";
+  /** Forecasts to subscribe to: "hourly" and/or "daily". */
+  static forecasts = [];
+  static cardSize = 4;
+  static gridOptions = { columns: 12, min_columns: 6 };
+  static getStubConfig(hass) {
+    return { entity: idokepWeatherEntities(hass)[0] ?? "" };
+  }
+  _locations = [];
+  _forecasts = {};
+  _subscriptions = /* @__PURE__ */ new Map();
+  /** The content of the card, as HTML. */
+  content() {
+    return "";
+  }
+  /** Throw an error for a configuration that can't be shown. */
+  checkConfig(config) {
+    if (!isWeather(config.entity)) throw new Error(pageText("error.entity"));
+  }
+  weatherEntities() {
+    return [this._config.entity];
+  }
+  setConfig(config) {
+    this.checkConfig(config);
+    if (this._config?.entity !== config.entity) this._forecasts = {};
+    this._config = config;
+    this._locations = [];
+    this._update();
+  }
+  set hass(hass) {
+    const old = this._hass;
+    this._hass = hass;
+    if (!this._config) return;
+    if (!old || !this._locations.length || GLOBAL_KEYS.some((key) => old[key] !== hass[key])) {
+      this._locations = [];
+      this._update();
+      return;
+    }
+    for (const location of this._locations) location.update(hass);
+    const changed = this._watched.some((id) => old.states[id] !== hass.states[id]);
+    if (changed) this._update();
+  }
+  get hass() {
+    return this._hass;
+  }
+  /** Home Assistant tells the kind of view here; sections set the height of the card. */
+  set layout(layout) {
+    this.toggleAttribute("in-grid", layout === "grid");
+  }
+  get location() {
+    return this._locations[0];
+  }
+  getCardSize() {
+    return this.constructor.cardSize;
+  }
+  getGridOptions() {
+    return { ...this.constructor.gridOptions };
+  }
+  connectedCallback() {
+    this._update();
+  }
+  disconnectedCallback() {
+    for (const key of [...this._subscriptions.keys()]) this._unsubscribe(key);
+  }
+  _update() {
+    if (!this._hass || !this._config) return;
+    if (!this._locations.length) {
+      this._locations = this.weatherEntities().map((id) => new Location(this._hass, id));
+      this._watched = this._locations.flatMap((location) => location.entityIds);
+    }
+    this._subscribe();
+    this._render();
+  }
+  _subscribe() {
+    const wanted = /* @__PURE__ */ new Set();
+    if (this.isConnected) {
+      for (const type2 of this.constructor.forecasts) {
+        for (const id of this.weatherEntities()) {
+          const state = this._hass.states[id]?.state;
+          if (state && state !== "unavailable") wanted.add(`${type2} ${id}`);
+        }
+      }
+    }
+    for (const key of [...this._subscriptions.keys()]) {
+      if (!wanted.has(key)) this._unsubscribe(key);
+    }
+    for (const key of wanted) {
+      const current = this._subscriptions.get(key);
+      const [type2, id] = key.split(" ");
+      if (current && !(current.failed && current.stateObj !== this._hass.states[id])) continue;
+      this._startSubscription(key, type2, id);
+    }
+  }
+  async _startSubscription(key, type2, id) {
+    const subscription = { failed: false, stateObj: this._hass.states[id] };
+    this._subscriptions.set(key, subscription);
+    const active = () => this._subscriptions.get(key) === subscription;
+    try {
+      const stop = await this._hass.connection.subscribeMessage(
+        (message) => {
+          if (!active()) return;
+          this._forecasts[type2] = message.forecast ?? [];
+          this._render();
+        },
+        { type: "weather/subscribe_forecast", forecast_type: type2, entity_id: id }
+      );
+      if (active()) subscription.stop = stop;
+      else end(stop);
+    } catch {
+      subscription.failed = true;
+    }
+  }
+  _unsubscribe(key) {
+    end(this._subscriptions.get(key)?.stop);
+    this._subscriptions.delete(key);
+  }
+  _title(values) {
+    const { title, hide_title: hidden } = this._config;
+    if (hidden) return "";
+    const text = title || this.location.t(`${this.constructor.key}.title`, values);
+    return `<h2>${escapeHtml(text)}</h2>`;
+  }
+  _html() {
+    const missing = this.weatherEntities().filter((id) => !this._hass.states[id]);
+    const texts = missing.length && !hasIdokep(this._hass) ? [this.location.t("error.no_integration")] : missing.map((entity) => this.location.t("error.not_found", { entity }));
+    const warnings = texts.map(
+      (text) => `<ha-alert alert-type="warning">${escapeHtml(text)}</ha-alert>`
+    );
+    const nothingLeft = missing.length === this.weatherEntities().length;
+    return warnings.join("") + (nothingLeft ? "" : this.content());
+  }
+  _render() {
+    if (!this._hass || !this._locations.length) return;
+    if (!this.shadowRoot) this._createRoot();
+    const html = this._html();
+    if (html === this._rendered) return;
+    this._rendered = html;
+    this._replaceContent(html);
+  }
+  _createRoot() {
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>${BASE_STYLES}${this.constructor.styles}</style><ha-card></ha-card>`;
+    this._card = root.querySelector("ha-card");
+    root.addEventListener("click", (event) => this._open(event));
+    root.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (this._open(event)) event.preventDefault();
+    });
+  }
+  /** Replace the markup but keep the scroll position and the focus. */
+  _replaceContent(html) {
+    const scrolled = this._card.querySelector(".scroll")?.scrollLeft ?? 0;
+    const focusable = () => [...this._card.querySelectorAll("[tabindex]")];
+    const focused = focusable().indexOf(this.shadowRoot.activeElement);
+    this._card.innerHTML = html;
+    const scroller = this._card.querySelector(".scroll");
+    if (scroller) scroller.scrollLeft = scrolled;
+    if (focused >= 0) focusable()[focused]?.focus({ preventScroll: true });
+  }
+  _open(event) {
+    const target = event.composedPath().find((node) => node.dataset?.entity);
+    if (!target) return false;
+    this.dispatchEvent(
+      new CustomEvent("hass-more-info", {
+        detail: { entityId: target.dataset.entity },
+        bubbles: true,
+        composed: true
+      })
+    );
+    return true;
+  }
+};
+
+// src/alerts.js
+var LEVELS = ["yellow", "orange", "red"];
+var TYPE_ICONS = {
+  thunderstorm: "weather-lightning",
+  wind: "weather-windy",
+  rain: "weather-pouring",
+  freezing_rain: "weather-snowy-rainy",
+  blowing_snow: "weather-snowy-heavy",
+  snow: "weather-snowy",
+  fog: "weather-fog",
+  frost: "snowflake-alert",
+  heat: "thermometer-high"
+};
+var MISSING = "–";
+function level(location, name) {
+  const entity = location.binarySensor(`alert_${name}`);
+  const state = location.state(entity);
+  const active = state === "on";
+  const alerts = active ? location.attribute(entity, "alerts") ?? [] : [];
+  const texts = [...new Set(alerts.map((alert) => alert?.description).filter(Boolean))];
+  const value = active ? location.t("alert.count", { count: alerts.length || 1 }) : state && location.t("alert.no");
+  const text = texts.join(", ") || location.t(`alert.${name}`);
+  return {
+    active,
+    unknown: state === null,
+    text,
+    html: `<div class="alert ${name}${active ? " active" : ""}"${opens(entity)}>${icon("alert")}<div><strong>${escapeHtml(value ?? MISSING)}</strong><span>${escapeHtml(text)}</span></div></div>`
+  };
+}
+function type(location, name) {
+  const entity = location.sensor(`alert_${name}`);
+  const state = location.state(entity);
+  const active = LEVELS.includes(state);
+  const now = LEVELS.includes(location.attribute(entity, "now"));
+  const label = location.t(`type.${name}`);
+  const text = active ? location.t(now ? "alert.now" : "alert.today", { name: label }) : label;
+  return {
+    active,
+    unknown: state === null,
+    text,
+    html: `<div class="type${active ? ` active ${state}` : ""}"${opens(entity)}>${icon(TYPE_ICONS[name])}<strong>${escapeHtml(location.formatted(entity) ?? MISSING)}</strong><span>${escapeHtml(text)}</span></div>`
+  };
+}
+function summary(location, levels, types) {
+  const overall = location.alert;
+  if (overall?.active) return overall.text;
+  const active = [...levels, ...types].filter((item) => item.active);
+  if (active.length) return active.map((item) => item.text).join(", ");
+  const unknown = overall ? !overall.known : levels.some((item) => item.unknown);
+  return location.t(unknown || types.some((item) => item.unknown) ? "alert.unknown" : "alert.none");
+}
+function renderAlerts(location, config) {
+  if (config.hide_levels && config.hide_types) return "";
+  const names = ["weather_alert", ...LEVELS.map((name) => `alert_${name}`)];
+  const exists = names.some((name) => location.binarySensor(name)) || Object.keys(TYPE_ICONS).some((name) => location.sensor(`alert_${name}`));
+  if (!exists) return `<div class="empty">${escapeHtml(location.t("alert.no_entity"))}</div>`;
+  const levels = LEVELS.map((name) => level(location, name));
+  const types = Object.keys(TYPE_ICONS).filter((name) => location.sensor(`alert_${name}`)).map((name) => type(location, name));
+  const group = (items, hidden, className) => {
+    const visible = items.filter((item) => !hidden && (item.active || !config.only_active));
+    return visible.length ? `<div class="${className}">${visible.map((item) => item.html).join("")}</div>` : "";
+  };
+  const content = group(levels, config.hide_levels, "levels") + group(types, config.hide_types, "types");
+  return content || `<div class="empty">${escapeHtml(summary(location, levels, types))}</div>`;
+}
+var IdokepAlertsCard = class extends IdokepCard {
+  static key = "alerts";
+  static cardSize = 5;
+  static getConfigForm() {
+    const toggles = ["hide_levels", "hide_types", "only_active"];
+    return configForm(
+      [
+        ENTITY_FIELD,
+        ...TITLE_FIELDS,
+        ...toggles.map((name) => ({ name, selector: { boolean: {} } }))
+      ],
+      ["entity", "title"]
+    );
+  }
+  content() {
+    return `<div class="body">${this._title()}${renderAlerts(this.location, this._config)}</div>`;
+  }
+  static styles = `
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 16px; }
+.alert { display: flex; gap: 10px; align-items: flex-start; }
+.alert ha-icon { opacity: .4; }
+.alert.active ha-icon { color: var(--level); opacity: 1; }
+.alert strong, .type strong { display: block; font-size: 18px; line-height: 1.25; }
+.alert span, .type span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--soft); }
+.types { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin: 0 -10px; }
+.levels + .types { margin-top: 16px; }
+.type { padding: 10px; border-radius: 8px; }
+.type ha-icon { color: var(--accent); }
+.type strong { margin-top: 6px; }
+.type.active { background: var(--level); color: var(--on-level); }
+.type.active ha-icon, .type.active span { color: inherit; }
+`;
+};
+
+// src/daily.js
+var MAX_DAYS = 30;
+var PHENOMENON_ICONS = {
+  cold_front: "snowflake-variant",
+  fog: "weather-fog",
+  warm_front: "white-balance-sunny",
+  wind: "weather-windy"
+};
+var TEMPERATURE_COLORS = [
+  [-12, "#8E7BD6"],
+  [0, "#4E9FD6"],
+  [8, "#3FB39B"],
+  [18, "#E3BC45"],
+  [28, "#EC7F3B"],
+  [37, "#CF3B4E"]
+];
+var MIN_TEMPERATURE_RANGE = 6;
+var MIN_PRECIPITATION_SCALE = { mm: 4, in: 0.16 };
+var phenomenonIcon = (type2) => icon(PHENOMENON_ICONS[type2] ?? "alert-circle-outline");
+var dayOf = (item) => item.datetime.slice(0, 10);
+function phenomenaByDay(location) {
+  const list = location.attribute(location.sensor("next_phenomenon"), "phenomena") ?? [];
+  const days = /* @__PURE__ */ new Map();
+  for (const phenomenon2 of list) {
+    days.set(phenomenon2.date, [...days.get(phenomenon2.date) ?? [], phenomenon2]);
+  }
+  return days;
+}
+function temperatureColor(value, fahrenheit) {
+  const [rgb] = colorsAt(TEMPERATURE_COLORS, fahrenheit ? (value - 32) / 1.8 : value);
+  return `rgb(${rgb})`;
+}
+function renderDaily(location, forecast, config) {
+  const days = (forecast ?? []).slice(0, config.days ?? MAX_DAYS);
+  if (!days.length) {
+    return `<div class="empty">${escapeHtml(location.missingForecast(forecast))}</div>`;
+  }
+  const fahrenheit = location.attribute(location.weather, "temperature_unit") === "°F";
+  const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
+  const phenomena = config.hide_phenomena ? /* @__PURE__ */ new Map() : phenomenaByDay(location);
+  const temperatures = days.flatMap((day) => [day.temperature, day.templow]).filter(isNumber);
+  const low = Math.min(...temperatures);
+  const high = Math.max(...temperatures, low + MIN_TEMPERATURE_RANGE);
+  const top = (value) => (high - value) / (high - low) * 100;
+  const wettest = Math.max(
+    MIN_PRECIPITATION_SCALE[unit] ?? MIN_PRECIPITATION_SCALE.mm,
+    ...days.map((day) => day.precipitation ?? 0)
+  );
+  const range = (day) => {
+    const max = day.temperature;
+    if (!isNumber(max)) return "";
+    const min = isNumber(day.templow) ? day.templow : max;
+    const colors = [max, min].map((value) => temperatureColor(value, fahrenheit));
+    const style = `top:${top(max).toFixed(1)}%;bottom:${(100 - top(min)).toFixed(1)}%;background:linear-gradient(${colors})`;
+    return `<i style="${style}"></i><b style="top:${top(max).toFixed(1)}%">${degrees(max)}</b>` + (isNumber(day.templow) ? `<span style="top:${top(min).toFixed(1)}%">${degrees(min)}</span>` : "");
+  };
+  const column = (day, index) => {
+    const date = /* @__PURE__ */ new Date(`${dayOf(day)}T12:00:00`);
+    const format = (options) => date.toLocaleDateString(location.language, options);
+    const events = phenomena.get(dayOf(day)) ?? [];
+    const rain = day.precipitation || 0;
+    const rainText = location.number(rain, { maximumFractionDigits: unit === "in" ? 2 : 1 });
+    const weekend = date.getDay() % 6 === 0;
+    const label = [
+      format({ month: "long", day: "numeric", weekday: "long" }),
+      location.condition(day.condition),
+      ...[day.temperature, day.templow].filter(isNumber).map(degrees),
+      ...events.map((event) => event.description),
+      rain && `${rainText} ${unit}`
+    ].filter(Boolean);
+    return `<li class="day${weekend ? " weekend" : ""}" title="${escapeHtml(label.join(", "))}"><span class="hidden">${escapeHtml(label.join(", "))}</span><div aria-hidden="true">
+${config.hide_phenomena ? "" : `<div class="phenomenon">${events.length ? phenomenonIcon(events[0].type) : ""}</div>`}
+${icon(weatherIcon(day.condition), "condition")}
+<div class="range">${range(day)}</div>
+${config.hide_precipitation ? "" : `<div class="rain">${rain ? `<i style="height:${(rain / wettest * 100).toFixed(0)}%"></i><span>${rainText}</span>` : ""}</div>`}
+<div class="date">${date.getDate()}</div>
+<div class="weekday">${escapeHtml(index === 0 || date.getDate() === 1 ? format({ month: "short" }) : format({ weekday: "short" }))}</div></div></li>`;
+  };
+  const shown = new Map(
+    days.flatMap((day) => phenomena.get(dayOf(day)) ?? []).map((event) => [`${event.type} ${event.description}`, event])
+  );
+  const legend = [...shown.values()].map(
+    (event) => `<span>${phenomenonIcon(event.type)}${escapeHtml(event.description)}</span>`
+  );
+  if (!config.hide_precipitation) {
+    legend.push(
+      `<span><i class="swatch"></i>${escapeHtml(location.t("precipitation.unit", { unit }))}</span>`
+    );
+  }
+  return `${legend.length ? `<div class="legend">${legend.join("")}</div>` : ""}
+<div class="scroll" tabindex="0"><ol class="days" style="--days:${days.length}">${days.map(column).join("")}</ol></div>`;
+}
+var IdokepDailyCard = class extends IdokepCard {
+  static key = "daily";
+  static forecasts = ["daily"];
+  static cardSize = 8;
+  static gridOptions = { columns: "full", min_columns: 6 };
+  static getStubConfig(hass) {
+    return { ...super.getStubConfig(hass), days: MAX_DAYS };
+  }
+  static getConfigForm() {
+    return configForm(
+      [
+        ENTITY_FIELD,
+        wholeNumberField("days", 1, MAX_DAYS),
+        ...TITLE_FIELDS,
+        { name: "hide_phenomena", selector: { boolean: {} } },
+        { name: "hide_precipitation", selector: { boolean: {} } }
+      ],
+      ["entity", "title"]
+    );
+  }
+  checkConfig(config) {
+    super.checkConfig(config);
+    checkWholeNumber(config, "days", 1, MAX_DAYS);
+  }
+  content() {
+    const forecast = this._forecasts.daily;
+    const count = Math.min(forecast?.length ?? 0, this._config.days ?? MAX_DAYS);
+    const title = count ? this._title({ count }) : "";
+    return `<div class="body">${title}${renderDaily(this.location, forecast, this._config)}</div>`;
+  }
+  static styles = `
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-bottom: 12px; font-size: 14px; color: var(--soft); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend ha-icon, .phenomenon { color: var(--flag); --mdc-icon-size: 20px; }
+.swatch { width: 10px; height: 14px; background: var(--rain); border-radius: 2px; }
+.scroll { margin: 0 -16px; padding: 0 16px; }
+.days { display: flex; min-width: calc(var(--days) * 34px); margin: 0; padding: 0; list-style: none; }
+.day { position: relative; flex: 1; text-align: center; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.phenomenon { height: 24px; }
+.condition { color: var(--soft); --mdc-icon-size: 22px; }
+.range { position: relative; height: 150px; margin: 28px 0 30px; }
+.range i { position: absolute; left: 50%; width: 10px; min-height: 10px; margin-left: -5px; border-radius: 5px; }
+.range b, .range span { position: absolute; left: 0; right: 0; font-size: 14px; line-height: 1; }
+.range b { margin-top: -19px; font-weight: 600; }
+.range span { margin-top: 13px; color: var(--soft); }
+.rain { position: relative; height: 52px; margin-bottom: 8px; padding-top: 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.rain i { width: 10px; min-height: 2px; background: var(--rain); border-radius: 2px 2px 0 0; order: 2; }
+.rain span { font-size: 11px; line-height: 14px; color: var(--soft); }
+.date { font-size: 15px; font-weight: 500; line-height: 1.25; }
+.weekday { font-size: 12px; line-height: 1.3; color: var(--soft); }
+.weekend .date, .weekend .weekday { font-weight: 700; color: var(--ink); }
+`;
+};
+
+// src/locations.js
+function renderPlace(location) {
+  const { weather } = location;
+  const condition = location.state(weather);
+  const temperature = location.attribute(weather, "temperature");
+  const alert = location.alert;
+  const text = alert?.active ? alert.text : location.formatted(weather) ?? "";
+  const measured = location.formatted(location.sensor("measured_temperature"));
+  return `<div class="place"${opens(weather)}>${icon(weatherIcon(condition))}
+<b>${isNumber(temperature) ? degrees(temperature) : "–"}</b>
+<div><strong>${escapeHtml(location.name)}</strong><span${alert?.active ? ` class="alert ${alert.level ?? ""}"` : ""}>${escapeHtml(text)}</span>${measured === null ? "" : `<span>${escapeHtml(location.t("station.at", { value: measured }))}</span>`}</div></div>`;
+}
+var IdokepLocationsCard = class extends IdokepCard {
+  static key = "locations";
+  static cardSize = 3;
+  static getStubConfig(hass) {
+    return { entities: idokepWeatherEntities(hass) };
+  }
+  static getConfigForm() {
+    return configForm(
+      [
+        {
+          name: "entities",
+          required: true,
+          selector: {
+            entity: {
+              multiple: true,
+              reorder: true,
+              filter: idokepFilter({ domain: "weather" })
+            }
+          }
+        },
+        ...TITLE_FIELDS
+      ],
+      ["title"]
+    );
+  }
+  checkConfig({ entities }) {
+    const valid = Array.isArray(entities) && entities.length > 0 && entities.every((id) => typeof id === "string" && id.startsWith("weather."));
+    if (!valid) throw new Error(pageText("error.entities"));
+  }
+  weatherEntities() {
+    return this._config.entities;
+  }
+  content() {
+    const places = this._locations.filter((location) => location.stateObj(location.weather));
+    return `<div class="body">${this._title()}<div class="places">${places.map(renderPlace).join("")}</div></div>`;
+  }
+  static styles = `
+.places { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+.place { display: flex; align-items: center; gap: 12px; }
+.place ha-icon { color: var(--accent); --mdc-icon-size: 38px; }
+.place b { font-size: 40px; font-weight: 300; line-height: 1; }
+.place strong { display: block; font-size: 17px; line-height: 1.3; }
+.place span { display: block; font-size: 14px; line-height: 1.35; color: var(--soft); }
+.place .alert { width: fit-content; padding: 1px 8px; border-radius: 4px; background: var(--level); color: var(--on-level); }
+`;
+};
+
+// src/panorama.js
+var MIN_HOURS = 6;
+var MAX_HOURS = 36;
+var HOUR = 36e5;
+var DAY = 24 * HOUR;
+var NOW_COLUMNS = 9;
+var COLUMN_WIDTH = 27.5;
+var SKY_COLORS = [
+  [-170, "#0B1B3A", "#1B3A5C"],
+  [-75, "#17305E", "#3F5686"],
+  [0, "#2F5C92", "#8FA0B8"],
+  [75, "#3A79AC", "#A6CADB"],
+  [170, "#2F7DB2", "#A9D8EA"]
+];
+var CLOUD_COLORS = {
+  shade: { day: [126, 150, 164], night: [25, 42, 62] },
+  light: { day: [236, 243, 246], night: [92, 116, 140] }
+};
+var CLOUDINESS = {
+  cloudy: 0.95,
+  exceptional: 0.8,
+  fog: 0.55,
+  hail: 1,
+  lightning: 1,
+  "lightning-rainy": 1,
+  partlycloudy: 0.42,
+  pouring: 1,
+  rainy: 1,
+  snowy: 0.95,
+  "snowy-rainy": 1,
+  windy: 0.35,
+  "windy-variant": 0.6
+};
+var RAIN = ["rainy", "pouring", "snowy-rainy", "lightning-rainy", "hail"];
+var SNOW = ["snowy", "snowy-rainy"];
+var LIGHTNING = ["lightning", "lightning-rainy"];
+var clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+var cloudiness = (condition) => CLOUDINESS[condition] ?? 0;
+var oneOf = (conditions) => (condition) => conditions.includes(condition) ? 1 : 0;
+function randomNumbers() {
+  let seed = 7;
+  return () => {
+    seed = seed * 16807 % 2147483647;
+    return seed / 2147483647;
+  };
+}
+var Timeline = class {
+  constructor(hours) {
+    this.hours = hours;
+    this.count = hours.length;
+    this.columns = this.count + NOW_COLUMNS;
+    this.first = Date.parse(hours[0].datetime);
+    this.start = this.first - HOUR / 2;
+    this.end = this.first + (this.count - 0.5) * HOUR;
+  }
+  /** Position of the left edge of a column; add 0.5 for its middle. */
+  column(index) {
+    return (index + NOW_COLUMNS) / this.columns * 100;
+  }
+  position(time) {
+    return this.column((time - this.first) / HOUR + 0.5);
+  }
+  /** Index of the hour at a position, negative over the current weather. */
+  indexAt(position) {
+    return Math.floor(position / 100 * this.columns - NOW_COLUMNS);
+  }
+  timeAt(position) {
+    return this.start + Math.max(0, position / 100 * this.columns - NOW_COLUMNS) * HOUR;
+  }
+  cloudsAt(time) {
+    const index = clamp(Math.round((time - this.first) / HOUR), 0, this.count - 1);
+    return cloudiness(this.hours[index].condition);
+  }
+};
+var Sun = class {
+  constructor(sunrise, sunset) {
+    this.rise = Date.parse(sunrise);
+    this.set = Date.parse(sunset);
+    this.known = !Number.isNaN(this.rise) && !Number.isNaN(this.set);
+  }
+  /** Minutes since sunrise or until sunset, whichever is less; negative at night. */
+  minutes(time) {
+    if (!this.known) return 100;
+    return Math.max(
+      ...[-1, 0, 1, 2].map(
+        (day) => Math.min(time - (this.rise + day * DAY), this.set + day * DAY - time) / 6e4
+      )
+    );
+  }
+  /** 0 in the daytime, 1 when it is completely dark. */
+  darkness(time) {
+    return clamp((-this.minutes(time) - 15) / 70, 0, 1);
+  }
+};
+function skyGradients(timeline, sun) {
+  const zenith = [];
+  const horizon = [];
+  const steps = timeline.columns * 3;
+  for (let step = 0; step <= steps; step += 1) {
+    const position = step / steps * 100;
+    const [top, bottom] = colorsAt(SKY_COLORS, sun.minutes(timeline.timeAt(position)));
+    zenith.push(`rgb(${top}) ${position.toFixed(2)}%`);
+    horizon.push(`rgb(${bottom}) ${position.toFixed(2)}%`);
+  }
+  return `<div style="background:linear-gradient(90deg,${zenith})"></div><div class="horizon" style="background:linear-gradient(90deg,${horizon})"></div>`;
+}
+function weatherLayer(timeline, current, className, weight, content = "<i></i>") {
+  const weights = timeline.hours.map((hour) => weight(hour.condition));
+  const at = (index) => weights[clamp(index, 0, weights.length - 1)];
+  const now = weight(current);
+  if (!now && !weights.some(Boolean)) return "";
+  const stops = weights.map((_, i) => {
+    const smooth = (at(i - 2) + 2 * at(i - 1) + 3 * at(i) + 2 * at(i + 1) + at(i + 2)) / 9;
+    return `rgba(0,0,0,${smooth.toFixed(2)}) ${timeline.column(i + 0.5).toFixed(2)}%`;
+  });
+  const mask = `linear-gradient(90deg,rgba(0,0,0,${now}) ${timeline.column(-2).toFixed(2)}%,${stops})`;
+  return `<div class="${className}" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
+}
+function cloudGradient(timeline, sun, { day, night }) {
+  const stops = timeline.hours.map((hour, index) => {
+    const color = mix(day, night, sun.darkness(Date.parse(hour.datetime)));
+    return `rgb(${color}) ${timeline.column(index + 0.5).toFixed(2)}%`;
+  });
+  return `linear-gradient(90deg,${stops})`;
+}
+var dot = (x, y, opacity, size) => `<b style="left:${x.toFixed(2)}%;top:${y.toFixed(1)}%;opacity:${opacity.toFixed(2)};--size:${size.toFixed(1)}px"></b>`;
+function stars(timeline, sun, random) {
+  let html = "";
+  for (let i = 0; i < 150; i += 1) {
+    const x = random() * 100;
+    const y = random() ** 1.4 * 62;
+    const size = 1 + random() * 1.6;
+    const time = timeline.timeAt(x);
+    const opacity = sun.darkness(time) * (1 - timeline.cloudsAt(time)) * (0.35 + 0.65 * random());
+    if (opacity > 0.08) html += dot(x, y, opacity, size);
+  }
+  return html;
+}
+function snowflakes(timeline, random) {
+  if (!timeline.hours.some((hour) => SNOW.includes(hour.condition))) return "";
+  let html = "";
+  for (let i = 0; i < 900; i += 1) {
+    const x = random() * 100;
+    const y = 18 + random() * 66;
+    const depth = random();
+    const hour = timeline.hours[timeline.indexAt(x)];
+    if (hour && SNOW.includes(hour.condition)) html += dot(x, y, 0.4 + 0.6 * depth, 2 + depth * 3);
+  }
+  return html;
+}
+function lightning(timeline, random) {
+  return timeline.hours.map(
+    (hour, index) => LIGHTNING.includes(hour.condition) && index % 2 === 0 ? `<svg class="bolt" viewBox="0 0 40 120" style="left:${timeline.column(index + 0.5).toFixed(2)}%;top:${(20 + random() * 8).toFixed(0)}%"><path d="M24 0L8 52L20 50L6 120L34 40L21 42Z"/></svg>` : ""
+  ).join("");
+}
+function moon(timeline, time) {
+  const lunation = 29.530588;
+  const newMoon = Date.UTC(2e3, 0, 6, 18, 14);
+  const phase = ((time - newMoon) / DAY / lunation % 1 + 1) % 1;
+  const cosine = Math.cos(2 * Math.PI * phase);
+  const waxing = phase < 0.5;
+  const radius = 24;
+  const lit = `M0 ${-radius}A${radius} ${radius} 0 0 ${waxing ? 1 : 0} 0 ${radius}A${Math.abs(radius * cosine).toFixed(2)} ${radius} 0 0 ${cosine > 0 === waxing ? 0 : 1} 0 ${-radius}Z`;
+  const opacity = 1 - 0.75 * timeline.cloudsAt(time);
+  return `<svg class="moon" viewBox="-26 -26 52 52" style="left:${timeline.position(time).toFixed(2)}%;opacity:${opacity.toFixed(2)}"><circle r="${radius}" fill-opacity=".16"/><path d="${lit}"/></svg>`;
+}
+function sunAndMoon(timeline, sun) {
+  if (!sun.known) return "";
+  let html = "";
+  const noon = (sun.rise + sun.set) / 2;
+  const halfDay = (sun.set - sun.rise) / 2;
+  for (const day of [0, 1, 2]) {
+    const from = Math.max(sun.rise + day * DAY, timeline.start);
+    const to = Math.min(sun.set + day * DAY, timeline.end);
+    if (to - from > 1.5 * HOUR) {
+      const time = Math.min(to - HOUR, Math.max(from + HOUR, noon + day * DAY));
+      const height = Math.max(0, 1 - ((time - noon - day * DAY) / halfDay) ** 2);
+      const clouds = timeline.cloudsAt(time);
+      html += `<div class="sun${clouds > 0.5 ? " veiled" : ""}" style="left:${timeline.position(time).toFixed(2)}%;top:${(40 - 22 * height).toFixed(1)}%;opacity:${(1 - 0.8 * clouds).toFixed(2)}"></div>`;
+    }
+    const dusk = Math.max(sun.set + (day - 1) * DAY + HOUR, timeline.start);
+    const dawn = Math.min(sun.rise + day * DAY - HOUR, timeline.end);
+    if (dawn - dusk > 2.5 * HOUR) {
+      let best = { time: dusk, score: Infinity };
+      for (let time = dusk; time <= dawn; time += HOUR / 2) {
+        const offCenter = Math.abs((time - dusk) / (dawn - dusk) - 0.35);
+        const score = timeline.cloudsAt(time) + offCenter * 0.3;
+        if (score < best.score) best = { time, score };
+      }
+      if (timeline.cloudsAt(best.time) <= 0.5) html += moon(timeline, best.time);
+    }
+  }
+  return html;
+}
+function twilight(timeline, sun) {
+  if (!sun.known) return "";
+  return [0, 1, 2].flatMap((day) => [sun.rise + day * DAY, sun.set + day * DAY]).filter((time) => time > timeline.start - 2 * HOUR && time < timeline.end + 2 * HOUR).map(
+    (time) => `<div class="glow" style="left:${timeline.position(time).toFixed(2)}%;opacity:${(1 - 0.6 * timeline.cloudsAt(time)).toFixed(2)}"></div>`
+  ).join("");
+}
+function sunLabels(location, timeline, sun) {
+  return [
+    ["sunrise", sun.rise],
+    ["sunset", sun.set]
+  ].filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR).map(
+    ([key, time]) => `<div class="sun-label" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(`${location.t(key)} ${location.time(time)}`)}</span></div>`
+  ).join("");
+}
+function temperatureScale(hours) {
+  const values = hours.map((hour) => hour.temperature);
+  if (!values.every(isNumber)) return null;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const middle = (low + high) / 2;
+  const range = Math.max(high - low, 7);
+  const scale = (value) => 64 - (value - middle) / range * 24;
+  scale.middle = scale(middle);
+  return scale;
+}
+function curve(points) {
+  const at = (index) => points[clamp(index, 0, points.length - 1)];
+  let path = `M${points[0][0].toFixed(1)} ${points[0][1].toFixed(2)}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const [before, from, to, after] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const controls = [
+      [from[0] + (to[0] - before[0]) / 6, from[1] + (to[1] - before[1]) / 6],
+      [to[0] - (after[0] - from[0]) / 6, to[1] - (after[1] - from[1]) / 6],
+      to
+    ];
+    path += `C${controls.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(2)}`).join(" ")}`;
+  }
+  return path;
+}
+function land(timeline, scale) {
+  if (!scale) return "";
+  const ridge = (layer) => timeline.hours.map((hour, index) => [
+    timeline.column(index + 0.5) * 10,
+    scale.middle + (scale(hour.temperature) - scale.middle) * (1 - layer * 0.22) + layer * 7
+  ]);
+  const layers = [0, 1, 2, 3].map((layer) => {
+    const points = ridge(layer);
+    const plain = [
+      NOW_COLUMNS / timeline.columns * 500,
+      Math.max(70 + layer * 6, points[0][1] + 2)
+    ];
+    const path = curve([[0, 72 + layer * 6], plain, ...points, [1e3, points.at(-1)[1]]]);
+    return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
+  });
+  const top = ridge(0);
+  return `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/></svg>`;
+}
+function windTexts(timeline) {
+  const runs = [];
+  timeline.hours.forEach((hour, index) => {
+    const text = hour.wind_description ?? "";
+    const last = runs.at(-1);
+    if (last?.text === text) last.count += 1;
+    else runs.push({ text, index, count: 1 });
+  });
+  return runs.filter(({ text, count }) => text && count * COLUMN_WIDTH >= text.length * 6.8).map(
+    ({ text, index, count }) => `<span style="left:${timeline.column(index).toFixed(2)}%;width:${(count / timeline.columns * 100).toFixed(2)}%">${escapeHtml(text)}</span>`
+  ).join("");
+}
+var barHeight = (probability) => Math.round(probability * 0.62);
+function hourColumn(location, timeline, scale, hour, index) {
+  const { datetime, precipitation_probability: chance, wind_speed: wind } = hour;
+  const labelled = location.hour(datetime) % 3 === 0;
+  const unit = (name) => location.attribute(location.weather, name) ?? "";
+  const temperature = isNumber(hour.temperature) ? degrees(hour.temperature) : "";
+  const title = [location.date(datetime, { weekday: "long" }), location.time(datetime)].join(" ");
+  const details = [
+    location.condition(hour.condition),
+    hour.wind_description,
+    isNumber(wind) && location.t("wind.speed", { value: Math.round(wind), unit: unit("wind_speed_unit") }),
+    chance && location.t("precipitation.chance", { value: chance }),
+    hour.precipitation && `${location.number(hour.precipitation)} ${unit("precipitation_unit")}`
+  ].filter(Boolean);
+  const heading = [title, temperature].filter(Boolean).join(", ");
+  const top = scale && temperature ? scale(hour.temperature) : 60;
+  const side = top > 55 ? " up" : "";
+  const edge = index < 4 ? " first" : index > timeline.count - 5 ? " last" : "";
+  const bar = chance >= 5 ? `<div class="chance" style="height:${barHeight(chance)}px">${labelled ? `<span>${chance}%</span>` : ""}</div>` : "";
+  const arrow = isNumber(hour.wind_bearing) ? `<svg viewBox="-8 -8 16 16" style="transform:rotate(${hour.wind_bearing + 180}deg) scale(${isNumber(wind) ? Math.min(1.7, 0.8 + wind / 40).toFixed(2) : 1})"><path d="M0 -6.5L4 5L0 2.6L-4 5Z"/></svg>` : "";
+  return `<div class="hour${labelled ? " labelled" : ""}${edge}${side}" tabindex="${index ? -1 : 0}" role="img" aria-label="${escapeHtml([heading, ...details].join(", "))}" style="--y:${top.toFixed(1)}%"><div class="degrees">${temperature}</div>
+<div class="tip"><strong>${escapeHtml(heading)}</strong>${details.map((text) => `<span>${escapeHtml(text)}</span>`).join("")}</div>${bar}
+<div class="axis"><div class="arrow">${arrow}</div><div class="speed">${labelled && isNumber(wind) ? Math.round(wind) : ""}</div><div class="time">${labelled ? escapeHtml(location.date(datetime, { hour: "numeric" })) : ""}</div></div></div>`;
+}
+function dayLabels(location, timeline) {
+  const { hours } = timeline;
+  const day = (hour) => location.date(hour.datetime, { year: "numeric", month: "numeric", day: "numeric" });
+  return hours.map((hour, index) => {
+    if (!index || day(hour) === day(hours[index - 1])) return "";
+    const chance = Math.max(
+      ...hours.slice(index, index + 3).map((item) => item.precipitation_probability ?? 0)
+    );
+    const bottom = chance >= 5 ? `;bottom:${barHeight(chance) + 121}px` : "";
+    return `<div class="day" style="left:${timeline.column(index).toFixed(2)}%${bottom}">${escapeHtml(location.date(hour.datetime, { weekday: "long" }))}</div>`;
+  }).join("");
+}
+function currentWeather(location) {
+  const { weather, alert } = location;
+  const temperature = location.attribute(weather, "temperature");
+  const forecast = location.state(location.sensor("short_forecast"));
+  const description = location.state(location.sensor("condition_hu")) ?? location.condition(location.state(weather));
+  const shield = alert?.known ? "shield-check-outline" : "help-circle-outline";
+  return `<div class="now"><div class="name">${escapeHtml(location.name)}</div>
+<div class="temperature" aria-label="${escapeHtml([location.name, location.formatted(weather), isNumber(temperature) && degrees(temperature), location.t("details")].filter(Boolean).join(", "))}"${opens(weather)}>${isNumber(temperature) ? degrees(temperature).replace("°", "<sup>°</sup>") : "–"}</div>
+<div class="condition">${escapeHtml(description)}</div>${forecast ? `<div class="forecast">${escapeHtml(forecast)}</div>` : ""}
+${alert ? `<div class="alert ${alert.level ?? ""}"${opens(alert.entity)}>${icon(alert.active ? "alert" : shield)}<span>${escapeHtml(alert.text)}</span></div>` : ""}</div>`;
+}
+function renderPanorama(location, forecast, config, now = Date.now()) {
+  const hours = (forecast ?? []).filter((hour) => Date.parse(hour.datetime) > now - HOUR).slice(0, config.hours ?? MAX_HOURS);
+  const current = currentWeather(location);
+  if (hours.length < 2) {
+    return `<div class="panorama waiting"><div class="sky"></div>${current}</div>`;
+  }
+  const timeline = new Timeline(hours);
+  const sun = new Sun(
+    location.state(location.sensor("sunrise")),
+    location.state(location.sensor("sunset"))
+  );
+  const random = randomNumbers();
+  const scale = temperatureScale(hours);
+  const condition = location.state(location.weather);
+  const layer = (...args) => weatherLayer(timeline, condition, ...args);
+  const clouds = `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
+  const windUnit = location.attribute(location.weather, "wind_speed_unit") ?? "km/h";
+  const wind = hours.some((hour) => isNumber(hour.wind_speed)) ? `<div class="wind-unit" style="right:${(100 - timeline.column(-0.3)).toFixed(2)}%">${escapeHtml(location.t("wind.unit", { unit: windUnit }))}</div>` : "";
+  return `<div class="scroll"><div class="panorama" style="min-width:${Math.round(timeline.columns * COLUMN_WIDTH)}px">
+<div class="sky">${skyGradients(timeline, sun)}${twilight(timeline, sun)}${stars(timeline, sun, random)}${sunAndMoon(timeline, sun)}
+${layer("clouds", cloudiness, clouds)}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
+${land(timeline, scale)}${layer("fog", oneOf(["fog"]), "<i></i><i></i><i></i>")}${sunLabels(location, timeline, sun)}
+<div class="winds">${windTexts(timeline)}</div>${wind}${dayLabels(location, timeline)}
+<div class="hours" style="left:${timeline.column(0).toFixed(2)}%">${hours.map((hour, index) => hourColumn(location, timeline, scale, hour, index)).join("")}</div>
+${current}</div></div>`;
+}
+var CLOUD_TEXTURE = encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='900' height='420'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.0045 .013' numOctaves='5' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 3.4 0 0 0 -1.55'/></filter><rect width='900' height='420' filter='url(#f)'/></svg>"
+).replace(/[()']/g, (character) => `%${character.charCodeAt(0).toString(16)}`);
+var IdokepPanoramaCard = class extends IdokepCard {
+  static key = "panorama";
+  static forecasts = ["hourly"];
+  static cardSize = 11;
+  static gridOptions = { columns: "full", rows: 9, min_rows: 7, min_columns: 6 };
+  static getStubConfig(hass) {
+    return { ...super.getStubConfig(hass), hours: MAX_HOURS };
+  }
+  static getConfigForm() {
+    return configForm([ENTITY_FIELD, wholeNumberField("hours", MIN_HOURS, MAX_HOURS)], ["entity"]);
+  }
+  checkConfig(config) {
+    super.checkConfig(config);
+    checkWholeNumber(config, "hours", MIN_HOURS, MAX_HOURS);
+  }
+  content() {
+    return renderPanorama(this.location, this._forecasts.hourly, this._config);
+  }
+  _createRoot() {
+    super._createRoot();
+    this.shadowRoot.addEventListener("keydown", (event) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      const hour = event.target.closest?.(".hour");
+      if (!step || !hour) return;
+      event.preventDefault();
+      const next = step > 0 ? hour.nextElementSibling : hour.previousElementSibling;
+      next?.focus();
+    });
+  }
+  static styles = `
+ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}"); }
+:host([in-grid]) .panorama { min-height: 440px; }
+.scroll { height: 100%; }
+@media (hover: none) { .scroll { scrollbar-width: none; } }
+.panorama { position: relative; height: 100%; min-height: 560px; overflow: hidden; container-type: size; color: #fff; }
+.sky, .sky > div, .fog, .fog > i, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
+.waiting .sky { background: linear-gradient(#2f7db2, #a9d8ea 80%, var(--ground) 80%); }
+.sky .horizon { -webkit-mask-image: linear-gradient(transparent 6%, #000 72%); mask-image: linear-gradient(transparent 6%, #000 72%); }
+.sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
+.sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
+.sky .sun { inset: auto; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75), 0 0 150px 70px rgba(255,226,150,.4); }
+.sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
+.moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
+.bolt { position: absolute; width: 34px; height: 104px; margin-left: -17px; fill: #fff3b8; filter: drop-shadow(0 0 14px rgba(255,236,150,.9)); }
+.shade { opacity: .62; }
+.clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
+.rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }
+.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
+.layer0, .layer1 { fill-opacity: .42; }
+.layer2 { fill-opacity: .55; }
+.ridge { fill: none; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.fog { pointer-events: none; }
+.fog > i { inset: auto -4%; height: 26%; background: linear-gradient(transparent, rgba(235,243,246,.9) 50%, transparent); -webkit-mask: var(--texture) 0 0 / 1300px 260px; mask: var(--texture) 0 0 / 1300px 260px; }
+.fog > i:nth-child(1) { top: 40%; opacity: .75; }
+.fog > i:nth-child(2) { top: 52%; height: 30%; -webkit-mask: none; mask: none; opacity: .55; }
+.fog > i:nth-child(3) { top: 60%; height: 28%; -webkit-mask-position: 500px 0; mask-position: 500px 0; opacity: .9; }
+.sun-label { position: absolute; top: 16%; width: 1px; height: 28%; background: linear-gradient(transparent, rgba(255,255,255,.7)); }
+.sun-label span { position: absolute; left: 8px; bottom: 0; white-space: nowrap; font-size: 14px; font-weight: 500; text-shadow: 0 1px 8px rgba(10,30,50,.5); }
+.hours { position: absolute; inset: 0; display: flex; }
+.hour { position: relative; flex: 1; outline-offset: -3px; }
+.degrees { position: absolute; left: 50%; top: calc(var(--y) - 34px); transform: translateX(-50%); font-size: 18px; font-weight: 600; opacity: 0; text-shadow: 0 1px 8px rgba(8,28,44,.55); }
+.hour::before { content: ""; position: absolute; left: 50%; top: var(--y); width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; opacity: 0; }
+.hour:is(.labelled, :hover, :focus) .degrees, .hour:is(.labelled, :hover, :focus)::before { opacity: 1; }
+.hour:is(:hover, :focus)::after { content: ""; position: absolute; left: 50%; top: var(--y); bottom: 9%; border-left: 1px solid var(--ink); opacity: .5; }
+.tip { position: absolute; z-index: 4; left: 50%; top: calc(var(--y) + 14px); transform: translateX(-50%); display: none; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: var(--ground); font-size: 14px; line-height: 1.35; white-space: nowrap; pointer-events: none; }
+.up .tip { top: auto; bottom: calc(100% - var(--y) + 38px); }
+.first .tip { left: 0; transform: none; }
+.last .tip { left: auto; right: 0; transform: none; }
+.hour:is(:hover, :focus) .tip { display: flex; }
+.axis { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; color: var(--ink); }
+.arrow { height: 18px; }
+.arrow svg { display: block; width: 13px; height: 13px; margin: 0 auto; fill: var(--accent); }
+.speed { height: 17px; font-size: 13px; line-height: 15px; color: var(--soft); }
+.time { height: 20px; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.wind-unit { position: absolute; bottom: 27px; font-size: 13px; line-height: 15px; color: var(--soft); }
+.winds { position: absolute; left: 0; right: 0; bottom: 71px; height: 18px; }
+.winds span { position: absolute; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: var(--soft); }
+.day { position: absolute; bottom: 97px; padding-left: 10px; border-left: 1px solid var(--soft); font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.chance { position: absolute; left: 50%; bottom: 95px; width: 12px; margin-left: -6px; background: var(--rain); opacity: .9; border-radius: 2px 2px 0 0; }
+.chance span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--ink); }
+.now { position: absolute; left: 20px; top: 18px; max-width: 230px; pointer-events: none; text-shadow: 0 1px 18px rgba(8,34,54,.45); }
+.now [data-entity] { pointer-events: auto; }
+.name { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.temperature { width: max-content; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
+.temperature sup { font-size: .55em; line-height: 0; vertical-align: .52em; }
+.now .condition { margin-top: 6px; font-size: 22px; font-weight: 600; line-height: 1.25; }
+.now .forecast { margin-top: 3px; font-size: 15px; line-height: 1.35; }
+.now .alert { display: flex; align-items: center; gap: 8px; width: fit-content; margin-top: 12px; font-size: 14px; font-weight: 500; line-height: 1.3; }
+.now .alert:is(.yellow, .orange, .red) { padding: 8px 12px; border-radius: 8px; background: var(--level); color: var(--on-level); text-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .fog > i { animation: drift 48s ease-in-out infinite alternate; }
+  .fog > i:nth-child(2) { animation-duration: 70s; animation-direction: alternate-reverse; }
+  .puffs { animation: drift 90s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-2.5%); } to { transform: translateX(2.5%); } }
+}
+`;
+};
+
+// src/stations.js
+var MISSING2 = "–";
+var STATION_KEYS = {
+  temperature: "temperature",
+  humidity: "station_humidity",
+  pressure: "station_pressure",
+  wind_bearing: "station_wind_bearing",
+  wind_speed: "station_wind_speed",
+  wind_gust: "station_wind_gust",
+  precipitation_intensity: "station_precipitation_intensity",
+  precipitation_24h: "station_precipitation_24h"
+};
+function source(location, deviceId) {
+  const station = deviceId ? location.stations.find((item) => item.deviceId === deviceId) : location.stations.length === 1 && location.stations[0];
+  if (station) return (key) => station.entities[`sensor.${STATION_KEYS[key]}`];
+  return (key) => location.sensor(`measured_${key}`);
+}
+function compass(location, entity) {
+  const bearing = location.state(entity);
+  const ticks = Array.from({ length: 24 }, (_, index) => {
+    const end2 = index % 6 ? -42 : -38;
+    return `<path d="M0 -46V${end2}" transform="rotate(${index * 15})"/>`;
+  });
+  const needle = bearing === null ? "" : `<path class="needle" transform="rotate(${Number(bearing) + 180})" d="M0 -32L11 22L0 13L-11 22Z"/>`;
+  const letter = (name, x, y) => `<text x="${x}" y="${y}">${location.t(`compass.${name}`)}</text>`;
+  const label = [location.t("station.wind_bearing"), location.formatted(entity) ?? MISSING2];
+  return `<svg class="compass" viewBox="-60 -60 120 120" aria-label="${escapeHtml(label.join(": "))}"${opens(entity)}><g class="ticks">${ticks.join("")}</g>${letter("n", 0, -50)}${letter("e", 54, 4)}${letter("s", 0, 58)}${letter("w", -54, 4)}${needle}</svg>`;
+}
+function stationRow(location, station, shown) {
+  const time = station.entities["sensor.station_measured_at"];
+  const measuredAt = location.state(time);
+  const temperature = location.formatted(station.entities["sensor.temperature"]);
+  const text = [
+    temperature,
+    measuredAt && location.t("station.measured", { time: location.time(measuredAt) })
+  ].filter(Boolean);
+  return `<li${opens(time)}><b>${escapeHtml(station.name)}</b><span>${escapeHtml(text.join(", ") || location.t("station.stale"))}</span>${shown ? `<em>${escapeHtml(location.t("station.shown"))}</em>` : ""}</li>`;
+}
+function renderStations(location, config) {
+  if (!location.stations.length) {
+    return `<div class="empty">${escapeHtml(location.t("station.none"))}</div>`;
+  }
+  if (config.station && !location.stations.some((item) => item.deviceId === config.station)) {
+    return `<ha-alert alert-type="warning">${escapeHtml(location.t("station.not_found"))}</ha-alert>`;
+  }
+  const entityOf = source(location, config.station);
+  const measure = (key) => {
+    const entity = entityOf(key);
+    const { value, unit } = location.measurement(entity) ?? { value: MISSING2, unit: "" };
+    return `<div class="value"${opens(entity)}><strong>${escapeHtml(value)}${unit && ` <small>${escapeHtml(unit)}</small>`}</strong><span>${escapeHtml(location.t(`station.${key}`))}</span></div>`;
+  };
+  const temperature = entityOf("temperature");
+  const degrees2 = location.measurement(temperature);
+  const main = `<div class="temperature" aria-label="${escapeHtml(location.formatted(temperature) ?? MISSING2)}"${opens(temperature)}>${escapeHtml(degrees2?.value ?? MISSING2)}${degrees2 ? "<sup>°</sup>" : ""}</div>`;
+  const active = location.attribute(temperature, "station");
+  const isShown = (station) => config.station ? station.deviceId === config.station : station.title === active;
+  const list = config.hide_stations || location.stations.length < 2 ? "" : `<ul>${location.stations.map((station) => stationRow(location, station, isShown(station))).join("")}</ul>`;
+  return `<div class="measurements">${main}
+<div>${measure("humidity")}${measure("pressure")}</div>
+<div class="wind">${compass(location, entityOf("wind_bearing"))}<div>${measure("wind_speed")}${measure("wind_gust")}</div></div>
+<div>${measure("precipitation_intensity")}${measure("precipitation_24h")}</div></div>${list}`;
+}
+var IdokepStationsCard = class extends IdokepCard {
+  static key = "stations";
+  static cardSize = 5;
+  static getStubConfig(hass) {
+    const station = Object.values(hass.entities ?? {}).find(
+      (entry) => isIdokep(entry) && entry.translation_key === "station_measured_at"
+    );
+    const entity = station && weatherOf(hass, station.entity_id);
+    return entity ? { entity } : super.getStubConfig(hass);
+  }
+  static getConfigForm() {
+    return configForm(
+      [
+        ENTITY_FIELD,
+        {
+          name: "station",
+          selector: { device: { filter: idokepFilter({ model: "Weather station" }) } }
+        },
+        ...TITLE_FIELDS,
+        { name: "hide_stations", selector: { boolean: {} } }
+      ],
+      ["entity", "station", "title"]
+    );
+  }
+  content() {
+    return `<div class="body">${this._title()}${renderStations(this.location, this._config)}</div>`;
+  }
+  static styles = `
+.measurements { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 24px; align-items: center; }
+.temperature { width: max-content; font-size: 84px; font-weight: 300; line-height: 1; letter-spacing: -.03em; }
+.temperature sup { font-size: .55em; line-height: 0; }
+.value + .value { margin-top: 14px; }
+.value strong { display: block; font-size: 20px; line-height: 1.25; }
+.value small { font-size: .7em; font-weight: 500; }
+.value span { display: block; font-size: 14px; line-height: 1.35; color: var(--soft); }
+.wind { display: flex; align-items: center; gap: 18px; }
+.compass { flex: none; width: 120px; height: 120px; }
+.ticks path { stroke: var(--soft); stroke-width: 1.2; }
+.compass text { font-size: 11px; font-weight: 600; text-anchor: middle; fill: var(--ink); }
+.needle { fill: var(--accent); }
+ul { list-style: none; margin: 18px 0 0; padding: 0; font-size: 14px; }
+li { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+li b { min-width: 10em; font-weight: 600; }
+li span { color: var(--soft); }
+li em { font-style: normal; color: var(--accent); font-weight: 600; }
+@container (max-width: 760px) { .measurements { grid-template-columns: 1fr 1fr; justify-content: stretch; } }
+@container (max-width: 560px) { .temperature { font-size: 64px; } .wind { grid-column: 1 / -1; order: 1; } }
+`;
+};
+
+// src/summary.js
+var MISSING3 = "–";
+var capitalize = (text) => text && text[0].toUpperCase() + text.slice(1);
+var phenomenon = (key) => (location) => {
+  const entity = location.sensor(key);
+  return { entity, value: location.formatted(entity), label: location.t(`item.${key}`) };
+};
+var ITEMS = {
+  precipitation: (location) => {
+    const amount = location.attribute(location.weather, "precipitation");
+    return {
+      entity: location.weather,
+      // The attribute is always in mm, whatever the unit of the forecast is.
+      value: isNumber(amount) ? `${location.number(amount)} mm` : null,
+      label: location.t("item.precipitation")
+    };
+  },
+  phenomenon_today: phenomenon("phenomenon_today"),
+  phenomenon_tomorrow: phenomenon("phenomenon_tomorrow"),
+  observation: (location) => {
+    const entity = location.sensor("nearest_observation");
+    const attribute = (name) => location.attribute(entity, name);
+    const place = attribute("place");
+    if (!place) return { entity, value: null, label: location.t("observation.none") };
+    const temperature = attribute("temperature");
+    return {
+      entity,
+      value: capitalize(attribute("description")) || location.formatted(entity),
+      label: [
+        place,
+        isNumber(attribute("distance")) && `${location.number(attribute("distance"))} km`,
+        isNumber(temperature) && `${location.number(temperature)} °C`
+      ].filter(Boolean).join(", ")
+    };
+  },
+  storm: (location) => {
+    const entity = location.binarySensor("storm_expected_1h");
+    const state = location.state(entity);
+    return {
+      entity,
+      icon: "weather-lightning",
+      active: state === "on",
+      value: state && location.t(state === "on" ? "storm.on" : "storm.off"),
+      label: location.t("item.storm")
+    };
+  }
+};
+var SUMMARY_ITEMS = Object.keys(ITEMS);
+var nameKey = (name) => name === "storm" ? "option.storm" : `item.${name}`;
+function renderSummary(location, config) {
+  const names = config.items?.length ? config.items : SUMMARY_ITEMS;
+  const items = names.map((name) => {
+    const item = ITEMS[name](location);
+    const label = item.entity ? item.label : location.t("item.no_entity", { name: location.t(nameKey(name)) });
+    return `<div class="fact${item.active ? " active" : ""}"${opens(item.entity)}>${item.icon ? icon(item.icon) : ""}<div><strong>${escapeHtml(item.value ?? MISSING3)}</strong><span>${escapeHtml(label)}</span></div></div>`;
+  });
+  return `<div class="facts">${items.join("")}</div>`;
+}
+var IdokepSummaryCard = class extends IdokepCard {
+  static key = "summary";
+  static cardSize = 3;
+  static getStubConfig(hass) {
+    return { ...super.getStubConfig(hass), items: [...SUMMARY_ITEMS] };
+  }
+  static getConfigForm() {
+    const options = SUMMARY_ITEMS.map((value) => ({
+      value,
+      label: capitalize(pageText(nameKey(value)))
+    }));
+    return configForm(
+      [
+        ENTITY_FIELD,
+        ...TITLE_FIELDS,
+        { name: "items", selector: { select: { multiple: true, mode: "list", options } } }
+      ],
+      ["entity", "title", "items"]
+    );
+  }
+  checkConfig(config) {
+    super.checkConfig(config);
+    if (config.items === void 0) return;
+    const unknown = [config.items].flat().find((name) => !SUMMARY_ITEMS.includes(name));
+    if (!Array.isArray(config.items) || unknown !== void 0) {
+      throw new Error(pageText("error.items", { value: unknown ?? config.items }));
+    }
+  }
+  content() {
+    return `<div class="body">${this._title()}${renderSummary(this.location, this._config)}</div>`;
+  }
+  static styles = `
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; }
+.fact { display: flex; gap: 10px; align-items: flex-start; }
+.fact ha-icon { color: var(--rain); opacity: .5; }
+.fact.active ha-icon { opacity: 1; }
+.fact strong { display: block; font-size: 20px; line-height: 1.25; }
+.fact span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--soft); }
+`;
+};
+
+// src/index.js
+var DOCUMENTATION = "https://github.com/FabianGabor/ha-idokep-hu-cards#kártyák";
+var isWeather2 = (entry) => entry.entity_id.startsWith("weather.");
+var hasKey = (pattern) => (entry) => pattern.test(entry.translation_key ?? "");
+var isForecast = hasKey(/^(short_forecast|(next_)?phenomenon.*)$/);
+var isSummary = hasKey(/^(phenomenon_.*|nearest_observation|storm_expected_1h)$/);
+var locationOf = (matches) => (hass, entry, entity) => matches(entry) ? { entity } : null;
+function stationConfig(hass, entry, entity) {
+  if (hass.entities[entity].device_id !== entry.device_id) {
+    return { entity, station: entry.device_id };
+  }
+  return hasKey(/^measured_/)(entry) ? { entity } : null;
+}
+var CARDS = [
+  [IdokepPanoramaCard, locationOf(isWeather2)],
+  [IdokepDailyCard, locationOf((entry) => isWeather2(entry) || isForecast(entry))],
+  [IdokepSummaryCard, locationOf((entry) => isWeather2(entry) || isSummary(entry))],
+  [IdokepAlertsCard, locationOf(hasKey(/^(alert_.*|weather_alert)$/))],
+  [IdokepStationsCard, stationConfig],
+  [IdokepLocationsCard, () => null]
+];
+globalThis.customCards ??= [];
+for (const [card, suggest] of CARDS) {
+  const type2 = `idokep-${card.key}-card`;
+  if (customElements.get(type2)) continue;
+  customElements.define(type2, card);
+  globalThis.customCards.push({
+    type: type2,
+    // Getters, because the language is not known yet when the module loads.
+    get name() {
+      return pageText(`${card.key}.name`);
+    },
+    get description() {
+      return pageText(`${card.key}.description`);
+    },
+    preview: true,
+    documentationURL: DOCUMENTATION,
+    getEntitySuggestion(hass, entityId) {
+      const entry = hass.entities?.[entityId];
+      if (!isIdokep(entry)) return null;
+      const weather = weatherOf(hass, entityId);
+      const config = weather && suggest(hass, entry, weather);
+      return config ? { config: { type: `custom:${type2}`, ...config } } : null;
+    }
+  });
+}

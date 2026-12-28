@@ -1,0 +1,16 @@
+name: Funkciójavaslat
+description: Új kártya vagy beállítás
+body:
+  - type: textarea
+    attributes:
+      label: Milyen problémát oldana meg?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: A kívánt megoldás
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: További információk

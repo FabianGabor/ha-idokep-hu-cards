@@ -1,0 +1,24 @@
+{
+  "name": "ha-idokep-hu-cards",
+  "version": "0.0.0",
+  "description": "Dashboard cards for the Időkép integration of Home Assistant",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "repository": "github:FabianGabor/ha-idokep-hu-cards",
+  "engines": {
+    "node": ">=22.8"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "format": "prettier --write .",
+    "lint": "prettier --check .",
+    "test": "node --test --experimental-test-coverage --test-coverage-include=src/** --test-coverage-include=scripts/** --test-coverage-lines=98 --test-coverage-branches=94 --test-coverage-functions=98",
+    "check": "npm run lint && npm run build && npm test",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3"
+  }
+}
