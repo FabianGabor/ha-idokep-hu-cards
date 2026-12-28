@@ -492,7 +492,7 @@ test("invalid options are rejected", () => {
   for (const type of ["napi", "", ["daily"]]) {
     assert.throws(
       () => new Panorama().setConfig({ entity: WEATHER, forecast_type: type }),
-      /hourly vagy daily/,
+      /hourly, daily vagy current/,
     );
   }
   const Daily = customElements.get(TYPES[1]);

@@ -75,6 +75,12 @@ export interface CardConfig {
   hide_sun?: boolean;
   hide_day_names?: boolean;
   hide_times?: boolean;
+  hide_land?: boolean;
+  hide_background?: boolean;
+  hide_source?: boolean;
+  min_height?: number;
+  fade_start?: number;
+  fade_end?: number;
   hide_phenomena?: boolean;
   hide_precipitation?: boolean;
   items?: string[];

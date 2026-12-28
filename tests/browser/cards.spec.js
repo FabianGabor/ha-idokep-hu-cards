@@ -445,3 +445,169 @@ for (const key of KEYS) {
     expect(await opened(page)).toEqual([]);
   });
 }
+
+// The present sky as a background
+
+const BACKGROUND = {
+  forecast_type: "current",
+  min_height: 0,
+  fade_start: 38,
+  fade_end: 78,
+  ...Object.fromEntries(
+    [
+      ...["land", "background", "name", "current_temperature", "condition"],
+      ...["short_forecast", "alert", "source"],
+    ].map((name) => [`hide_${name}`, true]),
+  ),
+};
+
+/** Show the card as a layer behind the content of another card. */
+async function showBehind(page, width, height, config = BACKGROUND) {
+  await page.setViewportSize({ width: width + 100, height: height + 100 });
+  await show(page, "panorama", config);
+  await page.evaluate(
+    ([w, h]) => {
+      const box = document.createElement("div");
+      box.id = "box";
+      box.style.cssText = `position:relative;overflow:hidden;background:#1b1c1f;width:${w}px;height:${h}px`;
+      box.innerHTML = `<button style="position:absolute;left:20px;top:20px">Gomb</button>
+<div style="position:absolute;inset:0;height:100%;pointer-events:none"></div>`;
+      box.lastElementChild.append(globalThis.card);
+      document.querySelector("main").append(box);
+    },
+    [width, height],
+  );
+}
+
+for (const [width, height] of [
+  [570, 1046],
+  [435, 376],
+  [350, 230],
+  [731, 785],
+]) {
+  test(`the present sky fills ${width}×${height} and nothing scrolls`, async ({ page }) => {
+    await showBehind(page, width, height);
+    const found = await page.evaluate(() => {
+      const root = globalThis.card.shadowRoot;
+      const size = (node) => {
+        const { width: w, height: h } = node.getBoundingClientRect();
+        return [Math.round(w), Math.round(h)];
+      };
+      const card = root.querySelector("ha-card");
+      const style = getComputedStyle(card);
+      return {
+        sizes: [card, ...root.querySelectorAll(".panorama, .sky")].map(size),
+        scrolls: Boolean(root.querySelector(".scroll")),
+        card: [style.backgroundColor, style.borderTopWidth, style.borderTopLeftRadius],
+      };
+    });
+    expect(found.sizes).toEqual(Array(3).fill([width, height]));
+    expect(found.scrolls).toBe(false);
+    expect(found.card).toEqual(["rgba(0, 0, 0, 0)", "0px", "0px"]);
+    // What is under the layer can still be clicked.
+    await page.getByText("Gomb").click();
+  });
+}
+
+/** The colors of the page at the given points of the box, as [red, green, blue]. */
+async function colorsOf(page, points) {
+  // One pixel of the picture is one CSS pixel, on a high-density screen too.
+  const picture = await page.locator("#box").screenshot({ scale: "css" });
+  const image = picture.toString("base64");
+  return page.evaluate(
+    async ([data, places]) => {
+      const bitmap = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]),
+      );
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d", {
+        willReadFrequently: true,
+      });
+      context.drawImage(bitmap, 0, 0);
+      return places.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    },
+    [image, points],
+  );
+}
+
+test("the sky fades into the color behind the card and is even from left to right", async ({
+  page,
+}) => {
+  await showBehind(page, 435, 376);
+  // Nothing but the sky itself, a while after the sunset.
+  await page.clock.setFixedTime(new Date("2027-01-04T16:30:00+01:00"));
+  await page.evaluate(() => globalThis.change(globalThis.card, globalThis.WEATHER, "unknown"));
+  const [left, middle, right, bottom] = await colorsOf(page, [
+    [3, 100],
+    [217, 100],
+    [432, 100],
+    [217, 330],
+  ]);
+  // Browsers can dither a gradient.
+  const difference = (one, other) =>
+    Math.max(...one.map((value, index) => Math.abs(value - other[index])));
+  expect(difference(left, middle)).toBeLessThanOrEqual(2);
+  expect(difference(left, right)).toBeLessThanOrEqual(2);
+  expect(difference(left, bottom)).toBeGreaterThan(20);
+  expect(difference(bottom, [27, 28, 31])).toBeLessThanOrEqual(1);
+});
+
+test("the present sky is as high as its section, but never lower than two rows", async ({
+  page,
+}) => {
+  await show(page, "panorama", { forecast_type: "current" });
+  const height = (rows) =>
+    page.evaluate((size) => {
+      globalThis.card.layout = "grid";
+      globalThis.card.parentElement.style.gridTemplateRows = size;
+      return globalThis.card.shadowRoot.querySelector("ha-card").getBoundingClientRect().height;
+    }, rows);
+  expect(await height("184px")).toBe(184);
+  expect(await height("auto")).toBeGreaterThanOrEqual(120);
+});
+
+test("the texts of the present sky fit and have no accessibility problem", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await show(page, "panorama", { forecast_type: "current" });
+  expect(await page.evaluate(coveredLink)).toBe(false);
+  const card = await page.locator("ha-card").boundingBox();
+  const alert = await page.locator(".alert").boundingBox();
+  expect(alert.x + alert.width).toBeLessThanOrEqual(card.x + card.width);
+  const { violations } = await new AxeBuilder({ page }).include("main").analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+});
+
+test("the clouds go on from where they were when the present sky is drawn again", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await show(page, "panorama", BACKGROUND);
+  /** Milliseconds from the start of the animation to what is shown now. */
+  const phase = () =>
+    page.evaluate(() => {
+      const [animation] = globalThis.card.shadowRoot.querySelector(".puffs").getAnimations();
+      return animation.currentTime - animation.effect.getTiming().delay;
+    });
+  /** Let half a minute pass, for the clouds and for the clock. */
+  let now = Date.parse("2027-01-04T13:30:00+01:00");
+  const wait = async () => {
+    await page.evaluate(() => {
+      const [animation] = globalThis.card.shadowRoot.querySelector(".puffs").getAnimations();
+      animation.currentTime += 30_000;
+    });
+    now += 30_000;
+    await page.clock.setFixedTime(new Date(now));
+  };
+  const start = await phase();
+  await wait();
+  await page.evaluate(() => globalThis.change(globalThis.card, globalThis.WEATHER, "rainy"));
+  expect(Math.abs((await phase()) - start - 30_000)).toBeLessThan(3000);
+  // Also when the card was away from the page and its content is the same.
+  await wait();
+  await page.evaluate(() => {
+    const { card } = globalThis;
+    const parent = card.parentElement;
+    card.remove();
+    parent.append(card);
+  });
+  expect(Math.abs((await phase()) - start - 60_000)).toBeLessThan(3000);
+});
