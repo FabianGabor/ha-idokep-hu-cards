@@ -766,20 +766,26 @@ var IdokepCard = class extends HTMLElement {
   _replaceContent(html) {
     const scrolled = this._card.querySelector(".scroll")?.scrollLeft ?? 0;
     const focusable = () => Array.from(
-      this._card.querySelectorAll("[tabindex], a"),
+      this._card.querySelectorAll("[tabindex]"),
       (node) => (
         /** @type {HTMLElement} */
         node
       )
     );
+    const onSource = this.shadowRoot.activeElement?.matches(".source");
     const focused = focusable().indexOf(
       /** @type {HTMLElement} */
       this.shadowRoot.activeElement
     );
     this._card.innerHTML = html;
+    const source2 = (
+      /** @type {HTMLElement | null} */
+      this._card.querySelector(".source")
+    );
     const scroller = this._card.querySelector(".scroll");
     if (scroller) scroller.scrollLeft = scrolled;
-    if (focused >= 0) focusable()[focused]?.focus({ preventScroll: true });
+    if (onSource) source2?.focus({ preventScroll: true });
+    else if (focused >= 0) focusable()[focused]?.focus({ preventScroll: true });
   }
   _open(event) {
     const target = event.composedPath().find((node) => node.dataset?.entity);
@@ -1735,9 +1741,9 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .chance span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--ink); }
 .now { position: absolute; left: 20px; top: 18px; max-width: 230px; pointer-events: none; text-shadow: 0 1px 18px rgba(8,34,54,.45); }
 .now [data-entity] { pointer-events: auto; }
-.source { position: absolute; top: 14px; right: 16px; margin: 0; color: #fff; text-shadow: 0 1px 8px rgba(8,28,44,.55); }
-/* Room for the link beside the first line. */
-@container card (max-width: 360px) { .now > :first-child { max-width: 185px; } }
+.source { position: absolute; top: 10px; right: 12px; margin: 0; padding: 1px 8px; border-radius: 10px; background: rgba(8,28,44,.55); color: #fff; }
+/* A long name of a place would reach under the link. */
+@container card (max-width: 400px) { .now { top: 32px; } }
 .name { font-size: 26px; font-weight: 600; line-height: 1.2; }
 .temperature { width: max-content; font-size: 84px; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
 .temperature sup { font-size: .55em; line-height: 0; vertical-align: .52em; }

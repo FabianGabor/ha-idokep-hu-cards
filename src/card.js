@@ -273,14 +273,18 @@ export class IdokepCard extends HTMLElement {
     const scrolled = this._card.querySelector(".scroll")?.scrollLeft ?? 0;
     const focusable = () =>
       Array.from(
-        this._card.querySelectorAll("[tabindex], a"),
+        this._card.querySelectorAll("[tabindex]"),
         (node) => /** @type {HTMLElement} */ (node),
       );
+    // The number of the other elements can change, and the focus must not move to one of them.
+    const onSource = this.shadowRoot.activeElement?.matches(".source");
     const focused = focusable().indexOf(/** @type {HTMLElement} */ (this.shadowRoot.activeElement));
     this._card.innerHTML = html;
+    const source = /** @type {HTMLElement | null} */ (this._card.querySelector(".source"));
     const scroller = this._card.querySelector(".scroll");
     if (scroller) scroller.scrollLeft = scrolled;
-    if (focused >= 0) focusable()[focused]?.focus({ preventScroll: true });
+    if (onSource) source?.focus({ preventScroll: true });
+    else if (focused >= 0) focusable()[focused]?.focus({ preventScroll: true });
   }
 
   _open(event) {

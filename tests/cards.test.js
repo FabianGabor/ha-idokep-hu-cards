@@ -869,3 +869,16 @@ test("the link is escaped and is left out when there is nothing to show", () => 
   assert.ok(!markup(create("idokep-summary-card", { entity: WEATHER }, hass)).includes("<img"));
   assert.ok(!markup(create("idokep-summary-card", { entity: "weather.nincs" })).includes("source"));
 });
+
+test("the link gets the focus back, not the element that took its place", () => {
+  const card = create("idokep-panorama-card", { entity: WEATHER });
+  const root = card.shadowRoot.querySelector("ha-card");
+  const link = new HTMLElement();
+  link.selector = ".source";
+  link.focus = () => (link.focused = true);
+  root.source = link;
+  card.shadowRoot.activeElement = link;
+  card.hass = withState(card.hass, WEATHER, "cloudy", { temperature: 20 });
+  assert.equal(link.focused, true);
+  assert.ok(!root.focusable.some((node) => node.focused));
+});

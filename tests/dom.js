@@ -26,7 +26,12 @@ class FakeElement extends EventTarget {
 
   querySelector(selector) {
     if (selector === "ha-card") return (this.card ??= new FakeElement());
+    if (selector === ".source") return this.source ?? null;
     return this.scroller ?? null;
+  }
+
+  matches(selector) {
+    return this.selector === selector;
   }
 
   querySelectorAll() {

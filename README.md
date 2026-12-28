@@ -54,7 +54,7 @@ hours: 24
 
 A legtöbb adatra kattintva megnyílnak az entitás részletei. A panorámán kívül mindegyik kártyának saját címet adhatsz (`title`), vagy elrejtheted a címét (`hide_title: true`).
 
-A kártyák sarkában az „Időkép” felirat a helyszín oldalát nyitja meg az idokep.hu-n. Ha a helyszínek kártyán több település van, a kezdőlapot.
+A kártyák sarkában az „Időkép” felirat a helyszín oldalát nyitja meg az idokep.hu-n. Ha a helyszínek kártyán több település van, vagy a helyszín oldala nem ismert, a kezdőlapot.
 
 ### Időkép panoráma
 
