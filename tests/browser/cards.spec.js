@@ -145,6 +145,127 @@ for (const [name, time] of [
   }
 }
 
+for (const width of [320, 1300]) {
+  for (const language of ["hu", "en"]) {
+    test(`panorama of days fits at ${width}px, ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await show(page, "panorama", { forecast_type: "daily", days: 30 }, { language });
+      // The widest texts, on every day.
+      await page.evaluate(() => {
+        const wide = { temperature: -12, templow: -22, precipitation: 22.5 };
+        const days = Array.from({ length: 30 }, (_, index) => ({
+          datetime: `2027-01-${String(index + 1).padStart(2, "0")}`,
+          condition: "lightning-rainy",
+          ...wide,
+        }));
+        globalThis.card.hass.connection.send("daily", days);
+      });
+      await expect(page.locator(".hour")).toHaveCount(30);
+      const layout = await page.evaluate(() => {
+        const root = globalThis.card.shadowRoot;
+        const panorama = root.querySelector(".panorama").getBoundingClientRect();
+        const box = (node) => node.getBoundingClientRect();
+        const found = [];
+        for (const selector of [".degrees", ".chance span", ".low", ".date b", ".date span"]) {
+          const boxes = [...root.querySelectorAll(selector)].map((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return box(range);
+          });
+          boxes.forEach((item, index) => {
+            if (item.right > panorama.right + 1) found.push(`${selector} is cut`);
+            if (index && item.left < boxes[index - 1].right) found.push(`${selector} overlaps`);
+          });
+        }
+        const now = root.querySelector(".now .alert").getBoundingClientRect();
+        for (const name of root.querySelectorAll(".row-name")) {
+          if (box(name).top < now.bottom) found.push("a row name is over the alert");
+          if (box(name).left < panorama.left) found.push("a row name is cut");
+        }
+        return found;
+      });
+      expect(layout).toEqual([]);
+    });
+  }
+}
+
+test("hidden parts of the panorama leave no gap", async ({ page }) => {
+  await show(page, "panorama", { forecast_type: "daily" });
+  const left = () => page.locator(".hour").first().boundingBox();
+  const bottom = async () => {
+    const [bar, card] = await Promise.all([
+      page.locator(".chance").first().boundingBox(),
+      page.locator(".panorama").boundingBox(),
+    ]);
+    return card.y + card.height - bar.y - bar.height;
+  };
+  const [before, height] = [await left(), await bottom()];
+  await page.evaluate(() => {
+    const config = globalThis.card._config;
+    const hidden =
+      "name current_temperature condition short_forecast alert icons times temperature";
+    globalThis.card.setConfig({
+      ...config,
+      ...Object.fromEntries(hidden.split(" ").map((name) => [`hide_${name}`, true])),
+    });
+  });
+  expect((await left()).x).toBeLessThan(before.x - 100);
+  expect(await bottom()).toBeLessThan(height - 80);
+  // The names of the rows still fit.
+  const name = await page.locator(".row-name").boundingBox();
+  expect(name.x).toBeGreaterThanOrEqual(8);
+});
+
+for (const [language, type] of [
+  ["hu", "hourly"],
+  ["en", "hourly"],
+  ["hu", "daily"],
+  ["en", "daily"],
+]) {
+  test(`row names fit without the current weather, ${language}, ${type}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const hidden = "name current_temperature condition short_forecast alert".split(" ");
+    const config = Object.fromEntries(hidden.map((name) => [`hide_${name}`, true]));
+    await show(page, "panorama", { ...config, forecast_type: type }, { language });
+    const names = await page.locator(".row-name").all();
+    expect(names).toHaveLength(type === "daily" ? 2 : 1);
+    const card = await page.locator(".panorama").boundingBox();
+    for (const name of names) {
+      expect((await name.boundingBox()).x).toBeGreaterThanOrEqual(card.x);
+    }
+  });
+}
+
+test("bars don't cover the temperatures in a low card", async ({ page }) => {
+  await show(page, "panorama", { forecast_type: "daily" });
+  await page.evaluate(() => {
+    const { card } = globalThis;
+    card.layout = "grid";
+    card.parentElement.style.gridTemplateRows = "440px";
+    const days = Array.from({ length: 14 }, (_, index) => ({
+      datetime: `2027-01-${String(index + 10)}`,
+      condition: "snowy",
+      temperature: index % 2 ? -2 : 8,
+      templow: -5,
+      precipitation: index % 2 ? 12 : 0,
+    }));
+    card.hass.connection.send("daily", days);
+  });
+  expect((await page.locator(".panorama").boundingBox()).height).toBeLessThan(445);
+  const day = page.locator(".hour").nth(1);
+  const [temperature, amount] = await Promise.all([
+    day.locator(".degrees").boundingBox(),
+    day.locator(".chance span").boundingBox(),
+  ]);
+  expect(amount.y).toBeGreaterThanOrEqual(temperature.y + temperature.height - 1);
+});
+
+test("the panorama of days has no accessibility problem", async ({ page }) => {
+  await show(page, "panorama", { forecast_type: "daily" });
+  const { violations } = await new AxeBuilder({ page }).include("main").analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+});
+
 test("columns that scroll keep a readable width and their axis", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const smallest = (selector) =>

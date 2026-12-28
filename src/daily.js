@@ -8,7 +8,16 @@ import {
   TITLE_FIELDS,
   wholeNumberField,
 } from "./card.js";
-import { colorsAt, degrees, escapeHtml, icon, isNumber, weatherIcon } from "./html.js";
+import {
+  MIN_PRECIPITATION_SCALE,
+  colorsAt,
+  degrees,
+  escapeHtml,
+  icon,
+  isNumber,
+  noonOf,
+  weatherIcon,
+} from "./html.js";
 
 /** @import { CardConfig, Day, GridOptions } from "./types.js" */
 /** @import { Location } from "./location.js" */
@@ -30,8 +39,6 @@ const TEMPERATURE_COLORS = [
   [37, "#CF3B4E"],
 ];
 const MIN_TEMPERATURE_RANGE = 6;
-/** The precipitation of a full bar is at least this much. */
-const MIN_PRECIPITATION_SCALE = { mm: 4, in: 0.16 };
 
 const phenomenonIcon = (type) => icon(PHENOMENON_ICONS[type] ?? "alert-circle-outline");
 const dayOf = (item) => item.datetime.slice(0, 10);
@@ -89,8 +96,7 @@ export function renderDaily(location, forecast, config) {
   };
 
   const column = (day, index) => {
-    // Noon, so that no time zone moves the date.
-    const date = new Date(`${dayOf(day)}T12:00:00`);
+    const date = noonOf(day);
     const format = (options) => date.toLocaleDateString(location.language, options);
     const events = phenomena.get(dayOf(day)) ?? [];
     const rain = day.precipitation || 0;

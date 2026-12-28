@@ -18,10 +18,10 @@ A beállításban csak a helyszín `weather` entitása szerepel. A többit a ká
 |---|---|
 | állapot, `temperature` | panoráma, helyszínek |
 | `precipitation` (mai csapadék, mindig mm) | mai áttekintés |
-| `temperature_unit`, `precipitation_unit` | napi előrejelzés |
+| `temperature_unit`, `precipitation_unit` | napi előrejelzés, az utóbbi a panorámán is |
 | `wind_speed_unit`, `precipitation_unit` | panoráma |
 | Óránkénti előrejelzés: `datetime`, `condition`, `temperature`, `precipitation`, `precipitation_probability`, `wind_speed`, `wind_bearing`, `wind_description` | panoráma |
-| Napi előrejelzés: `datetime`, `condition`, `temperature`, `templow`, `precipitation` | napi előrejelzés |
+| Napi előrejelzés: `datetime`, `condition`, `temperature`, `templow`, `precipitation` | napi előrejelzés, panoráma |
 
 A `wind_description` és a `precipitation` attribútum nem része a Home Assistant szabványos időjárás-entitásának.
 

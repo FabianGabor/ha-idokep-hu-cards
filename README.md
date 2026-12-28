@@ -56,12 +56,44 @@ A legtöbb adatra kattintva megnyílnak az entitás részletei. A panorámán k�
 
 ### Időkép panoráma
 
-`custom:idokep-panorama-card`: a következő órák egyetlen égbolton, az aktuális idővel és figyelmeztetéssel. Egy órára mutatva vagy koppintva az adott óra adatai látszanak. Keskeny helyen oldalra görgethető. A lap tetején lévő kép ezt mutatja.
+`custom:idokep-panorama-card`: a következő órák vagy napok egyetlen égbolton, az aktuális idővel és figyelmeztetéssel. Egy órára vagy napra mutatva vagy koppintva annak minden adata látszik. Keskeny helyen oldalra görgethető. A lap tetején az óránkénti előrejelzés látható, itt a napi:
+
+<img alt="A következő két hét Budapesten egyetlen égbolt-panorámán: napi legmagasabb és legalacsonyabb hőmérséklet, csapadék és időjárás" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/dev/docs/images/panorama-napi.webp">
 
 | Beállítás | Leírás | Alapérték |
 |---|---|---|
 | `entity` | A helyszín `weather` entitása | kötelező |
-| `hours` | Órák száma, 6–36 | 36 |
+| `forecast_type` | Az előrejelzés: `hourly` (óránkénti) vagy `daily` (napi) | `hourly` |
+| `hours` | Órák száma az óránkénti előrejelzésnél, 6–36 | 36 |
+| `days` | Napok száma a napi előrejelzésnél, 3–30 | 14 |
+
+A kártya elemei egyenként kikapcsolhatók, a szerkesztőben vagy YAML-ben a `true` értékkel. Alapból mindegyik látszik.
+
+| Beállítás | Mit rejt el? | Melyik előrejelzésnél? |
+|---|---|---|
+| `hide_name` | A helyszín neve | mindkettő |
+| `hide_current_temperature` | Aktuális hőmérséklet | mindkettő |
+| `hide_condition` | Az időjárás leírása | mindkettő |
+| `hide_short_forecast` | Rövid előrejelzés | mindkettő |
+| `hide_alert` | Figyelmeztetés | mindkettő |
+| `hide_temperature` | A hőmérséklet vonala és értékei | mindkettő |
+| `hide_precipitation` | A csapadék oszlopai | mindkettő |
+| `hide_times` | Órák, illetve dátumok | mindkettő |
+| `hide_icons` | Időjárásikonok | napi |
+| `hide_wind` | Szélirány és szélsebesség | óránkénti |
+| `hide_wind_description` | A szél leírása | óránkénti |
+| `hide_sun` | Napkelte és napnyugta ideje | óránkénti |
+| `hide_day_names` | A napok neve éjfélnél | óránkénti |
+
+Például napi előrejelzés egy hétre, figyelmeztetés nélkül:
+
+```yaml
+type: custom:idokep-panorama-card
+entity: weather.idokep_budapest
+forecast_type: daily
+days: 7
+hide_alert: true
+```
 
 ### Időkép napi előrejelzés
 
