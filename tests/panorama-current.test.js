@@ -90,12 +90,22 @@ test("the glow of the twilight is over the whole width", () => {
 
 for (const [condition, part, number] of [
   ["cloudy", 'class="clouds"', 1],
-  ["pouring", 'class="rainfall"', 1],
   ["snowy", "--size", 260],
   ["fog", 'class="fog"', 1],
-  ["lightning", 'class="bolt"', 3],
+  ["pouring", 'class="rainfall downpour"', 1],
+  ["pouring", 'class="storm"', 1],
+  ["lightning", 'class="bolt"', 2],
+  ["rainy", 'class="storm"', 1],
+  ["lightning", 'class="storm"', 1],
+  ["lightning-rainy", 'class="storm"', 1],
+  ["lightning-rainy", 'class="rainfall"', 1],
+  ["hail", 'class="storm"', 1],
+  ["hail", 'class="ice"', 110],
+  ["windy", 'class="gusts"', 1],
+  ["windy-variant", 'class="gusts"', 1],
+  ["exceptional", 'class="dust"', 1],
 ]) {
-  test(`the weather is that of the entity: ${condition}`, () => {
+  test(`the weather is that of the entity: ${condition} has ${part}`, () => {
     assert.equal(count(sky(condition), part), number);
     assert.equal(count(sky("sunny"), part), 0);
     for (const [, mask] of sky(condition).matchAll(
@@ -109,11 +119,44 @@ for (const [condition, part, number] of [
   });
 }
 
+test("every kind of weather has its own picture", () => {
+  const conditions = [
+    ...["sunny", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "lightning"],
+    ...["lightning-rainy", "snowy", "snowy-rainy", "hail", "windy", "windy-variant", "exceptional"],
+  ];
+  // Only the drawing, without the texts and labels that name the condition.
+  const drawing = (condition) => sky(condition).split('<div class="now"')[0];
+  assert.equal(new Set(conditions.map(drawing)).size, conditions.length);
+  assert.equal(drawing("made-up"), drawing("sunny"));
+  assert.ok(!sky("hail").includes("rainfall"));
+  assert.ok(!sky("rainy").includes("downpour"));
+});
+
+test("lightning strikes from the top edge", () => {
+  const starts = [...sky("lightning").matchAll(/<path d="M[\d.-]+ ([\d.-]+)/g)];
+  assert.equal(starts.length, 2);
+  for (const [, y] of starts) assert.ok(Number(y) < 0);
+});
+
+test("no star shines through the moon", () => {
+  const night = sky("clear-night", NIGHT);
+  const moon = night.match(/class="moon".*?left:([\d.]+)%/)[1];
+  assert.ok(night.includes(`circle at ${moon}% 19%`));
+  assert.ok(!sky("cloudy", NIGHT).includes("circle at"));
+});
+
+test("the storm is darker at night", () => {
+  const color = (now) => sky("hail", now).match(/class="base" style="[^"]*?rgb\(([\d.]+)/)[1];
+  assert.ok(Number(color(NIGHT)) < Number(color(NOON)));
+});
+
 test("without a known weather the sky is neutral", () => {
   for (const state of ["unavailable", "unknown"]) {
     for (const now of [NOON, NIGHT]) {
       const html = sky(state, now);
-      assert.ok(!/class="(clouds|rainfall|fog|sun|moon|bolt|dusk)|--size/.test(html));
+      assert.ok(
+        !/class="(clouds|storm|dust|rainfall|gusts|fog|sun|moon|bolt|flash|dusk)|--size/.test(html),
+      );
       assert.ok(html.includes('class="horizon"'));
     }
   }

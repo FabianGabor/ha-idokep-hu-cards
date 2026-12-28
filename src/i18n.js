@@ -40,6 +40,7 @@ const HU = {
   "form.hide_land": "Domb elrejtése",
   "form.hide_background": "Kártya hátterének és keretének elrejtése",
   "form.hide_source": "Időkép-link elrejtése",
+  "form.hide_animation": "Mozgás kikapcsolása",
   "form.hide_name": "Helyszín nevének elrejtése",
   "form.hide_current_temperature": "Aktuális hőmérséklet elrejtése",
   "form.hide_condition": "Időjárás leírásának elrejtése",
@@ -81,6 +82,7 @@ const HU = {
   "helper.hide_land": "Mindegyik módban",
   "helper.hide_background": "Mindegyik módban",
   "helper.hide_source": "Mindegyik módban. Ha elrejted, máshol tüntesd fel a forrást",
+  "helper.hide_animation": "Mindegyik módban. Az ég állóképként látszik, ez kevesebbet fogyaszt",
   "helper.station": "Üresen hagyva mindig az az állomás látszik, amelyiknek friss adata van",
 
   "error.entity": "Adj meg egy Időkép helyszínt (az Időkép integráció weather entitását)",
@@ -200,6 +202,7 @@ const EN = {
   "form.hide_land": "Hide land",
   "form.hide_background": "Hide background and border of the card",
   "form.hide_source": "Hide Időkép link",
+  "form.hide_animation": "Turn off motion",
   "form.hide_name": "Hide name of the location",
   "form.hide_current_temperature": "Hide current temperature",
   "form.hide_condition": "Hide description of the weather",
@@ -241,6 +244,7 @@ const EN = {
   "helper.hide_land": "In every mode",
   "helper.hide_background": "In every mode",
   "helper.hide_source": "In every mode. If you hide it, credit the source somewhere else",
+  "helper.hide_animation": "In every mode. The sky is a still picture, which uses less power",
   "helper.station": "Leave empty to always show a station that has fresh data",
 
   "error.entity": "Set an Időkép location (a weather entity of the Időkép integration)",

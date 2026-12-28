@@ -78,6 +78,7 @@ export interface CardConfig {
   hide_land?: boolean;
   hide_background?: boolean;
   hide_source?: boolean;
+  hide_animation?: boolean;
   min_height?: number;
   fade_start?: number;
   fade_end?: number;

@@ -77,6 +77,7 @@ var HU = {
   "form.hide_land": "Domb elrejtése",
   "form.hide_background": "Kártya hátterének és keretének elrejtése",
   "form.hide_source": "Időkép-link elrejtése",
+  "form.hide_animation": "Mozgás kikapcsolása",
   "form.hide_name": "Helyszín nevének elrejtése",
   "form.hide_current_temperature": "Aktuális hőmérséklet elrejtése",
   "form.hide_condition": "Időjárás leírásának elrejtése",
@@ -115,6 +116,7 @@ var HU = {
   "helper.hide_land": "Mindegyik módban",
   "helper.hide_background": "Mindegyik módban",
   "helper.hide_source": "Mindegyik módban. Ha elrejted, máshol tüntesd fel a forrást",
+  "helper.hide_animation": "Mindegyik módban. Az ég állóképként látszik, ez kevesebbet fogyaszt",
   "helper.station": "Üresen hagyva mindig az az állomás látszik, amelyiknek friss adata van",
   "error.entity": "Adj meg egy Időkép helyszínt (az Időkép integráció weather entitását)",
   "error.entities": "Adj meg legalább egy Időkép helyszínt (az Időkép integráció weather entitását)",
@@ -225,6 +227,7 @@ var EN = {
   "form.hide_land": "Hide land",
   "form.hide_background": "Hide background and border of the card",
   "form.hide_source": "Hide Időkép link",
+  "form.hide_animation": "Turn off motion",
   "form.hide_name": "Hide name of the location",
   "form.hide_current_temperature": "Hide current temperature",
   "form.hide_condition": "Hide description of the weather",
@@ -263,6 +266,7 @@ var EN = {
   "helper.hide_land": "In every mode",
   "helper.hide_background": "In every mode",
   "helper.hide_source": "In every mode. If you hide it, credit the source somewhere else",
+  "helper.hide_animation": "In every mode. The sky is a still picture, which uses less power",
   "helper.station": "Leave empty to always show a station that has fresh data",
   "error.entity": "Set an Időkép location (a weather entity of the Időkép integration)",
   "error.entities": "Set at least one Időkép location (a weather entity of the Időkép integration)",
@@ -1142,6 +1146,1571 @@ var IdokepLocationsCard = class extends IdokepCard {
 `;
 };
 
+// src/sky-scenes.js
+var FAIR = { open: 1, gap: 0.8, wind: 0.1, stars: 1, sunDir: [0.5, 0.5, -0.35] };
+var GREY = { gap: -0.04, wind: 0.13, sunDir: [-0.3, 0.6, -0.12] };
+var STORMY = { storm: 1, wind: 0.13, sunDir: [-0.8, -0.12, 0.3] };
+var FAIR_DAY = {
+  glow: [1, 0.86, 0.6],
+  sunCol: [0.5, 0.475, 0.44],
+  ambTop: [0.14, 0.19, 0.26],
+  ambLow: [0.075, 0.11, 0.16],
+  haze: [0.2, 0.33, 0.5],
+  skyTop: [0.015, 0.085, 0.3],
+  skyLow: [0.1, 0.3, 0.56]
+};
+var FAIR_NIGHT = {
+  sunCol: [0.085, 0.105, 0.16],
+  ambTop: [0.016, 0.022, 0.041],
+  ambLow: [0.01, 0.014, 0.027],
+  haze: [0.014, 0.022, 0.044],
+  skyTop: [25e-4, 55e-4, 0.018],
+  skyLow: [0.011, 0.022, 0.052]
+};
+var DUSK = {
+  glow: [1, 0.42, 0.14],
+  sunCol: [0.72, 0.3, 0.14],
+  ambTop: [0.1, 0.09, 0.19],
+  ambLow: [0.14, 0.08, 0.13],
+  haze: [0.24, 0.1, 0.12],
+  skyTop: [0.03, 0.05, 0.17],
+  skyLow: [0.5, 0.17, 0.08]
+};
+var GREY_DAY = {
+  heavy: 0.55,
+  sunCol: [0.225, 0.24, 0.248],
+  ambTop: [0.085, 0.1, 0.116],
+  ambLow: [0.058, 0.07, 0.082],
+  haze: [0.125, 0.147, 0.166],
+  skyTop: [0.09, 0.107, 0.124],
+  skyLow: [0.24, 0.28, 0.31]
+};
+var GREY_NIGHT = {
+  heavy: 0.8,
+  sunCol: [0.052, 0.066, 0.105],
+  ambTop: [0.014, 0.019, 0.034],
+  ambLow: [0.01, 0.0135, 0.025],
+  haze: [0.013, 0.0175, 0.032],
+  skyTop: [9e-3, 0.012, 0.023],
+  skyLow: [0.02, 0.027, 0.047]
+};
+var SNOWY_DAY = {
+  heavy: 0.45,
+  sunCol: [0.165, 0.18, 0.2],
+  ambTop: [0.096, 0.111, 0.131],
+  ambLow: [0.074, 0.087, 0.104],
+  haze: [0.14, 0.16, 0.184],
+  skyTop: [0.1, 0.117, 0.14],
+  skyLow: [0.16, 0.183, 0.21]
+};
+var STORM_DAY = {
+  puff: 1,
+  shade: 1.55,
+  sunCol: [0.27, 0.28, 0.267],
+  ambTop: [0.04, 0.052, 0.06],
+  ambLow: [9e-3, 0.0125, 0.015],
+  haze: [0.045, 0.057, 0.063],
+  skyTop: [0.04, 0.05, 0.056],
+  skyLow: [0.052, 0.065, 0.07]
+};
+var STORM_NIGHT = {
+  puff: 0.55,
+  shade: 1.25,
+  sunCol: [0.1, 0.125, 0.19],
+  ambTop: [0.012, 0.0155, 0.028],
+  ambLow: [3e-3, 4e-3, 8e-3],
+  haze: [0.012, 0.016, 0.029],
+  skyTop: [0.01, 0.0135, 0.025],
+  skyLow: [0.014, 0.0185, 0.033]
+};
+var CLEAR = { always: { ...FAIR, gap: 2.2 }, day: FAIR_DAY, night: FAIR_NIGHT };
+var SCENES = {
+  sunny: CLEAR,
+  "clear-night": CLEAR,
+  partlycloudy: { always: FAIR, day: FAIR_DAY, night: FAIR_NIGHT },
+  cloudy: { always: GREY, day: GREY_DAY, night: GREY_NIGHT },
+  fog: {
+    always: { ...GREY, mist: 0.93 },
+    day: { ...GREY_DAY, heavy: 0.2, haze: [0.215, 0.237, 0.255] },
+    night: { ...GREY_NIGHT, haze: [0.032, 0.04, 0.06] }
+  },
+  rainy: {
+    always: { ...GREY, rain: 1.1 },
+    day: {
+      heavy: 0.95,
+      sunCol: [0.165, 0.183, 0.19],
+      ambTop: [0.05, 0.061, 0.07],
+      ambLow: [0.034, 0.042, 0.049],
+      haze: [0.085, 0.103, 0.115],
+      skyTop: [0.06, 0.075, 0.086],
+      skyLow: [0.11, 0.13, 0.143]
+    },
+    night: GREY_NIGHT
+  },
+  pouring: {
+    always: { ...GREY, rain: 1.9, wind: 0.17 },
+    day: {
+      heavy: 1,
+      sunCol: [0.115, 0.13, 0.136],
+      ambTop: [0.031, 0.039, 0.045],
+      ambLow: [0.028, 0.035, 0.041],
+      haze: [0.058, 0.071, 0.079],
+      skyTop: [0.035, 0.046, 0.054],
+      skyLow: [0.075, 0.09, 0.098]
+    },
+    night: { ...GREY_NIGHT, heavy: 1, sunCol: [0.04, 0.051, 0.083] }
+  },
+  "lightning-rainy": {
+    always: { ...STORMY, rain: 1.7, wind: 0.21, flash: 1 },
+    day: STORM_DAY,
+    night: STORM_NIGHT
+  },
+  lightning: { always: { ...STORMY, flash: 1 }, day: STORM_DAY, night: STORM_NIGHT },
+  hail: {
+    always: { ...STORMY, rain: 0.35, ice: 1 },
+    day: { ...STORM_DAY, sunCol: [0.27, 0.3, 0.275], haze: [0.05, 0.064, 0.064] },
+    night: STORM_NIGHT
+  },
+  snowy: {
+    always: { ...GREY, snow: 1, wind: 0.1 },
+    day: SNOWY_DAY,
+    night: {
+      ...GREY_NIGHT,
+      sunCol: [0.062, 0.077, 0.118],
+      ambTop: [0.02, 0.026, 0.044],
+      ambLow: [0.015, 0.02, 0.035],
+      haze: [0.026, 0.033, 0.053]
+    }
+  },
+  "snowy-rainy": {
+    always: { ...GREY, rain: 0.6, snow: 0.75 },
+    day: {
+      ...SNOWY_DAY,
+      sunCol: [0.15, 0.165, 0.178],
+      ambTop: [0.066, 0.078, 0.091],
+      ambLow: [0.048, 0.058, 0.068],
+      haze: [0.1, 0.117, 0.132]
+    },
+    night: GREY_NIGHT
+  },
+  windy: {
+    always: { ...FAIR, gap: 1, speed: 3.2, gust: 0.8 },
+    day: FAIR_DAY,
+    night: FAIR_NIGHT
+  },
+  "windy-variant": {
+    always: { ...FAIR, gap: 0.62, speed: 3.2, gust: 1, stars: 0.8 },
+    day: {
+      glow: [0.5, 0.45, 0.36],
+      sunCol: [0.33, 0.33, 0.325],
+      ambTop: [0.115, 0.145, 0.18],
+      ambLow: [0.07, 0.09, 0.118],
+      haze: [0.19, 0.27, 0.36],
+      skyTop: [0.03, 0.1, 0.26],
+      skyLow: [0.14, 0.28, 0.44]
+    },
+    night: FAIR_NIGHT
+  },
+  // Időkép has a dust storm in place of what Home Assistant calls exceptional.
+  exceptional: {
+    always: { ...GREY, dust: 1, gust: 0.5, speed: 3 },
+    day: {
+      heavy: 0.2,
+      sunCol: [0.42, 0.31, 0.19],
+      ambTop: [0.2, 0.14, 0.085],
+      ambLow: [0.15, 0.1, 0.06],
+      haze: [0.29, 0.182, 0.088],
+      skyTop: [0.25, 0.17, 0.1],
+      skyLow: [0.4, 0.26, 0.14]
+    },
+    night: {
+      heavy: 0.8,
+      sunCol: [0.07, 0.053, 0.038],
+      ambTop: [0.026, 0.02, 0.015],
+      ambLow: [0.018, 0.014, 0.01],
+      haze: [0.06, 0.041, 0.025],
+      skyTop: [0.02, 0.015, 0.011],
+      skyLow: [0.04, 0.028, 0.018]
+    }
+  }
+};
+var NOTHING = {
+  storm: 0,
+  open: 0,
+  gap: 0,
+  heavy: 0,
+  speed: 1,
+  puff: 0,
+  shade: 0,
+  flash: 0,
+  rain: 0,
+  snow: 0,
+  ice: 0,
+  gust: 0,
+  mist: 0,
+  dust: 0,
+  stars: 0,
+  glow: [0, 0, 0]
+};
+var isBetween = (one, other, part) => one + (other - one) * part;
+function blend(one, other, part) {
+  const scene = {};
+  for (const name of Object.keys({ ...one, ...other })) {
+    const [from, to] = [one[name] ?? NOTHING[name], other[name] ?? NOTHING[name]];
+    scene[name] = Array.isArray(from) ? from.map((value, index) => isBetween(value, to[index], part)) : isBetween(from, to, part);
+  }
+  return scene;
+}
+var hasScene = (condition) => Object.hasOwn(SCENES, condition ?? "");
+function sceneOf({ condition, darkness: darkness2, warmth, sun, sunlight, moon: moon2 }) {
+  const { always, day, night } = SCENES[condition];
+  const evening = always.open ? blend(day, DUSK, warmth) : day;
+  const scene = { ...NOTHING, ...always, ...blend(evening, night, darkness2) };
+  return {
+    ...scene,
+    night: darkness2,
+    sun,
+    glow: scene.open ? evening.glow.map((value) => value * sunlight) : NOTHING.glow,
+    stars: scene.stars * darkness2,
+    moon: moon2 ?? [0, 0, 0],
+    moonlight: moon2 ? scene.open * darkness2 : 0
+  };
+}
+
+// src/sky-lightning.js
+var STRIKE_EVERY = 5;
+function numbers(seed) {
+  let state = (seed * 7919 + 13) % 2147483647;
+  return () => (state = state * 16807 % 2147483647) / 2147483647;
+}
+function stormAt(time) {
+  const index = Math.floor(time / STRIKE_EVERY);
+  const random = numbers(index + 11);
+  const start = index * STRIKE_EVERY + 0.5 + 0.8 * random();
+  let distant = 0;
+  for (const sheet of [start + 1.6 + 0.6 * random(), start + 2.6 + 0.5 * random()]) {
+    const since = time - sheet;
+    if (since >= 0) distant = 1.3 * (1 - Math.exp(-since / 0.05)) * Math.exp(-since / 0.24);
+  }
+  return { index, since: time - start, distant };
+}
+var NO_STRIKE = { index: 0, since: Infinity, distant: 0 };
+var strikeNear = (time) => Math.floor((time + 1.6) / STRIKE_EVERY);
+var distantNear = (time) => Math.floor((time - 0.8) / STRIKE_EVERY);
+var stillStrike = (time) => ({ index: strikeNear(time), since: 0.11, distant: 0 });
+var LEADER = 0.09;
+var LENGTH = 1.6;
+function strikeLight(since) {
+  if (since < 0 || since > LENGTH) return { reveal: 1, sky: 0, main: 0, branches: 0 };
+  if (since < LEADER) {
+    const part = since / LEADER;
+    return { reveal: 1 - part * 1.05, sky: 0.12 * part, main: 0.1, branches: 0.28 };
+  }
+  const time = since - LEADER;
+  const pulse = (start, power, fall) => time < start ? 0 : power * Math.exp(-(time - start) / fall);
+  return {
+    reveal: -0.1,
+    sky: pulse(0, 1, 0.15) + pulse(0.26, 0.45, 0.28),
+    main: pulse(0, 1, 0.12) + pulse(0.26, 0.6, 0.2) + pulse(0, 0.05, 0.4),
+    branches: pulse(0, 1, 0.09) + pulse(0.26, 0.12, 0.1)
+  };
+}
+function distantPlace(index) {
+  const random = numbers(index + 211);
+  return [random(), 0.4 + 0.5 * random()];
+}
+var unitOf = (width, height) => Math.min(height, width * 1.2);
+function channelOf(index, { width, height, focal }) {
+  const random = numbers((index + 3) * 17 + 5);
+  random();
+  const distance = 0.98 + 0.5 * random();
+  const half = 0.5 * width / unitOf(width, height) * (distance / focal);
+  const x = (random() - 0.5) * 1.15 * half;
+  return { top: [x, 1, distance], base: [x + (random() - 0.5) * 0.12, 0.45, distance] };
+}
+function fractal(from, to, roughness, random, depth) {
+  let points = [from, to];
+  let rough = roughness;
+  for (let round = 0; round < depth; round += 1) {
+    const finer = [points[0]];
+    for (let i = 1; i < points.length; i += 1) {
+      const [one, other] = [points[i - 1], points[i]];
+      const [dx, dy] = [other[0] - one[0], other[1] - one[1]];
+      const aside = (random() + random() - 1) * rough;
+      const along = 0.35 + 0.3 * random();
+      finer.push([one[0] + dx * along - dy * aside, one[1] + dy * along + dx * aside], other);
+    }
+    points = finer;
+    rough *= 0.93;
+  }
+  return points;
+}
+var kinked = (points, much, random) => points.map(
+  ([x, y], index) => index === 0 || index === points.length - 1 ? [x, y] : [x + (random() - 0.5) * much, y + (random() - 0.5) * much * 0.5]
+);
+function strikePaths(from, edge, random) {
+  const foot = Math.max(-edge, Math.min(edge, from[0] + (random() - 0.5) * 0.42));
+  const lean = foot - from[0];
+  const main = kinked(
+    fractal([from[0], from[1]], [foot, -0.05], 0.18, random, 8),
+    6e-3,
+    random
+  ).map(([x, y]) => [
+    Math.abs(x) > edge ? Math.sign(x) * (edge + (Math.abs(x) - edge) * 0.25) : x,
+    y
+  ]);
+  const branches = [];
+  const grow = (start, level2, length, width, side2) => {
+    const angle = side2 * (0.32 + 0.5 * random()) + lean * 0.4;
+    const end2 = [
+      start[0] + Math.sin(angle) * length,
+      Math.max(0.02, start[1] - Math.cos(angle) * length)
+    ];
+    const points = kinked(fractal(start, end2, 0.27, random, 7 - level2), 5e-3, random);
+    branches.push({ points, width, level: level2 });
+    for (let i = 0; i < [0, 5, 3, 1, 0][level2]; i += 1) {
+      const next = points[Math.floor(points.length * (0.15 + 0.7 * random()))];
+      const nextLength = length * (0.25 + 0.3 * random());
+      grow(next, level2 + 1, nextLength, width * 0.62, random() < 0.72 ? side2 : -side2);
+    }
+  };
+  const count = 6 + Math.floor(random() * 4);
+  let side = random() < 0.5 ? -1 : 1;
+  for (let i = 0; i < count; i += 1) {
+    const start = main[Math.floor(main.length * (0.22 + 0.6 * (i + 0.8 * random()) / count))];
+    grow(start, 1, start[1] * (0.22 + 0.5 * random() ** 1.6), 1, side);
+    if (random() < 0.7) side = -side;
+  }
+  return { main, branches };
+}
+var GLOWS = [
+  { shrink: 4, width: 5, alpha: 0.5 },
+  { shrink: 12, width: 12, alpha: 0.3 },
+  { shrink: 32, width: 32, alpha: 0.3 }
+];
+function drawStrike(canvas, index, view) {
+  const { width: w, height: h, focal, horizon } = view;
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext("2d");
+  const seed = index + 3;
+  const random = numbers(seed * 31 + 7);
+  const unit = unitOf(w, h);
+  const { top } = channelOf(index, view);
+  const distance = top[2];
+  const scale = (1.4 / distance) ** 0.8 * Math.min(w, h) / 400;
+  const { main, branches } = strikePaths(top, 0.44 * w / unit * (distance / focal), random);
+  const onScreen = ([x, y]) => [
+    w / 2 + x * focal / distance * unit,
+    h / 2 - (y * focal / distance - horizon) * unit
+  ];
+  const stroke = (context, points, widthAt, colorAt, step = 5) => {
+    const seen = points.map(onScreen);
+    for (let i = 0; i < seen.length - 1; i += step) {
+      const part = i / seen.length;
+      context.strokeStyle = colorAt(part);
+      context.lineWidth = Math.max(0.55, widthAt(part) * scale);
+      context.beginPath();
+      context.moveTo(...seen[i]);
+      for (const point of seen.slice(i + 1, i + step + 1)) context.lineTo(...point);
+      context.stroke();
+    }
+  };
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = "lighter";
+  g.imageSmoothingQuality = "high";
+  const small = document.createElement("canvas");
+  for (const { shrink, width, alpha } of GLOWS) {
+    small.width = Math.ceil(w / shrink);
+    small.height = Math.ceil(h / shrink);
+    const context = small.getContext("2d");
+    context.scale(1 / shrink, 1 / shrink);
+    context.lineCap = context.lineJoin = "round";
+    context.globalCompositeOperation = "lighten";
+    for (const { points, level: level2 } of branches) {
+      if (level2 > 2) continue;
+      const color = (part) => `rgb(0,0,${Math.round(75 * (1 - part))})`;
+      stroke(context, points, () => width * 0.3, color);
+    }
+    const blue = () => "rgb(0,0,255)";
+    stroke(context, main, () => width, blue);
+    g.globalAlpha = alpha / 16;
+    for (let copy = 0; copy < 16; copy += 1) {
+      const angle = copy * 2.4;
+      const radius = Math.sqrt(copy / 16) * width * 1.5 * Math.min(w, h) / 400;
+      const [x, y] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+      g.drawImage(small, x, y, small.width * shrink, small.height * shrink);
+    }
+  }
+  g.globalAlpha = 1;
+  g.lineCap = g.lineJoin = "round";
+  g.globalCompositeOperation = "lighten";
+  for (const { points, width, level: level2 } of branches) {
+    const green = (part) => `rgb(0,${Math.round([0, 205, 150, 110, 80][level2] * (1 - 0.75 * part))},0)`;
+    stroke(g, points, (part) => width * (1 - 0.65 * part), green, 3);
+  }
+  const bright = (part) => 0.8 + 0.2 * Math.sin(part * 23 + seed) * Math.sin(part * 57 + seed * 2);
+  const faintRed = (part) => `rgb(${Math.round(85 * bright(part))},0,0)`;
+  g.globalCompositeOperation = "lighter";
+  stroke(g, main, () => 2.6, faintRed);
+  const red = () => "rgb(205,0,0)";
+  stroke(g, main, (part) => 1.25 * bright(part), red);
+}
+
+// src/sky-shaders.js
+var HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+`;
+var WIDER = "#define WIDER 1.08\n";
+var TURNS = `const mat3 R1 = mat3(.36, .48, -.80, -.80, .60, .0, .48, .64, .60);
+const mat3 R2 = mat3(.0, .80, .60, -.80, .36, -.48, -.60, -.48, .64);
+`;
+var VERTEX = `#version 300 es
+in vec2 corner;
+void main() {
+  gl_Position = vec4(corner, 0., 1.);
+}`;
+var NOISE = `${HEAD}uniform float z;
+out vec4 o;
+uniform float size;
+uvec3 h3(uvec3 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return v;
+}
+vec3 hash(vec3 p, float n) {
+  return vec3(h3(uvec3(mod(p, n)) + uvec3(n * 7.))) / 4294967295.;
+}
+float worley(vec3 p, float n) {
+  p *= n;
+  vec3 i = floor(p), f = fract(p);
+  float m = 9.;
+  for (int x = -1; x < 2; x++)
+    for (int y = -1; y < 2; y++)
+      for (int k = -1; k < 2; k++) {
+        vec3 g = vec3(x, y, k);
+        vec3 r = g + hash(i + g, n) - f;
+        m = min(m, dot(r, r));
+      }
+  return 1. - clamp(sqrt(m), 0., 1.);
+}
+float grad(vec3 i, vec3 f, vec3 c, float n) {
+  return dot(hash(i + c, n) * 2. - 1., f - c);
+}
+float perlin(vec3 p, float n) {
+  p *= n;
+  vec3 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6. - 15.) + 10.);
+  vec2 e = vec2(0, 1);
+  return mix(mix(mix(grad(i, f, e.xxx, n), grad(i, f, e.yxx, n), u.x),
+                 mix(grad(i, f, e.xyx, n), grad(i, f, e.yyx, n), u.x), u.y),
+             mix(mix(grad(i, f, e.xxy, n), grad(i, f, e.yxy, n), u.x),
+                 mix(grad(i, f, e.xyy, n), grad(i, f, e.yyy, n), u.x), u.y),
+             u.z);
+}
+`;
+var LUMPS = `
+void main() {
+  vec3 p = vec3(gl_FragCoord.xy, z) / size;
+  float pf = 0., a = .5;
+  for (float f = 3.; f < 49.; f *= 2.) {
+    pf += a * perlin(p, f);
+    a *= .5;
+  }
+  pf = clamp(.5 + pf * 1.05, 0., 1.);
+  float w2 = worley(p, 8.) * .625 + worley(p, 16.) * .25 + worley(p, 32.) * .125;
+  o = vec4(balls(p, 5.), balls(p + .37, 9.), w2, pf);
+}`;
+var FAIR_NOISE = `${NOISE}// Domes of very different sizes; where two meet there is a sharp seam.
+float balls(vec3 p, float n) {
+  p *= n;
+  vec3 i = floor(p), f = fract(p);
+  float s = 0.;
+  for (int x = -1; x < 2; x++)
+    for (int y = -1; y < 2; y++)
+      for (int k = -1; k < 2; k++) {
+        vec3 g = vec3(x, y, k);
+        vec3 h = hash(i + g, n);
+        vec3 h2 = hash(i + g + vec3(3., 1., 2.), n);
+        float r = mix(.45, 1.05, h2.x);
+        vec3 d = (g + .12 + h * .76 - f) / r;
+        s = max(s, sqrt(max(0., 1. - dot(d, d))) * r);
+      }
+  return clamp(s * .95, 0., 1.);
+}${LUMPS}`;
+var STORM_NOISE = `${NOISE}// Balls of very different sizes that grow into each other; some places have none.
+float balls(vec3 p, float n) {
+  p *= n;
+  vec3 i = floor(p), f = fract(p);
+  float s = 0.;
+  for (int x = -1; x < 2; x++)
+    for (int y = -1; y < 2; y++)
+      for (int k = -1; k < 2; k++) {
+        vec3 g = vec3(x, y, k);
+        vec3 h = hash(i + g, n);
+        vec3 h2 = hash(i + g + vec3(3., 1., 2.), n);
+        float r = mix(.35, 1.0, h2.x * h2.x) * step(.22, h2.y);
+        if (r > 0.) {
+          float v = max(0., 1. - length(g + .15 + h * .7 - f) / r) * r;
+          s += v * v * v * v * v * v;
+        }
+      }
+  return clamp(pow(s, 1. / 6.) * 1.25, 0., 1.);
+}${LUMPS}`;
+var DETAIL_NOISE = `${NOISE}float fbm(vec3 p, float f) {
+  float s = 0., a = .5;
+  for (int i = 0; i < 5; i++) {
+    s += a * perlin(p, f);
+    f *= 2.;
+    a *= .53;
+  }
+  return clamp(.5 + s * 1.05, 0., 1.);
+}
+void main() {
+  vec3 p = vec3(gl_FragCoord.xy, z) / size;
+  float w = worley(p, 5.) * .55 + worley(p, 11.) * .29 + worley(p, 23.) * .16;
+  o = vec4(fbm(p, 4.), fbm(p + .37, 4.), w, fbm(p + .71, 7.));
+}`;
+var CLOUDS = `${HEAD}${WIDER}${TURNS}uniform sampler3D N, M;
+uniform vec2 res;
+uniform float time;
+uniform float speed, gap, open, heavy;
+uniform vec3 sunDir, sunCol, ambTop, ambLow, haze;
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+vec3 W;
+// Every octave is turned differently and has a scale that never lines up with the others.
+
+float dens(vec3 p, bool fine) {
+  vec3 q = (p + W) * vec3(.72, 1.12, .8);
+  vec3 w1 = texture(N, R1 * q * .031 + .17).rga - .5;
+  q += vec3(w1.z, w1.x * .6, w1.z) * 2.1;
+  float a = texture(N, R2 * q * .047).a, m = texture(N, R1 * q * .113 + .41).a;
+  float bill = 1. - abs(2. * m - 1.);
+  float f = a * 1.35 + m * .38 + bill * .30;
+  if (fine) {
+    vec3 q2 = q + vec3(m - .5, a - .5, .0) * .9;
+    float n = texture(N, R2 * q2 * .29 + vec3(0., 0., time * .004)).a;
+    f += (n - .5) * .62 + (1. - abs(2. * n - 1.) - .6) * .24;
+    float e = texture(M, R1 * q2 * .40 + vec3(0., time * .004, 0.)).x;
+    f += (e - .5) * .36 + (1. - abs(2. * e - 1.) - .6) * .10;
+    float g = texture(M, R2 * q2 * .93).x;
+    f += (g - .5) * .15;
+  }
+  float d = (f - 1.08 - gap * .35 + (p.z - 1.75) * .36) * 5.5;
+  return clamp(d, 0., 1.) * (1. - open * smoothstep(1.9, 2.6, p.z));
+}
+// How full the cloud is at a place, not cut off inside it: its slope tells which way a surface faces.
+float body(vec3 p) {
+  vec3 q = (p + W) * vec3(.72, 1.12, .8);
+  vec3 w1 = texture(N, R1 * q * .031 + .17).rga - .5;
+  q += vec3(w1.z, w1.x * .6, w1.z) * 2.1;
+  float a = texture(N, R2 * q * .047).a, m = texture(N, R1 * q * .113 + .41).a;
+  vec3 q2 = q + vec3(m - .5, a - .5, .0) * .9;
+  float n = texture(N, R2 * q2 * .29).a, e = texture(M, R1 * q2 * .40).x;
+  return a * 1.35 + m * .38 + (1. - abs(2. * m - 1.)) * .30 + (n - .5) * .62 +
+         (1. - abs(2. * n - 1.)) * .24 + (e - .5) * .36;
+}
+float ign(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715))));
+}
+void main() {
+  W = vec3(time * .035, time * -.006, time * .02) * speed;
+  vec2 uv = (gl_FragCoord.xy - .5 * res) * WIDER / min(res.y, res.x * 1.2);
+  vec3 col = vec3(0.);
+  float tr = 1.;
+  const int S = 28;
+  float t = .55, dt = 3.3 / float(S), nearness = 0.;
+  t += dt * fract(ign(gl_FragCoord.xy));
+  float up = smoothstep(-.6, .6, uv.y);
+  // Whole parts of a storm are darker than others.
+  float gloom =
+      mix(mix(.62, 1.15,
+              smoothstep(.36, .64, texture(N, R2 * (vec3(uv * vec2(1., 1.5), 0.) + W) * .075).a)),
+          1., open);
+  for (int i = 0; i < S; i++) {
+    vec3 p = vec3(0.);
+    p.xy = uv * 1.9 * (.75 + .25 * t);
+    p.z = t;
+    float d = dens(p, true);
+    if (d > .01) {
+      float sh = dens(p + sunDir * .07, true) * .9 + dens(p + sunDir * .2, true) * 1.3 +
+                 dens(p + sunDir * .65, false) * 1.6 + dens(p + sunDir * 1.2, false) * 1.4;
+      float ao = dens(p + vec3(0., .0, -.22), true);
+      vec3 c = mix(ambLow, ambTop, up) * (1. - .75 * ao) +
+               sunCol * 1.25 * gloom * (exp(-sh * 1.35) + .07 * exp(-sh * .35)) * (.55 + .45 * up);
+      if (heavy > 0.) {
+        vec3 u = vec3(-.08, .19, -.07);
+        float k = body(p + u) - body(p - u), k2 = body(p + u * .3) - body(p - u * .3);
+        c *= clamp(1. - k * 2.3 - k2 * 2.9, .26, 2.3);
+      }
+      c *= mix(1., (.62 + .38 * gloom) * (1. - .38 * smoothstep(.45, 1., up)), heavy);
+      float far = smoothstep(1.2, 3.6, t);
+      c = mix(c, haze, far * mix(.5, .28, heavy));
+      float a = 1. - exp(-d * dt * 16.);
+      nearness += tr * a / (.75 + .25 * t);
+      col += tr * a * c;
+      tr *= 1. - a;
+      if (tr < .02)
+        break;
+    }
+    t += dt;
+  }
+  o0 = vec4(sqrt(clamp(col, 0., 1.)), tr);
+  o1 = vec4(0., 0., (nearness + tr * .8) * .75, 1.);
+}`;
+var STORM = `${HEAD}${WIDER}${TURNS}uniform sampler3D N;
+uniform vec2 res;
+uniform float time, horizon, focal, puff, shade, flash;
+uniform vec3 L1, L2, L3, sunDir, sunCol, ambTop, ambLow, haze;
+layout(location = 0) out vec4 o0;
+layout(location = 1) out vec4 o1;
+
+vec3 W;
+// x: density, y: how far the cloud hangs down here
+vec4 T(vec3 p) {
+  p = p * 96. - .5;
+  vec3 i = floor(p), f = p - i;
+  return texture(N, (i + f * f * (3. - 2. * f) + .5) / 96.);
+}
+vec4 dens(vec3 p, bool fine) {
+  float fold = 0.;
+  vec3 s = (vec3(p.x, p.y * 1.1, p.z) + W) * (.75 + focal * .8);
+  float a = texture(N, R2 * (vec3(p.x, p.y * .4, p.z) + W) * .085).a,
+        m = texture(N, R1 * s * .14 + .4).a, n = texture(N, R2 * s * .33 + .7).a;
+  vec3 b = s + vec3(m - .5, a - .5, n - .5) * .8 + vec3(n - .5, 0., m - .5) * .35;
+  b.y -= time * .10;
+  float v = T(b * mix(.185, .155, puff) + .3).r, v2 = T(R1 * b * .34).g;
+  float hang = clamp((a - .42) * 1.75, -.12, .3) + v * mix(.72, 1.0, puff) +
+               v2 * mix(.34, .42, puff) * (.4 + v) - puff * .22;
+  if (fine) {
+    vec3 c = b + vec3(n - .5, .5 - n, m - .5) * .3;
+    float e = texture(N, R1 * c * .62 + vec3(0., time * .006, 0.)).a,
+          f = texture(N, R2 * c * 1.35).a, g = texture(N, R1 * c * 2.9).a;
+    float k = texture(N, R2 * c * 6.1).a;
+    fold = (.55 - 2. * abs(e - .5) * 2.) * .09 + (.55 - 2. * abs(f - .5) * 2.) * .08 +
+           (g - .5) * .16 + (k - .5) * .10;
+    // Heads like a cauliflower: small balls sitting on the big ones, with dark seams between them.
+    if (puff > 0.) {
+      float u = texture(N, R2 * c * .78 + .2).r, u2 = texture(N, R1 * c * 1.25 + .6).g;
+      fold = mix(fold, (u - .42) * .20 + (u2 - .42) * .12 + (g - .5) * .10 + (k - .5) * .07, puff);
+    }
+    hang += fold;
+  }
+  float inside = p.y - 1.32 + hang;
+  return vec4(clamp(inside * 12., 0., 1.), hang, fold, inside);
+}
+float lamp(vec3 p, vec3 l) {
+  vec3 v = l - p;
+  float r = length(v);
+  v /= r;
+  float s = dens(p + v * .08, true).x + dens(p + v * min(.25, r), false).x * 1.4 +
+            dens(p + v * min(.6, r), false).x * 1.8;
+  return exp(-s * .95) / (.10 + r * r * 1.9);
+}
+float ign(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715))));
+}
+void main() {
+  W = vec3(time * .05, 0., time * .035);
+  vec2 uv = (gl_FragCoord.xy - .5 * res) * WIDER / min(res.y, res.x * 1.2);
+  vec3 rd = normalize(vec3(uv.x, uv.y + horizon, focal));
+  vec3 col = vec3(0.);
+  float tr = 1.;
+  vec2 li = vec2(0.);
+  o1 = vec4(0.);
+  float height = 0.;
+  float t = .28 / max(rd.y, .012), end = min(1.6 / rd.y, t + 34.);
+  const int S = 46;
+  float dt;
+  t += .02 * ign(gl_FragCoord.xy);
+  if (rd.y > .006)
+    for (int i = 0; i < S; i++) {
+      vec3 p = rd * t;
+      vec4 h = dens(p, true);
+      // Long steps far from the cloud, short ones close to it, or its edge would look like a comb.
+      dt = h.w < 0. ? clamp(-h.w * .42, .010 * t + .004, .5 + .12 * t)
+                    : min(.03 + .012 * t, .09 + .02 * t) * (tr < .5 ? 1.6 : 1.);
+      if (t > end)
+        break;
+      if (h.x > .01) {
+        vec4 near = dens(p + sunDir * .17, true);
+        float sh = dens(p + sunDir * .06, true).x * .8 + near.x * 1.2 +
+                   dens(p + sunDir * .42, false).x * 1.5 + dens(p + sunDir * .95, false).x * 1.5;
+        // Folds between the pouches are nearly black.
+        float open = smoothstep(.0, .85, h.y);
+        vec3 c = mix(ambLow, ambTop, mix(open * open, .35 + .65 * open, puff)) +
+                 sunCol * (exp(-sh * shade) + .06 * exp(-sh * .3)) *
+                     mix(.25 + .75 * open, .5 + .5 * open, puff);
+        c *= clamp(.85 + h.z * (5. + puff * 2.5), .3 + puff * .25, 1.6);
+        // Round bodies stay round in the shade too: brighter where they turn to the light.
+        float turn = smoothstep(-.10, .17, h.w - near.w);
+        c *= mix(1., .62 + .95 * turn, puff);
+        c *= 1. + puff * (1. - open) *
+                      clamp((texture(N, R1 * (p + W) * 1.1).a - .5) * 2.6 +
+                                (texture(N, R2 * (p + W) * 2.7).a - .5) * 1.3,
+                            -.45, .7);
+        c += puff * ambTop * turn * turn * 1.1;
+        c *= 1. - puff * .38 * smoothstep(.30, .66, rd.y);
+        float fog = 1. - exp(-t * t * .020);
+        c = mix(c, haze, fog);
+        float a = 1. - exp(-h.x * min(dt, .25) * 20.);
+        col += tr * a * c;
+        if (flash > 0.)
+          li += tr * a * (1. - fog * .7) * clamp(.85 + h.z * 3.5, .4, 1.4) *
+                vec2(lamp(p, L1 + (L3 - L1) *
+                                      clamp(dot(p - L1, L3 - L1) / dot(L3 - L1, L3 - L1), 0., 1.)),
+                     lamp(p, L2));
+        height += tr * a * p.y;
+        tr *= 1. - a;
+        if (tr < .02)
+          break;
+      }
+      t += dt;
+    }
+  height += tr * 1.5;
+  float low = smoothstep(.006, .030,
+                         rd.y + (texture(N, vec3(uv * vec2(.5, .1) + W.xy * .1, .3)).a - .5) * .02);
+  tr = mix(1., tr, low);
+  col *= low;
+  li *= low;
+  o0 = vec4(sqrt(clamp(col, 0., 1.)), tr);
+  o1 = vec4(sqrt(clamp(li * .25, 0., 1.)), height / 1.5, 1.);
+}`;
+var FINAL = `${HEAD}${WIDER}uniform sampler2D C0, C1, D0, D1, BT;
+uniform float mixed, horizon, focal, boltAt;
+uniform vec2 moveC, moveD;
+uniform vec2 past;
+uniform vec2 res;
+uniform float time, quick, night, rain, wind;
+uniform vec4 fl;
+uniform float reveal;
+uniform vec3 skyTop, skyLow, haze, glow;
+uniform vec2 sun;
+out vec4 o;
+uint scramble(uvec2 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v ^= v >> 16u;
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v ^= v >> 16u;
+  return v.x;
+}
+float h2(vec2 p) {
+  return float(scramble(floatBitsToUint(p + vec2(.5, .25))) >> 8u) / 16777216.;
+}
+float h1(float n) {
+  return h2(vec2(n, 7.));
+}
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x),
+             f.y);
+}
+float streaks(vec2 p, float s, float speed, float len, float seed) {
+  p.x += p.y * wind;
+  p *= s;
+  float c = floor(p.x);
+  float r = h1(c + seed);
+  float y = p.y * len + quick * speed * (.8 + .4 * r) + r * 37.;
+  float k = h2(vec2(c, floor(y) + seed));
+  float f = fract(y);
+  float x = abs(fract(p.x) - .5 - (k - .5) * .6);
+  return smoothstep(.055, .0, x) * smoothstep(0., .75, f) * smoothstep(1., .93, f) * step(.45, k) *
+         (.4 + .6 * k);
+}
+uniform float snow, ice, gust, mist, dust, stars;
+uniform float moonlight;
+uniform vec3 moon;
+float fb(vec2 p) {
+  return vn(p) * .5 + vn(p * 2.03 + 7.1) * .27 + vn(p * 4.1 + 3.7) * .15 + vn(p * 8.3 + 1.9) * .08;
+}
+// Stars of different brightness, a few of them coloured; they twinkle a little.
+vec3 starry(vec2 p) {
+  vec3 c = vec3(0.);
+  for (int i = 0; i < 3; i++) {
+    float s = i == 0 ? 16. : i == 1 ? 34. : 62.;
+    vec2 g = p * s + float(i) * 19.3, k = floor(g), f = fract(g) - .5;
+    float a = h2(k + 3.7), b = h2(k + 9.1);
+    if (a < (i == 0 ? .90 : .83))
+      continue;
+    vec2 o = (vec2(b, h2(k + 17.3)) - .5) * .7;
+    float d = length(f - o) / s;
+    float px = 1. / min(res.x, res.y);
+    float r = (i == 0 ? 1.5 : i == 1 ? 1.05 : .8) * max(px, .0021);
+    c += smoothstep(r, r * .15, d) *
+         (i == 0   ? 1.5
+          : i == 1 ? .75
+                   : .4) *
+         (.55 + .6 * b) * (.82 + .18 * sin(quick * (1.1 + 2. * b) + a * 60.)) *
+         mix(vec3(.72, .82, 1.), vec3(1., .9, .78), step(.7, h2(k + 5.5)));
+  }
+  return c;
+}
+// The moon with its phase, dark seas and a soft halo.
+vec3 lunar(vec2 p) {
+  vec2 d = (p - moon.xy) * res / min(res.x, res.y);
+  float R = .062, l = length(d);
+  vec3 c = vec3(.50, .60, .85) * (.0016 / (.012 + l * l * 1.6));
+  if (l < R * 1.05) {
+    vec2 e = d / R;
+    float z = sqrt(max(0., 1. - dot(e, e)));
+    float a = moon.z * 6.2832;
+    float lit = smoothstep(-.06, .22, dot(vec3(e, z), vec3(sin(a), 0., -cos(a))));
+    float sea = smoothstep(.42, .66, fb(e * 1.7 + 4.));
+    float pit = vn(e * 9.);
+    c +=
+        smoothstep(1.03, .96, l / R) *
+        (lit * (1. - .52 * sea) * (.86 + .2 * pit) * (.72 + .28 * z) * vec3(.74, .725, .68) + .012);
+  }
+  return c;
+}
+// Snowflakes near and far, swaying as they fall.
+float flakes(vec2 p, float s, float v, float seed, float soft) {
+  p.x += p.y * (wind * .8 + gust * .5) + sin(quick * .45 + seed + p.y * 3.) * .035;
+  p *= s;
+  p.y += quick * v;
+  vec2 k = floor(p), f = fract(p) - .5;
+  float a = h2(k + seed), b = h2(k + seed * 1.7 + 4.);
+  vec2 o =
+      (vec2(b, h2(k + seed + 21.)) - .5) * .56 + vec2(sin(quick * (.7 + a) + b * 40.), 0.) * .07;
+  float r = .05 + .10 * a * b;
+  vec2 d = f - o;
+  return smoothstep(r, r * soft, length(d)) * step(.30, a) * (.5 + .5 * b);
+}
+// Small cubes of ice, tumbling: three faces of different brightness.
+vec2 cubes(vec2 p, float s, float v, float seed) {
+  p.x += p.y * wind * .8;
+  p *= s;
+  float col = floor(p.x);
+  p.y += quick * v * (.85 + .3 * h1(col + seed));
+  vec2 k = floor(p), f = fract(p) - .5;
+  float a = h2(k + seed), b = h2(k + seed * 1.7 + 4.);
+  if (a < .66)
+    return vec2(0.);
+  vec2 d = f - (vec2(b, h2(k + seed + 21.)) - .5) * .5;
+  float t = quick * (3. + 5. * b) + a * 40., co = cos(t), si = sin(t);
+  d = mat2(co, -si, si, co) * d;
+  float r = .10 + .09 * b;
+  d /= r;
+  vec2 q = abs(d);
+  float hex = max(q.x * .866 + q.y * .5, q.y);
+  float inside = smoothstep(1., .86, hex);
+  float an = atan(d.y, d.x) + 3.1416;
+  float face = floor(mod(an / 2.0944 + .25, 3.));
+  float edge = smoothstep(.12, .0, abs(fract(an / 2.0944 + .25) - .5) - .40);
+  return vec2(inside, (face < .5    ? 1.
+                       : face < 1.5 ? .62
+                                    : .36) +
+                          .25 * (1. - edge) + .35 * smoothstep(.72, .95, hex));
+}
+// Wind made visible: soft, long wisps that stream sideways, thicker and thinner, never a clean line.
+float wisps(vec2 p, float s, float v, float seed) {
+  p.y += .07 * sin(p.x * 1.3 + seed + quick * .22) + .03 * sin(p.x * 3.1 + seed * 2. - quick * .35);
+  float x = p.x - quick * v;
+  float a = vn(vec2(x * .85 + seed, p.y * s)), b = vn(vec2(x * 1.9 + seed * 3., p.y * s * 2.3)),
+        c = vn(vec2(x * 4.3 + seed * 5., p.y * s * 4.1));
+  float gate = smoothstep(.32, .80, vn(vec2(x * .55 + seed * 7., p.y * 2.1 + seed)));
+  return smoothstep(.40, .92, a * .52 + b * .32 + c * .16) * gate;
+}
+vec3 tone(vec3 c) {
+  return (c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14);
+}
+// Where a point of the ceiling was some seconds ago.
+vec2 drift(vec2 q, float s) {
+  float m = min(res.y, res.x * 1.2);
+  vec2 uv = (q - .5) * res / m;
+  float y = max(uv.y + horizon, .03);
+  vec3 p = vec3(uv.x, y, focal) / y;
+  p.xz += vec2(.05, .035) * s;
+  p /= max(p.z, .05) / focal;
+  return q + (p.xy - vec2(uv.x, y)) * m / res;
+}
+void main() {
+  vec2 q = gl_FragCoord.xy / res;
+  float m = min(res.x, res.y);
+  vec2 uv = (gl_FragCoord.xy - .5 * res) / m;
+  // Two pictures of the clouds, both moved to where they are now, fade into each other.
+  vec2 e = .95 * (1. - .2 * 4. * mixed * (1. - mixed)) / vec2(textureSize(C0, 0)),
+       k0 = (q - .5) / WIDER + .5, kc, kd;
+  if (horizon > 0.) {
+    kc = (drift(q, past.x) - .5) / WIDER + .5;
+    kd = (drift(q, past.y) - .5) / WIDER + .5;
+  } else {
+    // Near clouds move faster than far ones: how near each point is has been painted next to the light.
+    kc = k0 + moveC * texture(C1, k0).b;
+    kd = k0 + moveD * texture(D1, k0).b;
+  }
+  vec4 c0 = vec4(0.), d0 = vec4(0.);
+  vec2 l = vec2(0.), l2 = vec2(0.);
+  for (int i = 0; i < 4; i++) {
+    vec2 k = e * vec2(i % 2 == 0 ? -1. : 1., i < 2 ? -1. : 1.);
+    c0 += texture(C0, kc + k) * .25;
+    l += texture(C1, kc + k).rg * .25;
+    d0 += texture(D0, kd + k) * .25;
+    l2 += texture(D1, kd + k).rg * .25;
+  }
+  c0.rgb *= c0.rgb;
+  d0.rgb *= d0.rgb;
+  c0 = mix(c0, d0, mixed);
+  l = mix(l * l, l2 * l2, mixed) * 4.;
+  vec3 sky = mix(skyLow, skyTop, smoothstep(0., .8, q.y));
+  float sd = length((q - sun) * res / m);
+  sky += glow * (.020 / (.035 + sd * sd * 3.2) + .0032 / (.0022 + sd * sd * 1.6) +
+                 exp(-sd * sd * 620.) * 2.6 + exp(-sd * sd * 150.) * .9);
+  if (stars > 0.) {
+    float disc = length((q - moon.xy) * res / m);
+    sky += starry(uv) * stars * smoothstep(.02, .35, q.y) *
+           mix(1., smoothstep(.060, .064, disc), step(.001, moonlight));
+  }
+  if (moonlight > 0.)
+    sky += lunar(q) * moonlight;
+  vec2 sv = (q - sun) * res / m;
+  vec2 way = sv / max(length(sv), 1e-4);
+  if (horizon > 0.) {
+    float y = (q.y - .5) * res.y / min(res.y, res.x * 1.2) + horizon;
+    sky = mix(skyLow, skyTop, smoothstep(0., .35, abs(y)));
+  }
+  vec3 c = sky * c0.a + c0.rgb + glow * (1. - c0.a) * c0.a * .35 / (.1 + sd * sd * 5.);
+  if (glow.x > 0.) {
+    float seen = 0.;
+    for (int i = 0; i < 5; i++)
+      seen += texture(C0, (sun - .5) / WIDER + .5 + vec2(i % 2, i / 2) * .03 - .03).a * .2;
+    float ray = .55 + .45 * vn(way * 3.4 + 20. + quick * .03) +
+                .35 * (vn(way * 9. + 40. - quick * .04) - .5);
+    c += glow * (.12 + .88 * seen) *
+         (.055 * ray / (.10 + sd * 1.5 + sd * sd * 3.) * (1. - smoothstep(.35, 1.1, sd)) +
+          .35 * exp(-sd * sd * 90.));
+  }
+  vec3 b = texture(BT, vec2(q.x, 1. - q.y)).rgb;
+  float show = smoothstep(reveal - .05, reveal, q.y);
+  if (horizon > 0.) {
+    float up = (q.y - .5) * res.y / min(res.y, res.x * 1.2) + horizon,
+          hang = mix(texture(C1, kc).b, texture(D1, kd).b, mixed) * 1.5;
+    float hid = smoothstep(.02, .30, boltAt - hang * focal / max(up, .03));
+    float rise = up * boltAt / focal + (vn(q * vec2(9., 14.)) - .5) * .22;
+    hid = max(hid, smoothstep(.50, .86, rise));
+    b *= vec3(1. - hid, 1. - hid, 1. - .72 * hid);
+  }
+  vec3 blue = vec3(.50, .58, 1.), vio = vec3(.72, .66, 1.);
+  if (horizon > 0.)
+    l *= .5;
+  l.x /= 1. + l.x * 1.6;
+  c += mix(.6, 1., night) * l.x * fl.x * mix(vio, vec3(.86, .9, 1.), .45) +
+       l.y / (1. + l.y * 1.9) * fl.y * vio * .8;
+  c += (c0.rgb * .9 + .008) * fl.x * blue;
+  // curtains of rain far away
+  float cur = vn(vec2((uv.x + uv.y * wind) * 3. + time * .12, uv.y * .6 + time * .35)) *
+              vn(vec2((uv.x + uv.y * wind) * 9. - time * .2, uv.y * 1.3 + time * .9));
+  float low = smoothstep(.75, .0, q.y);
+  c = mix(c, haze * (1. + fl.x * 5. + fl.y * 1.5),
+          rain * low * (.25 + .6 * cur) * (horizon > 0. ? .5 : 1.));
+  // mist: banks that drift slowly, thickest low down
+  if (mist > 0.) {
+    float a = fb(vec2(uv.x * 1.1 - time * .022, uv.y * 2.6 + time * .006)),
+          b = fb(vec2(uv.x * 2.1 + time * .035, uv.y * 4.6) + 9.);
+    float m2 = clamp(
+        mist * (.80 + .34 * smoothstep(.85, .15, q.y) + (a - .5) * .75 + (b - .5) * .30), 0., .985);
+    c = mix(c, haze * (1.02 + (a - .5) * .75 + (b - .5) * .38 + .20 * q.y), m2);
+  }
+  // dust: brown clouds of it race by near the ground
+  if (dust > 0.) {
+    float a = fb(vec2(uv.x * .9 - time * .16, uv.y * 2.2 + .3 * sin(uv.x * 1.3 + time * .1))),
+          b = fb(vec2(uv.x * 2.3 - time * .36, uv.y * 4.4 + a * 1.4) + 5.);
+    float m2 = clamp(
+        dust * (.52 + .55 * smoothstep(.95, .1, q.y) + (a - .5) * 1.0 + (b - .5) * .55), 0., .97);
+    c = mix(c, haze * (.72 + a * .55 + b * .35), m2);
+    vec2 p = vec2(uv.x - quick * .55, uv.y + .02 * sin(uv.x * 7. + quick));
+    vec2 k = floor(p * 46.), f = fract(p * 46.) - .5;
+    float g = h2(k);
+    c += dust * step(.93, g) *
+         smoothstep(.20, .02,
+                    length((f - (vec2(h2(k + 3.), h2(k + 8.)) - .5) * .5) * vec2(.45, 1.))) *
+         haze * .9;
+  }
+  if (gust > 0.) {
+    float w = wisps(uv, 11., .62, 3.) * .75 + wisps(uv + .31, 19., .95, 17.) * .55 +
+              wisps(uv - .17, 6., .42, 29.) * .6;
+    c += gust * .80 * w * mix(vec3(.30, .33, .36), vec3(.055, .065, .09), night) * (1. - .5 * dust);
+  }
+  // the flash itself
+  float hal = b.b * b.b;
+  c += show *
+       (b.r * b.r * fl.z * vec3(1., .97, 1.) * 9. + b.g * b.g * fl.w * vec3(.80, .82, 1.) * 4.5 +
+        hal * (fl.z * .8 + fl.w * .2) * vio * 2.4);
+  // rain near the eye
+  float r = streaks(uv + .3, 70., 6.4, .75, 3.) * .10 + streaks(uv, 46., 5.6, .62, 11.) * .15 +
+            streaks(uv - .2, 27., 4.9, .5, 23.) * .2 + streaks(uv + .1, 13., 4.2, .36, 31.) * .13;
+  r *= mix(1.4, 2.2, night);
+  if (snow > 0.) {
+    float f = flakes(uv + .17, 30., 1.5, 3., .3) * .55 + flakes(uv - .4, 21., 1.35, 11., .3) * .7 +
+              flakes(uv + .6, 14., 1.15, 23., .35) * .85 + flakes(uv - .2, 8.5, .95, 31., .2) * .8 +
+              flakes(uv + .35, 4.6, .72, 47., .0) * .34;
+    c = mix(c, mix(vec3(.86, .90, .96), vec3(.25, .29, .39), night), clamp(snow * f, 0., .95));
+  }
+  if (ice > 0.) {
+    vec3 lit = mix(vec3(.80, .90, 1.), vec3(.23, .28, .40), night);
+    vec2 a = cubes(uv + .1, 24., 16., 3.);
+    c = mix(c, lit * a.y, a.x * .6 * ice);
+    a = cubes(uv - .33, 16., 12., 19.);
+    c = mix(c, lit * a.y, a.x * .8 * ice);
+    a = cubes(uv + .57, 10., 9., 37.);
+    c = mix(c, lit * a.y, a.x * .92 * ice);
+  }
+  if (rain > 1.)
+    r += (rain - 1.) *
+         (streaks(uv + .45, 58., 7.4, .5, 41.) * .14 + streaks(uv - .37, 34., 6.6, .4, 53.) * .2 +
+          streaks(uv + .73, 18., 5.8, .32, 61.) * .2);
+  float amb = mix(.5, .12, night);
+  c += rain * r * (amb * vec3(.8, .9, 1.) + (fl.x * 1.1 + fl.y * .3) * vec3(.75, .8, 1.));
+  c *= 1. - .28 * pow(length(vec2(q.x - .5, (q.y - .6) * .8)) * 1.35, 2.2);
+  c = tone(c * 1.15);
+  c = pow(clamp(c, 0., 1.), vec3(1. / 2.2));
+  c += (h2(gl_FragCoord.xy + fract(time) * 61.) - .5) / 160.;
+  o = vec4(c, 1.);
+}`;
+
+// src/sky-renderer.js
+var CLOUD_SCALE = 0.6;
+var NOISE_SIZE = 96;
+var DETAIL_SIZE = 128;
+var SLICES = 8;
+var QUICK_CYCLE = 600;
+var SkyRenderer = class {
+  /** @type {Record<string, { clouds: Program, noise: WebGLTexture, detail?: WebGLTexture }>} */
+  _kinds = {};
+  /** @type {Program | undefined} */
+  _final;
+  /** @type {number | undefined} the strike that is drawn */
+  _strike;
+  /** @param {HTMLCanvasElement} canvas */
+  constructor(canvas) {
+    this.canvas = canvas;
+    const gl = canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      powerPreference: "low-power",
+      // Without a graphics card the drawings are better than a few pictures a second.
+      failIfMajorPerformanceCaveat: true
+    });
+    if (!gl) throw new Error("WebGL 2 is not available");
+    this._gl = gl;
+    this._parallel = gl.getExtension("KHR_parallel_shader_compile");
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this._pictures = [0, 1, 2].map(() => ({
+      light: this._texture(),
+      depth: this._texture(),
+      target: gl.createFramebuffer(),
+      second: null,
+      rows: 0
+    }));
+    this._strikeTexture = this._texture();
+    this._strikeCanvas = document.createElement("canvas");
+  }
+  /**
+   * Get ready for a scene, in steps short enough for one frame each.
+   *
+   * @param {Scene} scene
+   */
+  *prepare({ storm }) {
+    const kind = storm ? "storm" : "fair";
+    if (this._kinds[kind]) return;
+    const [noiseSource, cloudSource] = storm ? [STORM_NOISE, STORM] : [FAIR_NOISE, CLOUDS];
+    const sources = [noiseSource, cloudSource, this._final ? "" : FINAL, storm ? "" : DETAIL_NOISE];
+    const started = sources.map((source2) => source2 && this._compile(source2));
+    yield;
+    for (const program of started) while (program && !this._isCompiled(program)) yield;
+    const [noise, clouds, final, detail] = started.map((program) => program && this._link(program));
+    this._final ??= final;
+    const parts = { clouds, noise: yield* this._noise(noise, NOISE_SIZE) };
+    if (detail) parts.detail = yield* this._noise(detail, DETAIL_SIZE);
+    this._kinds[kind] = parts;
+  }
+  resize(width, height) {
+    const gl = this._gl;
+    const { canvas } = this;
+    if (canvas.width === width && canvas.height === height) return;
+    canvas.width = width;
+    canvas.height = height;
+    this._cloudWidth = Math.max(1, Math.round(width * CLOUD_SCALE));
+    this._cloudHeight = Math.max(1, Math.round(height * CLOUD_SCALE));
+    for (const { light, depth, target } of this._pictures) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      [light, depth].forEach((texture, index) => {
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        const [w, h] = [this._cloudWidth, this._cloudHeight];
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        const attachment = gl.COLOR_ATTACHMENT0 + index;
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, attachment, gl.TEXTURE_2D, texture, 0);
+      });
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    }
+    this._strike = void 0;
+    this.repaint();
+  }
+  /** Paint all clouds again, for example for another weather. */
+  repaint() {
+    for (const picture of this._pictures) picture.second = null;
+  }
+  /**
+   * Draw the sky at a moment.
+   *
+   * @param {Scene} scene
+   * @param {number} time in seconds
+   * @param {{ index: number, since: number, distant: number }} strike
+   */
+  render(scene, time, strike) {
+    const gl = this._gl;
+    const pictures = this._pictures;
+    const view = this._view(scene);
+    const { width, height, horizon, focal } = view;
+    const second = Math.floor(time);
+    const part = time - second;
+    if (pictures[0].second !== second && pictures[1].second === second) {
+      pictures.push(pictures.shift());
+    }
+    this._paint(scene, view, pictures[0], second, 1);
+    this._paint(scene, view, pictures[1], second + 1, 1);
+    this._paint(scene, view, pictures[2], second + 2, part / 0.9);
+    const { index, since, distant } = scene.flash ? strike : NO_STRIKE;
+    if (scene.flash && index !== this._strike) {
+      this._strike = index;
+      drawStrike(this._strikeCanvas, index, view);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this._strikeTexture);
+      const canvas = this._strikeCanvas;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    }
+    const flash = strikeLight(since);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(this._final.program);
+    const textures = {
+      C0: pictures[0].light,
+      C1: pictures[0].depth,
+      D0: pictures[1].light,
+      D1: pictures[1].depth,
+      BT: this._strikeTexture
+    };
+    Object.entries(textures).forEach(
+      ([name, texture], unit) => this._bind(this._final, name, unit, gl.TEXTURE_2D, texture)
+    );
+    this._set(this._final, {
+      ...scene,
+      res: [width, height],
+      time,
+      quick: time % QUICK_CYCLE,
+      horizon,
+      focal,
+      mixed: part,
+      past: [part, part - 1],
+      moveC: this._drift(scene, view, part),
+      moveD: this._drift(scene, view, part - 1),
+      boltAt: channelOf(index, view).top[2],
+      reveal: flash.reveal,
+      fl: [flash.sky, distant, flash.main, flash.branches]
+    });
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  /** Browsers allow only a few skies on a page, so an unused one has to be given back. */
+  release() {
+    this._gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  /** The horizon of a storm is low on the card. A tall card looks through a longer lens. */
+  _view(scene) {
+    const { width, height } = this.canvas;
+    const unit = unitOf(width, height);
+    return {
+      width,
+      height,
+      horizon: scene.storm ? 0.42 * height / unit : 0,
+      focal: Math.max(0.95, 0.85 * height / unit)
+    };
+  }
+  /** How far the clouds move in some seconds at the distance where most of them are. */
+  _drift(scene, { width, height }, seconds) {
+    const unit = unitOf(width, height);
+    const moved = seconds * Number(scene.speed) / 2.05 / 1.08;
+    return [0.035 * moved * unit / width, -6e-3 * moved * unit / height];
+  }
+  /** Paint the clouds of a second up to a part of the picture. */
+  _paint(scene, view, picture, second, part) {
+    const gl = this._gl;
+    const { clouds, noise, detail } = this._kinds[scene.storm ? "storm" : "fair"];
+    if (picture.second !== second) {
+      picture.second = second;
+      picture.rows = 0;
+    }
+    const [width, height] = [this._cloudWidth, this._cloudHeight];
+    const rows = Math.min(height, Math.ceil(height * part));
+    if (rows <= picture.rows) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, picture.target);
+    gl.viewport(0, 0, width, height);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, picture.rows, width, rows - picture.rows);
+    gl.useProgram(clouds.program);
+    this._bind(clouds, "N", 0, gl.TEXTURE_3D, noise);
+    if (detail) this._bind(clouds, "M", 1, gl.TEXTURE_3D, detail);
+    const { horizon, focal } = view;
+    this._set(clouds, { ...scene, horizon, focal, res: [width, height], time: second });
+    if (scene.flash) {
+      const { top, base } = channelOf(strikeNear(second), view);
+      this._set(clouds, { L1: top, L3: base, L2: this._distant(view, second) });
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+    picture.rows = rows;
+  }
+  /** The place of the distant lightning in the space of the clouds. */
+  _distant({ width, height, horizon, focal }, time) {
+    const unit = unitOf(width, height);
+    const [x, y] = distantPlace(distantNear(time));
+    const up = Math.max(0.12, (y - 0.5) * height / unit + horizon);
+    return [(x - 0.5) * width / unit / up * 1.12, 1.12, focal / up * 1.12];
+  }
+  _compile(source2) {
+    const gl = this._gl;
+    const program = gl.createProgram();
+    const shaders = [
+      [gl.VERTEX_SHADER, VERTEX],
+      [gl.FRAGMENT_SHADER, source2]
+    ].map(([type2, text]) => {
+      const shader = gl.createShader(
+        /** @type {number} */
+        type2
+      );
+      gl.shaderSource(
+        shader,
+        /** @type {string} */
+        text
+      );
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      return shader;
+    });
+    gl.bindAttribLocation(program, 0, "corner");
+    gl.linkProgram(program);
+    return { program, shaders };
+  }
+  _isCompiled({ program }) {
+    const parallel = this._parallel;
+    return !parallel || this._gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
+  }
+  /** @returns {Program} */
+  _link({ program, shaders }) {
+    const gl = this._gl;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const logs = shaders.map((shader) => gl.getShaderInfoLog(shader));
+      throw new Error([gl.getProgramInfoLog(program), ...logs].filter(Boolean).join("\n"));
+    }
+    const places = {};
+    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < count; i += 1) {
+      const { name } = gl.getActiveUniform(program, i);
+      places[name] = gl.getUniformLocation(program, name);
+    }
+    return { program, places };
+  }
+  _texture() {
+    const gl = this._gl;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+    ]) {
+      gl.texParameteri(gl.TEXTURE_2D, name, value);
+    }
+    return texture;
+  }
+  /** A block of noise, worked out by the graphics card slice by slice. */
+  *_noise({ program, places }, size) {
+    const gl = this._gl;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, texture);
+    gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, size, size, size);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const target = gl.createFramebuffer();
+    for (let slice = 0; slice < size; slice += 1) {
+      if (slice % SLICES === 0) {
+        yield;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        gl.viewport(0, 0, size, size);
+        gl.useProgram(program);
+        gl.uniform1f(places.size, size);
+      }
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, slice);
+      gl.uniform1f(places.z, slice + 0.5);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.deleteFramebuffer(target);
+    return texture;
+  }
+  _bind({ places }, name, unit, target, texture) {
+    const gl = this._gl;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(target, texture);
+    gl.uniform1i(places[name], unit);
+  }
+  /** Set the numbers of the program in use; it doesn't have to know all of them. */
+  _set({ places }, values) {
+    const gl = this._gl;
+    for (const [name, value] of Object.entries(values)) {
+      const place = places[name];
+      if (!place) continue;
+      if (Array.isArray(value)) gl[`uniform${value.length}fv`](place, value);
+      else gl.uniform1f(place, value);
+    }
+  }
+};
+
+// src/sky.js
+var START = 20;
+var CYCLE = 2e4;
+var STILL_TIME = 26;
+var MAX_DENSITY = 1.5;
+var MAX_PIXELS = 18e5;
+var MIN_FRAME = 12;
+var MEASURED_FRAMES = 60;
+var SLOW_FRAME = 40;
+var TOO_SLOW_FRAME = 125;
+var MIN_QUALITY = 0.5;
+var LivingSky = class {
+  /** @type {Scene | undefined} */
+  _scene;
+  /** @type {Generator | undefined} the steps before the first picture of a kind of weather */
+  _preparation;
+  /** @type {number | undefined} */
+  _frame;
+  _still = false;
+  _tooSlow = false;
+  _visible = true;
+  _quality = 1;
+  _last = 0;
+  _measured = { frames: -MEASURED_FRAMES, time: 0 };
+  /**
+   * Throws an error if the browser can't draw it.
+   *
+   * @param {() => void} onLost called when the browser takes the graphics card away
+   */
+  constructor(onLost) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.setAttribute("aria-hidden", "true");
+    this._renderer = new SkyRenderer(this.canvas);
+    this._onLost = onLost;
+    this.canvas.addEventListener("webglcontextlost", () => this._lose());
+    this._calm = matchMedia("(prefers-reduced-motion: reduce)");
+    this._onCalm = () => this.redraw();
+    this._calm.addEventListener("change", this._onCalm);
+    this._sizes = new ResizeObserver(() => this.redraw());
+    this._sizes.observe(this.canvas);
+    this._views = new IntersectionObserver((entries) => {
+      this._visible = entries.at(-1).isIntersecting;
+      if (this._visible) this.redraw();
+    });
+    this._views.observe(this.canvas);
+  }
+  /**
+   * @param {string} name of the weather; another one has other clouds
+   * @param {Scene} scene
+   * @param {boolean} still whether nothing should move
+   */
+  show(name, scene, still) {
+    if (name !== this._name) {
+      this._name = name;
+      this._renderer.repaint();
+      this._preparation = this._renderer.prepare(scene);
+    }
+    this._scene = scene;
+    this._still = still;
+    this.redraw();
+  }
+  /** Draw a new picture soon, and go on if the sky moves. */
+  redraw() {
+    this._frame ??= requestAnimationFrame((now) => this._step(now));
+  }
+  destroy() {
+    this._onLost = void 0;
+    cancelAnimationFrame(this._frame);
+    this._frame = void 0;
+    this._calm.removeEventListener("change", this._onCalm);
+    this._sizes.disconnect();
+    this._views.disconnect();
+    this._renderer.release();
+    this.canvas.remove();
+  }
+  _lose() {
+    const onLost = this._onLost;
+    if (!onLost) return;
+    this.destroy();
+    onLost();
+  }
+  get _isStill() {
+    return this._still || this._tooSlow || this._calm.matches;
+  }
+  _step(now) {
+    this._frame = void 0;
+    if (!this._visible || !this._scene || !this.canvas.clientWidth) return;
+    try {
+      if (this._preparation && !this._preparation.next().done) {
+        this.redraw();
+        return;
+      }
+      this._preparation = void 0;
+      this._draw(now);
+    } catch (error) {
+      console.warn("Időkép: the living sky can't be drawn", error);
+      this._lose();
+    }
+  }
+  _draw(now) {
+    if (this._isStill) {
+      this._resize();
+      this._renderer.repaint();
+      this._renderer.render(this._scene, STILL_TIME, stillStrike(STILL_TIME));
+    } else {
+      this.redraw();
+      if (now - this._last < MIN_FRAME) return;
+      this._measure(now - this._last);
+      this._last = now;
+      this._resize();
+      const time = START + now / 1e3 % CYCLE;
+      this._renderer.render(this._scene, time, stormAt(time));
+    }
+    this.canvas.classList.add("ready");
+  }
+  _resize() {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const density = Math.min(globalThis.devicePixelRatio || 1, MAX_DENSITY);
+    const largest = Math.sqrt(MAX_PIXELS / (width * height));
+    const scale = Math.min(density, largest) * this._quality;
+    this._renderer.resize(
+      Math.max(2, Math.round(width * scale)),
+      Math.max(2, Math.round(height * scale))
+    );
+  }
+  /** Watch the speed; the first frames and those after a pause don't count. */
+  _measure(duration) {
+    const measured = this._measured;
+    if (duration > 1e3) return;
+    measured.frames += 1;
+    if (measured.frames <= 0) return;
+    measured.time += duration;
+    if (measured.frames < MEASURED_FRAMES) return;
+    const average = measured.time / measured.frames;
+    this._measured = { frames: 0, time: 0 };
+    if (average <= SLOW_FRAME) return;
+    if (this._quality > MIN_QUALITY) this._quality = Math.max(MIN_QUALITY, this._quality * 0.8);
+    else if (average > TOO_SLOW_FRAME) this._tooSlow = true;
+  }
+};
+
+// src/weather.js
+var image = (svg) => `data:image/svg+xml,${encodeURIComponent(svg).replace(/[()']/g, (character) => `%${character.charCodeAt(0).toString(16)}`)}`;
+var TILE = { width: 900, height: 520 };
+function heads() {
+  let seed = 23;
+  const random = () => {
+    seed = seed * 16807 % 2147483647;
+    return seed / 2147483647;
+  };
+  const circles = [];
+  for (let row2 = 0; row2 < 5; row2 += 1) {
+    const bottom = 60 + row2 * 104;
+    for (let tower = 0; tower < 4; tower += 1) {
+      const middle = (tower + 0.5 * (row2 % 2) + 0.35 * random()) * 225;
+      for (let i = 0; i < 13; i += 1) {
+        const side = random() * 2 - 1;
+        const up = random() * (1 - side ** 2);
+        const radius = 30 + 34 * random() * (1 - 0.6 * up);
+        circles.push([middle + side * 125, bottom - up * 92, radius, bottom - up * 60]);
+      }
+    }
+  }
+  return circles.sort((one, other) => one[3] - other[3]).flatMap(
+    ([x, y, radius]) => [-1, 0, 1].flatMap(
+      (column2) => [-1, 0, 1].map((row2) => [x + column2 * TILE.width, y + row2 * TILE.height, radius, row2])
+    )
+  ).sort((one, other) => one[3] - other[3]).filter(
+    ([x, y, radius]) => x > -radius - 40 && x < TILE.width + radius + 40 && y > -radius - 40 && y < TILE.height + radius + 40
+  ).map(
+    ([x, y, radius]) => `<circle cx='${Math.round(x)}' cy='${Math.round(y)}' r='${Math.round(radius)}'/>`
+  ).join("");
+}
+var BILLOWS = image(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${TILE.width}' height='${TILE.height}'><radialGradient id='g' cx='.42' cy='.2' r='.85'><stop stop-color='#fff'/><stop offset='.3' stop-color='#bbb' stop-opacity='.95'/><stop offset='.65' stop-color='#444' stop-opacity='.8'/><stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient><filter id='f' filterUnits='userSpaceOnUse' x='-40' y='-40' width='${TILE.width + 80}' height='${TILE.height + 80}' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' x='0' y='0' width='${TILE.width}' height='${TILE.height}' baseFrequency='.02 .024' numOctaves='4' seed='8' stitchTiles='stitch'/><feTile result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='46' xChannelSelector='R' yChannelSelector='G'/><feGaussianBlur stdDeviation='1.6'/><feColorMatrix type='luminanceToAlpha'/></filter><g filter='url(#f)' fill='url(#g)'><path fill='#000' d='M-40-40h${TILE.width + 80}v${TILE.height + 80}h-${TILE.width + 80}z'/>${heads()}</g></svg>`
+);
+var fixed = (value) => value.toFixed(1);
+function jagged([x, y], length, lean, steps, random) {
+  const points = [[x, y]];
+  for (let step = 1; step <= steps; step += 1) {
+    const [lastX, lastY] = points[step - 1];
+    points.push([
+      lastX + lean + (random() - 0.5) * 17,
+      lastY + length / steps * (0.7 + 0.6 * random())
+    ]);
+  }
+  return points;
+}
+var line = (points) => `M${points.map(([x, y]) => `${fixed(x)} ${fixed(y)}`).join("L")}`;
+function bolt(position, random, scale = 1) {
+  const lean = (random() - 0.5) * 5;
+  const trunk = jagged([60, -6], 200, lean, 15, random);
+  const branches = [3, 6, 9].map((start, index) => {
+    const side = (index % 2 ? 1 : -1) * (5 + 4 * random());
+    return line(jagged(trunk[start], 62 - 12 * index, side, 6, random));
+  });
+  const style = `left:${position.toFixed(2)}%;--scale:${scale}`;
+  return `<div class="flash" style="${style}"></div><svg class="bolt" viewBox="0 0 120 200" style="${style}"><path class="branch" d="${branches.join("")}"/><path d="${line(trunk)}"/></svg>`;
+}
+function iceCube(x, y, random) {
+  const depth = random();
+  return `<b class="ice" style="left:${x.toFixed(2)}%;top:${fixed(y)}%;opacity:${(0.55 + 0.45 * depth).toFixed(2)};--size:${fixed(5 + 8 * depth ** 2)}px;--turn:${Math.round(random() * 120)}deg"></b>`;
+}
+function gusts(count, width, random) {
+  let html = "";
+  for (let i = 0; i < count; i += 1) {
+    const length = width * (0.5 + random());
+    const x = random() * (100 + length) - length;
+    const y = 6 + i * 7 % count * (80 / count) + random() * 4;
+    html += `<i style="left:${x.toFixed(2)}%;top:${fixed(y)}%;width:${length.toFixed(2)}%;opacity:${(0.35 + 0.65 * random()).toFixed(2)}"></i>`;
+  }
+  return html;
+}
+var WEATHER_STYLES = `
+.storm { --billows: url("${BILLOWS}"); }
+.storm > div { position: absolute; inset: 0; }
+.storm .base { opacity: .93; -webkit-mask-image: linear-gradient(#000 35%, rgba(0,0,0,.6) 80%); mask-image: linear-gradient(#000 35%, rgba(0,0,0,.6) 80%); }
+/* These stand still: moving so large a drawing is slow on a tablet. */
+.storm .billows { -webkit-mask: var(--billows) 0 0 / ${TILE.width}px ${TILE.height}px; mask: var(--billows) 0 0 / ${TILE.width}px ${TILE.height}px; }
+.dust > div { position: absolute; inset: 0; }
+.dust .haze { opacity: .72; }
+.dust .swirls { opacity: .75; -webkit-mask: var(--texture) 0 0 / 1500px 210px; mask: var(--texture) 0 0 / 1500px 210px; }
+.sky > .flash { inset: auto; top: 0; width: 320px; height: 260px; transform: translate(-50%, -50%) scale(var(--scale)); background: radial-gradient(closest-side, rgba(232,232,255,.6), rgba(176,184,236,.24) 45%, transparent); }
+.bolt { position: absolute; top: 0; height: clamp(110px, 62%, 320px); aspect-ratio: 3 / 5; transform: translateX(-50%) scale(var(--scale)); transform-origin: top; overflow: visible; fill: none; stroke: #fbfaff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px #d9d4ff) drop-shadow(0 0 12px rgba(168,160,255,.95)); }
+.bolt .branch { stroke-width: 1.2; opacity: .85; }
+.sky .ice { border-radius: 0; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: conic-gradient(from -60deg, #fff 120deg, #a9c9da 0 240deg, #d8eaf3 0); transform: rotate(var(--turn)); }
+.gusts > i { position: absolute; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.34) 60%, transparent); }
+.downpour > i { background: repeating-linear-gradient(100deg, transparent 0 5px, rgba(225,240,248,.4) 5px 6.5px, transparent 6.5px 13px), repeating-linear-gradient(100deg, transparent 0 17px, rgba(235,246,252,.42) 17px 18.6px, transparent 19px 31px); }
+`;
+
 // src/panorama.js
 var MIN_HOURS = 6;
 var MAX_HOURS = 36;
@@ -1167,7 +2736,7 @@ var FORECAST_OPTIONS = [
   "hide_day_names",
   "hide_times"
 ];
-var LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source"];
+var LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source", "hide_animation"];
 var MINUTE = 6e4;
 var HOUR = 36e5;
 var DAY = 24 * HOUR;
@@ -1178,6 +2747,7 @@ var SKY_STEP = 5 * MINUTE;
 var ROW_HEIGHT = 56;
 var ROW_GAP = 8;
 var PRESENT_MIN_HEIGHT = 2 * ROW_HEIGHT + ROW_GAP;
+var MAX_SKY_LOSSES = 3;
 var ANIMATION_CYCLE = 10080;
 var HOUR_WIDTH = 27.5;
 var DAY_WIDTH = 46;
@@ -1193,7 +2763,15 @@ var SKY_COLORS = [
 ];
 var CLOUD_COLORS = {
   shade: { day: [126, 150, 164], night: [25, 42, 62] },
-  light: { day: [236, 243, 246], night: [92, 116, 140] }
+  puffs: { day: [236, 243, 246], night: [92, 116, 140] }
+};
+var STORM_COLORS = {
+  base: { day: [40, 49, 62], night: [13, 19, 32] },
+  billows: { day: [128, 140, 154], night: [62, 74, 98] }
+};
+var DUST_COLORS = {
+  haze: { day: [178, 138, 88], night: [66, 50, 36] },
+  swirls: { day: [222, 190, 142], night: [112, 88, 62] }
 };
 var CLOUDINESS = {
   cloudy: 0.95,
@@ -1210,11 +2788,17 @@ var CLOUDINESS = {
   windy: 0.35,
   "windy-variant": 0.6
 };
-var RAIN = ["rainy", "pouring", "snowy-rainy", "lightning-rainy", "hail"];
+var STORMINESS = { hail: 1, lightning: 1, "lightning-rainy": 1, pouring: 0.85, rainy: 0.55 };
+var RAIN = ["rainy", "snowy-rainy", "lightning-rainy"];
+var DOWNPOUR = ["pouring"];
+var HAIL = ["hail"];
+var WIND = ["windy", "windy-variant"];
+var DUST = ["exceptional"];
 var SNOW = ["snowy", "snowy-rainy"];
 var LIGHTNING = ["lightning", "lightning-rainy"];
 var clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 var cloudiness = (condition) => CLOUDINESS[condition] ?? 0;
+var storminess = (condition) => STORMINESS[condition] ?? 0;
 var oneOf = (conditions) => (condition) => conditions.includes(condition) ? 1 : 0;
 function randomNumbers() {
   let seed = 7;
@@ -1336,6 +2920,7 @@ function skyGradients(timeline, sun) {
   }
   return `<div style="background:linear-gradient(90deg,${zenith})"></div><div class="horizon" style="background:linear-gradient(90deg,${horizon})"></div>`;
 }
+var SEVERE_LAYERS = ["storm", "dust", "gusts", "rainfall downpour"];
 function weatherLayer(timeline, current, className, weight, content = "<i></i>") {
   const weights = timeline.items.map((item) => weight(item.condition));
   const at = (index) => weights[clamp(index, 0, weights.length - 1)];
@@ -1343,7 +2928,8 @@ function weatherLayer(timeline, current, className, weight, content = "<i></i>")
   if (!now && !weights.some(Boolean)) return "";
   const stops = weights.map((_, i) => {
     const smooth = timeline instanceof DayTimeline ? at(i) : (at(i - 2) + 2 * at(i - 1) + 3 * at(i) + 2 * at(i + 1) + at(i + 2)) / 9;
-    return `rgba(0,0,0,${smooth.toFixed(2)}) ${timeline.column(i + 0.5).toFixed(2)}%`;
+    const opacity = SEVERE_LAYERS.includes(className) ? Math.max(smooth, at(i)) : smooth;
+    return `rgba(0,0,0,${opacity.toFixed(2)}) ${timeline.column(i + 0.5).toFixed(2)}%`;
   });
   const mask = `linear-gradient(90deg,rgba(0,0,0,${now}) ${timeline.column(-2).toFixed(2)}%,${stops})`;
   return `<div class="${className}" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
@@ -1360,8 +2946,10 @@ function cloudGradient(timeline, sun, { day, night }) {
 }
 var FLAKES = 900;
 var PRESENT_FLAKES = 260;
+var HAILSTONES = 700;
+var PRESENT_HAILSTONES = 110;
 var dot = (x, y, opacity, size) => `<b style="left:${x.toFixed(2)}%;top:${y.toFixed(1)}%;opacity:${opacity.toFixed(2)};--size:${size.toFixed(1)}px"></b>`;
-function stars(timeline, sun, random) {
+function stars(timeline, sun, random, moons) {
   let html = "";
   for (let i = 0; i < 150; i += 1) {
     const x = random() * 100;
@@ -1371,7 +2959,10 @@ function stars(timeline, sun, random) {
     const opacity = dark * (1 - timeline.cloudsAt(x)) * (0.35 + 0.65 * random());
     if (opacity > 0.08) html += dot(x, y, opacity, size);
   }
-  return html;
+  return moons.reduce((content, position) => {
+    const mask = `radial-gradient(circle at ${position.toFixed(2)}% 19%,transparent 28px,#000 29px)`;
+    return `<div class="stars" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
+  }, html);
 }
 var flake = (x, y, depth) => dot(x, y, 0.4 + 0.6 * depth, 2 + depth * 3);
 function snowflakes(timeline, random) {
@@ -1386,17 +2977,35 @@ function snowflakes(timeline, random) {
   }
   return html;
 }
-var bolt = (position, random) => `<svg class="bolt" viewBox="0 0 40 120" style="left:${position.toFixed(2)}%;top:${(20 + random() * 8).toFixed(0)}%"><path d="M24 0L8 52L20 50L6 120L34 40L21 42Z"/></svg>`;
-function lightning(timeline, random) {
-  const step = timeline instanceof DayTimeline ? 1 : 2;
-  return timeline.items.map(
-    (item, index) => LIGHTNING.includes(item.condition) && index % step === 0 ? bolt(timeline.column(index + 0.5), random) : ""
-  ).join("");
+function hailstones(timeline, current, random) {
+  const conditions = timeline.items.map((item) => item.condition);
+  if (![current, ...conditions].some((condition) => HAIL.includes(condition))) return "";
+  let html = "";
+  for (let i = 0; i < HAILSTONES; i += 1) {
+    const x = random() * 100;
+    const y = 24 + random() * 56;
+    const index = timeline.indexAt(x);
+    if (HAIL.includes(index < 0 ? current : conditions[index])) html += iceCube(x, y, random);
+  }
+  return html;
 }
-function moon(time, position, opacity) {
+function lightning(timeline, random) {
+  const step = timeline instanceof DayTimeline ? 1 : 3;
+  let hours = 0;
+  let html = "";
+  timeline.items.forEach((item, index) => {
+    hours = LIGHTNING.includes(item.condition) ? hours + 1 : 0;
+    if (hours && (hours - 1) % step === 0) html += bolt(timeline.column(index + 0.5), random, 0.55);
+  });
+  return html;
+}
+function moonPhase(time) {
   const lunation = 29.530588;
   const newMoon = Date.UTC(2e3, 0, 6, 18, 14);
-  const phase = ((time - newMoon) / DAY / lunation % 1 + 1) % 1;
+  return ((time - newMoon) / DAY / lunation % 1 + 1) % 1;
+}
+function moon(time, position, opacity) {
+  const phase = moonPhase(time);
   const cosine = Math.cos(2 * Math.PI * phase);
   const waxing = phase < 0.5;
   const radius = 24;
@@ -1405,8 +3014,9 @@ function moon(time, position, opacity) {
 }
 var sunDisc = (position, height, clouds) => `<div class="sun${clouds > 0.5 ? " veiled" : ""}" style="left:${position.toFixed(2)}%;top:${(40 - 22 * height).toFixed(1)}%;opacity:${(1 - 0.8 * clouds).toFixed(2)}"></div>`;
 function sunAndMoon(timeline, sun) {
-  if (!sun.known) return "";
+  const moons = [];
   let html = "";
+  if (!sun.known) return { html, moons };
   const noon = (sun.rise + sun.set) / 2;
   const halfDay = (sun.set - sun.rise) / 2;
   for (const day of [0, 1, 2]) {
@@ -1428,13 +3038,18 @@ function sunAndMoon(timeline, sun) {
         if (score < best.score) best = { time, score };
       }
       const clouds = timeline.cloudsAtTime(best.time);
-      if (clouds <= 0.5) html += moon(best.time, timeline.position(best.time), 1 - 0.75 * clouds);
+      if (clouds <= 0.5) {
+        const position = timeline.position(best.time);
+        moons.push(position);
+        html += moon(best.time, position, 1 - 0.75 * clouds);
+      }
     }
   }
-  return html;
+  return { html, moons };
 }
 function presentLight(present, sun) {
-  if (!sun.known) return "";
+  const moons = [];
+  if (!sun.known) return { html: "", moons };
   const { time, clouds } = present;
   const minutes = sun.minutes(time);
   const glow = clamp(1 - Math.abs(minutes) / 75, 0, 1) * (1 - 0.6 * clouds);
@@ -1446,9 +3061,10 @@ function presentLight(present, sun) {
     html += sunDisc(10 + 80 * progress, 1 - (2 * progress - 1) ** 2, clouds);
   } else if (clouds <= 0.5) {
     const progress = (elapsed - dayLength) / (DAY - dayLength);
-    html += moon(time, 10 + 80 * progress, (1 - 0.75 * clouds) * darkness(minutes));
+    moons.push(10 + 80 * progress);
+    html += moon(time, moons[0], (1 - 0.75 * clouds) * darkness(minutes));
   }
-  return html;
+  return { html, moons };
 }
 function twilight(timeline, sun) {
   if (!sun.known) return "";
@@ -1502,7 +3118,7 @@ function curve(points) {
   }
   return path;
 }
-var landscape = (layers, line = "") => `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line}</svg>`;
+var landscape = (layers, line2 = "") => `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line2}</svg>`;
 function land(timeline, heights, showLand, showLine) {
   const ridge = (layer) => heights.map((height, index) => [
     timeline.column(index + 0.5) * 10,
@@ -1518,8 +3134,8 @@ function land(timeline, heights, showLand, showLine) {
     return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
   });
   const top = ridge(0);
-  const line = showLine ? `<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/>` : "";
-  return landscape(showLand ? layers : [], line);
+  const line2 = showLine ? `<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/>` : "";
+  return landscape(showLand ? layers : [], line2);
 }
 var flatLand = () => landscape(
   [72, 78, 84, 90].map(
@@ -1639,7 +3255,7 @@ function daily(location, days, config, nowWidth, now) {
     heights,
     base,
     glow: "",
-    lights: "",
+    lights: { html: "", moons: [] },
     overlay: (hasRain ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over") : "") + (hasLow ? rowName(timeline, datesHeight + 9, location.t("temperature.low")) : ""),
     columns
   };
@@ -1693,37 +3309,78 @@ function landClass(config) {
   if (!config.hide_land) return "";
   return fadeOf(config) ? " no-land" : " no-land on-sky";
 }
-var cloudLayers = (timeline, sun) => `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
+var colored = (timeline, sun, colors) => Object.entries(colors).map(
+  ([name, color]) => `<div class="${name}" style="background:${cloudGradient(timeline, sun, color)}"></div>`
+).join("");
+function weatherLayers(timeline, sun, condition, windStripes) {
+  const layer = (...args) => weatherLayer(timeline, condition, ...args);
+  return [
+    layer("clouds", cloudiness, colored(timeline, sun, CLOUD_COLORS)),
+    layer("storm", storminess, colored(timeline, sun, STORM_COLORS)),
+    layer("dust", oneOf(DUST), colored(timeline, sun, DUST_COLORS)),
+    layer("rainfall", oneOf(RAIN)),
+    layer("rainfall downpour", oneOf(DOWNPOUR)),
+    layer("gusts", oneOf([...WIND, ...DUST]), windStripes)
+  ].join("");
+}
 var FOG = "<i></i><i></i><i></i>";
 var sunOf = (location) => new Sun(location.state(location.sensor("sunrise")), location.state(location.sensor("sunset")));
-function renderPresent(location, config, now) {
-  const time = Math.floor(now / SKY_STEP) * SKY_STEP;
+var skyTime = (now) => Math.floor(now / SKY_STEP) * SKY_STEP;
+function presentSky(location, now) {
+  const condition = location.state(location.weather);
+  if (!hasScene(condition)) return null;
+  const time = skyTime(now);
+  const sun = sunOf(location).around(time);
+  const minutes = new Present(condition, time).sunMinutes(0, sun);
+  const present = { condition, darkness: darkness(minutes), warmth: 0, sun: [0, 0], sunlight: 0 };
+  if (!sun.known) return { ...present, moon: null };
+  const dayLength = sun.set - sun.rise;
+  const elapsed = time - sun.rise;
+  const isMorning = elapsed > (dayLength + DAY) / 2;
+  const day = (isMorning ? elapsed - DAY : elapsed) / dayLength;
+  const night = (elapsed - dayLength) / (DAY - dayLength);
+  return {
+    ...present,
+    warmth: clamp(1 - Math.abs(minutes) / 75, 0, 1),
+    sun: [0.1 + 0.8 * day, 0.45 + 0.35 * (1 - (2 * day - 1) ** 2)],
+    sunlight: clamp((minutes + 8) / 16, 0, 1),
+    moon: [0.1 + 0.8 * clamp(night, 0, 1), 0.8, moonPhase(time)]
+  };
+}
+function renderPresent(location, config, now, living) {
+  const time = skyTime(now);
   const sun = sunOf(location).around(time);
   const condition = location.state(location.weather);
   const present = new Present(condition, time);
   const random = randomNumbers();
   const layer = (...args) => weatherLayer(present, condition, ...args);
   let weather = "";
-  if (condition) {
-    weather = stars(present, sun, random) + presentLight(present, sun);
-    weather += layer("clouds", cloudiness, cloudLayers(present, sun));
-    weather += layer("rainfall", oneOf(RAIN));
+  if (condition && !living) {
+    const light = presentLight(present, sun);
+    weather = stars(present, sun, random, light.moons) + light.html;
+    weather += weatherLayers(present, sun, condition, gusts(16, 45, random));
     if (SNOW.includes(condition)) {
       for (let i = 0; i < PRESENT_FLAKES; i += 1) {
         weather += flake(random() * 100, random() * 100, random());
       }
     }
+    if (HAIL.includes(condition)) {
+      for (let i = 0; i < PRESENT_HAILSTONES; i += 1) {
+        weather += iceCube(random() * 100, random() * 100, random);
+      }
+    }
     if (LIGHTNING.includes(condition)) {
-      weather += [22, 56, 84].map((position) => bolt(position, random)).join("");
+      weather += bolt(74, random, 0.7) + bolt(33, random);
     }
   }
-  return `<div class="panorama current${landClass(config)}">
+  const fog = living ? "" : layer("fog", oneOf(["fog"]), FOG);
+  return `<div class="panorama current${living ? " living" : ""}${landClass(config)}">
 <div class="sky"${fadeStyle(config)}>${skyGradients(present, sun)}${weather}</div>
-${config.hide_land ? "" : flatLand()}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}
+${config.hide_land ? "" : flatLand()}${fadeFog(fog, config)}
 ${currentWeather(location, config)}</div>`;
 }
-function renderPanorama(location, forecasts, config, now = Date.now()) {
-  if (forecastType(config) === "current") return renderPresent(location, config, now);
+function renderPanorama(location, forecasts, config, now = Date.now(), living = false) {
+  if (forecastType(config) === "current") return renderPresent(location, config, now, living);
   const isDaily = forecastType(config) === "daily";
   const hours = (forecasts.hourly ?? []).filter((hour) => Date.parse(hour.datetime) > now - HOUR).slice(0, config.hours ?? MAX_HOURS);
   const days = (forecasts.daily ?? []).slice(0, config.days ?? DEFAULT_DAYS);
@@ -1740,8 +3397,8 @@ function renderPanorama(location, forecasts, config, now = Date.now()) {
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
   const showLine = !config.hide_temperature && timeline.items.some((item) => isNumber(item.temperature));
   return `<div class="scroll"><div class="panorama${landClass(config)}" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
-<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random)}${lights}
-${layer("clouds", cloudiness, cloudLayers(timeline, sun))}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
+<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random, lights.moons)}${lights.html}
+${weatherLayers(timeline, sun, condition, gusts(64, 9, random))}${snowflakes(timeline, random)}${hailstones(timeline, condition, random)}${lightning(timeline, random)}</div>
 ${land(timeline, heights, !config.hide_land, showLine)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
 ${current}</div></div>`;
@@ -1758,6 +3415,9 @@ var switches = (name, options, fields = []) => ({
 var IdokepPanoramaCard = class extends IdokepCard {
   /** @type {ReturnType<typeof setInterval> | undefined} */
   _clock;
+  /** @type {LivingSky | undefined} */
+  _sky;
+  _skyLosses = 0;
   static key = "panorama";
   static cardSize = 11;
   /** @type {GridOptions} */
@@ -1813,6 +3473,7 @@ var IdokepPanoramaCard = class extends IdokepCard {
     super.setConfig(config);
     this.toggleAttribute("current", this._isPresent);
     this.toggleAttribute("no-background", Boolean(config.hide_background));
+    this.toggleAttribute("still", Boolean(config.hide_animation));
     const height = config.min_height;
     if (height === void 0) this.style.removeProperty("--panorama-min-height");
     else this.style.setProperty("--panorama-min-height", `${height}px`);
@@ -1836,6 +3497,7 @@ var IdokepPanoramaCard = class extends IdokepCard {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._stopClock();
+    this._stopSky();
   }
   _stopClock() {
     clearInterval(this._clock);
@@ -1845,8 +3507,37 @@ var IdokepPanoramaCard = class extends IdokepCard {
     return this._config.hide_source ? "" : super._source();
   }
   connectedCallback() {
+    this._skyLosses = 0;
     super.connectedCallback();
     if (this._card) this._setPhase();
+  }
+  _render() {
+    const ready = this.isConnected && this._hass && this._locations.length && this._isPresent;
+    const present = ready ? presentSky(this.location, Date.now()) : null;
+    if (present) this._startSky();
+    else this._stopSky();
+    super._render();
+    if (!this._sky) return;
+    const { canvas } = this._sky;
+    const place = this._card.querySelector(".living > .sky");
+    if (canvas.parentNode !== place) place?.append(canvas);
+    this._sky.show(present.condition, sceneOf(present), Boolean(this._config.hide_animation));
+  }
+  _startSky() {
+    if (this._sky || this._skyLosses >= MAX_SKY_LOSSES) return;
+    try {
+      this._sky = new LivingSky(() => {
+        this._sky = void 0;
+        this._skyLosses += 1;
+        this._render();
+      });
+    } catch {
+      this._skyLosses = MAX_SKY_LOSSES;
+    }
+  }
+  _stopSky() {
+    this._sky?.destroy();
+    this._sky = void 0;
   }
   _replaceContent(html) {
     super._replaceContent(html);
@@ -1861,7 +3552,8 @@ var IdokepPanoramaCard = class extends IdokepCard {
     return this._isPresent ? [] : [forecastType(this._config)];
   }
   content() {
-    return renderPanorama(this.location, this._forecasts, this._config);
+    const living = Boolean(this._sky);
+    return renderPanorama(this.location, this._forecasts, this._config, Date.now(), living);
   }
   _createRoot() {
     super._createRoot();
@@ -1885,26 +3577,32 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 .scroll { height: 100%; }
 @media (hover: none) { .scroll { scrollbar-width: none; } }
 .panorama { position: relative; height: 100%; min-height: var(--panorama-min-height, 560px); overflow: hidden; container-type: size; color: #fff; }
-.sky, .sky > div, .fade, .fog, .fog > i, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
+.sky, .sky > div, .fade, .fog, .fog > i, .stars, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
 .waiting .sky { background: linear-gradient(#2f7db2, #a9d8ea 80%, var(--ground) 80%); }
 .waiting.no-land .sky { background: linear-gradient(#2f7db2, #a9d8ea); }
 .sky .horizon { -webkit-mask-image: linear-gradient(transparent 6%, #000 72%); mask-image: linear-gradient(transparent 6%, #000 72%); }
 .sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
 .sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
 .sky .dusk { background: linear-gradient(transparent 5%, rgba(190,100,140,.3) 30%, rgba(240,130,110,.55) 55%, rgba(255,176,106,.85)); }
-.sky .sun { inset: auto; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75), 0 0 150px 70px rgba(255,226,150,.4); }
-.current .sun { --size: min(92px, 26cqh); width: var(--size); height: var(--size); margin: calc(var(--size) / -2); }
+.sky .sun { --size: 92px; inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
+/* Not a wide shadow, because Chromium draws a visible edge on it. */
+.sun::before { content: ""; position: absolute; inset: -200px; border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
+.current .sky .sun { --size: clamp(48px, 26cqh, 92px); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
 .moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
-.bolt { position: absolute; width: 34px; height: 104px; margin-left: -17px; fill: #fff3b8; filter: drop-shadow(0 0 14px rgba(255,236,150,.9)); }
 .shade { opacity: .62; }
 .clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
 .rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }
-.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
+${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
 .layer0, .layer1 { fill-opacity: .42; }
 .layer2 { fill-opacity: .55; }
 .ridge { fill: none; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .fade, .fog { pointer-events: none; }
+.sky > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
+.sky > canvas.ready { opacity: 1; }
+/* The clouds behind the texts can be white. */
+.living .now { text-shadow: 0 0 3px rgba(8,28,44,.55), 0 1px 14px rgba(8,28,44,.6); }
+:host([still]) .panorama :is(i, div) { animation: none; }
 .fog > i { inset: auto -4%; height: 26%; background: linear-gradient(transparent, rgba(235,243,246,.9) 50%, transparent); -webkit-mask: var(--texture) 0 0 / 1300px 260px; mask: var(--texture) 0 0 / 1300px 260px; }
 .fog > i:nth-child(1) { top: 40%; opacity: .75; }
 .fog > i:nth-child(2) { top: 52%; height: 30%; -webkit-mask: none; mask: none; opacity: .55; }

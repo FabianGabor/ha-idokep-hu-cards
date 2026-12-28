@@ -30,6 +30,15 @@ test.beforeEach(async ({ page }) => {
       contentType: TYPES[pathname.split(".").at(-1)],
     });
   });
+  // Some browsers can draw the living sky here and others can't; its own tests turn it on.
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      if (type !== "webgl2") return getContext.call(this, type, options);
+      if (!globalThis.living) return null;
+      return getContext.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    };
+  });
   // The panorama depends on the time of day; this one has labels near its right edge.
   await page.clock.setFixedTime(new Date("2027-01-04T13:30:00+01:00"));
   await page.goto("http://cards.test/tests/browser/page.html");
@@ -610,4 +619,97 @@ test("the clouds go on from where they were when the present sky is drawn again"
     parent.append(card);
   });
   expect(Math.abs((await phase()) - start - 60_000)).toBeLessThan(3000);
+});
+
+// The living sky
+
+/** The processor draws it here instead of a graphics card, while other tests are running too. */
+const SLOW = { timeout: 40_000 };
+
+/** Show the living sky and wait for its first picture, or tell that this browser has no WebGL 2. */
+async function showLiving(page, condition, config = {}) {
+  test.setTimeout(150_000);
+  await page.evaluate(() => (globalThis.living = true));
+  const canDraw = await page.evaluate(() =>
+    Boolean(document.createElement("canvas").getContext("webgl2")),
+  );
+  test.skip(!canDraw, "this browser has no WebGL 2 here");
+  await showBehind(page, 300, 260, { ...BACKGROUND, fade_start: 90, fade_end: 100, ...config });
+  await changeLiving(page, condition);
+}
+async function changeLiving(page, condition) {
+  await page.evaluate(
+    (state) => globalThis.change(globalThis.card, globalThis.WEATHER, state),
+    condition,
+  );
+  await expect(page.locator(".living canvas.ready")).toHaveCSS("opacity", "1", SLOW);
+}
+/** Performance advice of the driver is not a problem of the card. */
+const ignoreDriver = () => {
+  problems = problems.filter((text) => !/GL Driver Message|WebGL warning/.test(text));
+};
+/** Average brightness of a grid of points, and how different they are. */
+async function lightOf(page) {
+  const points = Array.from({ length: 400 }, (_, i) => [
+    8 + (i % 20) * 14,
+    8 + Math.floor(i / 20) * 10,
+  ]);
+  const values = (await colorsOf(page, points)).map(
+    (color) => (color[0] + color[1] + color[2]) / 3,
+  );
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const spread = values.reduce((sum, value) => sum + Math.abs(value - average), 0) / values.length;
+  return { average, spread };
+}
+
+test("the living sky is bright in the daytime, dark in a storm and at night", async ({ page }) => {
+  await showLiving(page, "partlycloudy");
+  const fair = await lightOf(page);
+  await changeLiving(page, "hail");
+  // The next picture is drawn in a later frame, after the programs of a storm are ready.
+  await expect
+    .poll(async () => (await lightOf(page)).average, SLOW)
+    .toBeLessThan(fair.average - 40);
+  expect((await lightOf(page)).spread).toBeGreaterThan(8);
+  await page.clock.setFixedTime(new Date("2027-01-04T22:30:00+01:00"));
+  await changeLiving(page, "partlycloudy");
+  await expect.poll(async () => (await lightOf(page)).average, SLOW).toBeLessThan(80);
+  expect((await lightOf(page)).spread).toBeGreaterThan(3);
+  expect(fair.spread).toBeGreaterThan(8);
+  ignoreDriver();
+});
+
+test("the living sky moves, but not with hide_animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await showLiving(page, "pouring", { hide_animation: true });
+  const picture = async () => (await page.locator("#box").screenshot()).toString("base64");
+  const still = await picture();
+  await page.waitForTimeout(400);
+  expect((await picture()) === still).toBe(true);
+  await page.evaluate(() => {
+    const config = { ...globalThis.card._config, hide_animation: false };
+    globalThis.card.setConfig(config);
+  });
+  await expect.poll(async () => (await picture()) !== still, SLOW).toBe(true);
+  const moving = await picture();
+  await expect.poll(async () => (await picture()) !== moving, SLOW).toBe(true);
+  ignoreDriver();
+});
+
+test("the drawings take over when the graphics card is lost for good", async ({ page }) => {
+  await showLiving(page, "rainy");
+  const { rainfall, canvases } = await page.evaluate(async () => {
+    const root = globalThis.card.shadowRoot;
+    globalThis.living = false;
+    const lost = root.querySelector("canvas");
+    const gone = new Promise((resolve) => lost.addEventListener("webglcontextlost", resolve));
+    globalThis.card._sky._renderer._gl.getExtension("WEBGL_lose_context").loseContext();
+    await gone;
+    return {
+      rainfall: root.querySelectorAll(".rainfall").length,
+      canvases: root.querySelectorAll("canvas").length,
+    };
+  });
+  expect([rainfall, canvases]).toEqual([1, 0]);
+  ignoreDriver();
 });

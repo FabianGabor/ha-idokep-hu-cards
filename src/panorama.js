@@ -27,9 +27,13 @@ import {
   weatherIcon,
 } from "./html.js";
 import { pageText } from "./i18n.js";
+import { hasScene, sceneOf } from "./sky-scenes.js";
+import { LivingSky } from "./sky.js";
+import { bolt, gusts, iceCube, WEATHER_STYLES } from "./weather.js";
 
 /** @import { CardConfig, Day, GridOptions, Hour } from "./types.js" */
 /** @import { Location } from "./location.js" */
+/** @import { PresentSky } from "./sky-scenes.js" */
 
 const MIN_HOURS = 6;
 const MAX_HOURS = 36;
@@ -59,7 +63,7 @@ const FORECAST_OPTIONS = [
   "hide_times",
 ];
 /** Options for the look of the card, with every kind of forecast. */
-const LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source"];
+const LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source", "hide_animation"];
 const MINUTE = 6e4;
 const HOUR = 36e5;
 const DAY = 24 * HOUR;
@@ -75,6 +79,8 @@ const ROW_HEIGHT = 56;
 const ROW_GAP = 8;
 /** The least height of the present sky in a section: two rows. */
 const PRESENT_MIN_HEIGHT = 2 * ROW_HEIGHT + ROW_GAP;
+/** After so many losses of the graphics card the sky is drawn without it. */
+const MAX_SKY_LOSSES = 3;
 /** Seconds after which every animation of the sky is at its start again. */
 const ANIMATION_CYCLE = 10080;
 /** Widths in pixels: a narrower card scrolls, in a wider one everything grows. */
@@ -96,7 +102,16 @@ const SKY_COLORS = [
 ];
 const CLOUD_COLORS = {
   shade: { day: [126, 150, 164], night: [25, 42, 62] },
-  light: { day: [236, 243, 246], night: [92, 116, 140] },
+  puffs: { day: [236, 243, 246], night: [92, 116, 140] },
+};
+/** The towering clouds of a storm: what is in shadow and what is lit. */
+const STORM_COLORS = {
+  base: { day: [40, 49, 62], night: [13, 19, 32] },
+  billows: { day: [128, 140, 154], night: [62, 74, 98] },
+};
+const DUST_COLORS = {
+  haze: { day: [178, 138, 88], night: [66, 50, 36] },
+  swirls: { day: [222, 190, 142], night: [112, 88, 62] },
 };
 /** How much of the sky the clouds cover. */
 const CLOUDINESS = {
@@ -114,12 +129,20 @@ const CLOUDINESS = {
   windy: 0.35,
   "windy-variant": 0.6,
 };
-const RAIN = ["rainy", "pouring", "snowy-rainy", "lightning-rainy", "hail"];
+/** How much the clouds tower. */
+const STORMINESS = { hail: 1, lightning: 1, "lightning-rainy": 1, pouring: 0.85, rainy: 0.55 };
+const RAIN = ["rainy", "snowy-rainy", "lightning-rainy"];
+const DOWNPOUR = ["pouring"];
+const HAIL = ["hail"];
+const WIND = ["windy", "windy-variant"];
+/** Időkép has a dust storm in place of what Home Assistant calls exceptional. */
+const DUST = ["exceptional"];
 const SNOW = ["snowy", "snowy-rainy"];
 const LIGHTNING = ["lightning", "lightning-rainy"];
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const cloudiness = (condition) => CLOUDINESS[condition] ?? 0;
+const storminess = (condition) => STORMINESS[condition] ?? 0;
 const oneOf = (conditions) => (condition) => (conditions.includes(condition) ? 1 : 0);
 
 /** Pseudo-random numbers that are the same at every render, so nothing jumps. */
@@ -271,6 +294,9 @@ function skyGradients(timeline, sun) {
   return `<div style="background:linear-gradient(90deg,${zenith})"></div><div class="horizon" style="background:linear-gradient(90deg,${horizon})"></div>`;
 }
 
+/** Severe weather, which has to be seen even if it lasts only an hour. */
+const SEVERE_LAYERS = ["storm", "dust", "gusts", "rainfall downpour"];
+
 /** A layer that is visible only at the hours for which `weight` is not zero. */
 function weatherLayer(timeline, current, className, weight, content = "<i></i>") {
   const weights = timeline.items.map((item) => weight(item.condition));
@@ -283,7 +309,8 @@ function weatherLayer(timeline, current, className, weight, content = "<i></i>")
       timeline instanceof DayTimeline
         ? at(i)
         : (at(i - 2) + 2 * at(i - 1) + 3 * at(i) + 2 * at(i + 1) + at(i + 2)) / 9;
-    return `rgba(0,0,0,${smooth.toFixed(2)}) ${timeline.column(i + 0.5).toFixed(2)}%`;
+    const opacity = SEVERE_LAYERS.includes(className) ? Math.max(smooth, at(i)) : smooth;
+    return `rgba(0,0,0,${opacity.toFixed(2)}) ${timeline.column(i + 0.5).toFixed(2)}%`;
   });
   const mask = `linear-gradient(90deg,rgba(0,0,0,${now}) ${timeline.column(-2).toFixed(2)}%,${stops})`;
   return `<div class="${className}" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
@@ -305,11 +332,19 @@ function cloudGradient(timeline, sun, { day, night }) {
 /** Number of snowflakes over a whole forecast, and over the present sky. */
 const FLAKES = 900;
 const PRESENT_FLAKES = 260;
+const HAILSTONES = 700;
+const PRESENT_HAILSTONES = 110;
 
 const dot = (x, y, opacity, size) =>
   `<b style="left:${x.toFixed(2)}%;top:${y.toFixed(1)}%;opacity:${opacity.toFixed(2)};--size:${size.toFixed(1)}px"></b>`;
 
-function stars(timeline, sun, random) {
+/**
+ * @param {HourTimeline | DayTimeline | Present} timeline
+ * @param {Sun} sun
+ * @param {() => number} random
+ * @param {number[]} moons positions of the moons, which hide the stars behind them
+ */
+function stars(timeline, sun, random, moons) {
   let html = "";
   for (let i = 0; i < 150; i += 1) {
     const x = random() * 100;
@@ -319,7 +354,10 @@ function stars(timeline, sun, random) {
     const opacity = dark * (1 - timeline.cloudsAt(x)) * (0.35 + 0.65 * random());
     if (opacity > 0.08) html += dot(x, y, opacity, size);
   }
-  return html;
+  return moons.reduce((content, position) => {
+    const mask = `radial-gradient(circle at ${position.toFixed(2)}% 19%,transparent 28px,#000 29px)`;
+    return `<div class="stars" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
+  }, html);
 }
 
 const flake = (x, y, depth) => dot(x, y, 0.4 + 0.6 * depth, 2 + depth * 3);
@@ -337,24 +375,41 @@ function snowflakes(timeline, random) {
   return html;
 }
 
-const bolt = (position, random) =>
-  `<svg class="bolt" viewBox="0 0 40 120" style="left:${position.toFixed(2)}%;top:${(20 + random() * 8).toFixed(0)}%"><path d="M24 0L8 52L20 50L6 120L34 40L21 42Z"/></svg>`;
+/** Hail over its hours or days, and over the current weather if it is falling now. */
+function hailstones(timeline, current, random) {
+  const conditions = timeline.items.map((item) => item.condition);
+  if (![current, ...conditions].some((condition) => HAIL.includes(condition))) return "";
+  let html = "";
+  for (let i = 0; i < HAILSTONES; i += 1) {
+    const x = random() * 100;
+    const y = 24 + random() * 56;
+    const index = timeline.indexAt(x);
+    if (HAIL.includes(index < 0 ? current : conditions[index])) html += iceCube(x, y, random);
+  }
+  return html;
+}
 
+/** Every day with lightning has a bolt; of the hours the first one, and every third after it. */
 function lightning(timeline, random) {
-  const step = timeline instanceof DayTimeline ? 1 : 2;
-  return timeline.items
-    .map((item, index) =>
-      LIGHTNING.includes(item.condition) && index % step === 0
-        ? bolt(timeline.column(index + 0.5), random)
-        : "",
-    )
-    .join("");
+  const step = timeline instanceof DayTimeline ? 1 : 3;
+  let hours = 0;
+  let html = "";
+  timeline.items.forEach((item, index) => {
+    hours = LIGHTNING.includes(item.condition) ? hours + 1 : 0;
+    if (hours && (hours - 1) % step === 0) html += bolt(timeline.column(index + 0.5), random, 0.55);
+  });
+  return html;
+}
+
+/** 0 at the new moon, 0.5 when it is full. */
+function moonPhase(time) {
+  const lunation = 29.530588;
+  const newMoon = Date.UTC(2000, 0, 6, 18, 14);
+  return ((((time - newMoon) / DAY / lunation) % 1) + 1) % 1;
 }
 
 function moon(time, position, opacity) {
-  const lunation = 29.530588;
-  const newMoon = Date.UTC(2000, 0, 6, 18, 14);
-  const phase = ((((time - newMoon) / DAY / lunation) % 1) + 1) % 1;
+  const phase = moonPhase(time);
   const cosine = Math.cos(2 * Math.PI * phase);
   const waxing = phase < 0.5;
   const radius = 24;
@@ -367,8 +422,9 @@ const sunDisc = (position, height, clouds) =>
 
 /** The sun near noon and the moon at the clearest hour of each night. */
 function sunAndMoon(timeline, sun) {
-  if (!sun.known) return "";
+  const moons = [];
   let html = "";
+  if (!sun.known) return { html, moons };
   const noon = (sun.rise + sun.set) / 2;
   const halfDay = (sun.set - sun.rise) / 2;
   for (const day of [0, 1, 2]) {
@@ -390,15 +446,20 @@ function sunAndMoon(timeline, sun) {
         if (score < best.score) best = { time, score };
       }
       const clouds = timeline.cloudsAtTime(best.time);
-      if (clouds <= 0.5) html += moon(best.time, timeline.position(best.time), 1 - 0.75 * clouds);
+      if (clouds <= 0.5) {
+        const position = timeline.position(best.time);
+        moons.push(position);
+        html += moon(best.time, position, 1 - 0.75 * clouds);
+      }
     }
   }
-  return html;
+  return { html, moons };
 }
 
 /** The light of the present sky: it crosses the card between sunrise and sunset. */
 function presentLight(present, sun) {
-  if (!sun.known) return "";
+  const moons = [];
+  if (!sun.known) return { html: "", moons };
   const { time, clouds } = present;
   const minutes = sun.minutes(time);
   const glow = clamp(1 - Math.abs(minutes) / 75, 0, 1) * (1 - 0.6 * clouds);
@@ -410,9 +471,10 @@ function presentLight(present, sun) {
     html += sunDisc(10 + 80 * progress, 1 - (2 * progress - 1) ** 2, clouds);
   } else if (clouds <= 0.5) {
     const progress = (elapsed - dayLength) / (DAY - dayLength);
-    html += moon(time, 10 + 80 * progress, (1 - 0.75 * clouds) * darkness(minutes));
+    moons.push(10 + 80 * progress);
+    html += moon(time, moons[0], (1 - 0.75 * clouds) * darkness(minutes));
   }
-  return html;
+  return { html, moons };
 }
 
 function twilight(timeline, sun) {
@@ -695,7 +757,7 @@ function daily(location, days, config, nowWidth, now) {
     heights,
     base,
     glow: "",
-    lights: "",
+    lights: { html: "", moons: [] },
     overlay:
       (hasRain
         ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over")
@@ -784,14 +846,65 @@ function landClass(config) {
   return fadeOf(config) ? " no-land" : " no-land on-sky";
 }
 
-/** The clouds, as content of their layer. */
-const cloudLayers = (timeline, sun) =>
-  `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
+/** Clouds or dust as the content of their layer: one part for each of the colors. */
+const colored = (timeline, sun, colors) =>
+  Object.entries(colors)
+    .map(
+      ([name, color]) =>
+        `<div class="${name}" style="background:${cloudGradient(timeline, sun, color)}"></div>`,
+    )
+    .join("");
+
+/** The layers of the weather that have the same drawing over every column. */
+function weatherLayers(timeline, sun, condition, windStripes) {
+  const layer = (...args) => weatherLayer(timeline, condition, ...args);
+  return [
+    layer("clouds", cloudiness, colored(timeline, sun, CLOUD_COLORS)),
+    layer("storm", storminess, colored(timeline, sun, STORM_COLORS)),
+    layer("dust", oneOf(DUST), colored(timeline, sun, DUST_COLORS)),
+    layer("rainfall", oneOf(RAIN)),
+    layer("rainfall downpour", oneOf(DOWNPOUR)),
+    layer("gusts", oneOf([...WIND, ...DUST]), windStripes),
+  ].join("");
+}
 
 const FOG = "<i></i><i></i><i></i>";
 
 const sunOf = (location) =>
   new Sun(location.state(location.sensor("sunrise")), location.state(location.sensor("sunset")));
+
+const skyTime = (now) => Math.floor(now / SKY_STEP) * SKY_STEP;
+
+/**
+ * What the living sky has to show now, or null if the weather is unknown.
+ *
+ * @param {Location} location
+ * @param {number} now
+ * @returns {PresentSky | null}
+ */
+export function presentSky(location, now) {
+  const condition = location.state(location.weather);
+  if (!hasScene(condition)) return null;
+  const time = skyTime(now);
+  const sun = sunOf(location).around(time);
+  const minutes = new Present(condition, time).sunMinutes(0, sun);
+  const present = { condition, darkness: darkness(minutes), warmth: 0, sun: [0, 0], sunlight: 0 };
+  // Nobody knows where the sun and the moon are without the times of the sunrise and sunset.
+  if (!sun.known) return { ...present, moon: null };
+  const dayLength = sun.set - sun.rise;
+  const elapsed = time - sun.rise;
+  // Shortly before the sunrise it is below the horizon on the left, not on the right.
+  const isMorning = elapsed > (dayLength + DAY) / 2;
+  const day = (isMorning ? elapsed - DAY : elapsed) / dayLength;
+  const night = (elapsed - dayLength) / (DAY - dayLength);
+  return {
+    ...present,
+    warmth: clamp(1 - Math.abs(minutes) / 75, 0, 1),
+    sun: [0.1 + 0.8 * day, 0.45 + 0.35 * (1 - (2 * day - 1) ** 2)],
+    sunlight: clamp((minutes + 8) / 16, 0, 1),
+    moon: [0.1 + 0.8 * clamp(night, 0, 1), 0.8, moonPhase(time)],
+  };
+}
 
 /**
  * Only the present sky, the same over the whole width.
@@ -799,9 +912,10 @@ const sunOf = (location) =>
  * @param {Location} location
  * @param {CardConfig} config
  * @param {number} now
+ * @param {boolean} living whether the living sky will be put into it
  */
-function renderPresent(location, config, now) {
-  const time = Math.floor(now / SKY_STEP) * SKY_STEP;
+function renderPresent(location, config, now, living) {
+  const time = skyTime(now);
   const sun = sunOf(location).around(time);
   const condition = location.state(location.weather);
   const present = new Present(condition, time);
@@ -809,22 +923,28 @@ function renderPresent(location, config, now) {
   const layer = (...args) => weatherLayer(present, condition, ...args);
   let weather = "";
   // Stars or a bright sun would tell that the sky is clear.
-  if (condition) {
-    weather = stars(present, sun, random) + presentLight(present, sun);
-    weather += layer("clouds", cloudiness, cloudLayers(present, sun));
-    weather += layer("rainfall", oneOf(RAIN));
+  if (condition && !living) {
+    const light = presentLight(present, sun);
+    weather = stars(present, sun, random, light.moons) + light.html;
+    weather += weatherLayers(present, sun, condition, gusts(16, 45, random));
     if (SNOW.includes(condition)) {
       for (let i = 0; i < PRESENT_FLAKES; i += 1) {
         weather += flake(random() * 100, random() * 100, random());
       }
     }
+    if (HAIL.includes(condition)) {
+      for (let i = 0; i < PRESENT_HAILSTONES; i += 1) {
+        weather += iceCube(random() * 100, random() * 100, random);
+      }
+    }
     if (LIGHTNING.includes(condition)) {
-      weather += [22, 56, 84].map((position) => bolt(position, random)).join("");
+      weather += bolt(74, random, 0.7) + bolt(33, random);
     }
   }
-  return `<div class="panorama current${landClass(config)}">
+  const fog = living ? "" : layer("fog", oneOf(["fog"]), FOG);
+  return `<div class="panorama current${living ? " living" : ""}${landClass(config)}">
 <div class="sky"${fadeStyle(config)}>${skyGradients(present, sun)}${weather}</div>
-${config.hide_land ? "" : flatLand()}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}
+${config.hide_land ? "" : flatLand()}${fadeFog(fog, config)}
 ${currentWeather(location, config)}</div>`;
 }
 
@@ -833,8 +953,8 @@ ${currentWeather(location, config)}</div>`;
  * @param {{ hourly?: Hour[], daily?: Day[] }} forecasts
  * @param {CardConfig} config
  */
-export function renderPanorama(location, forecasts, config, now = Date.now()) {
-  if (forecastType(config) === "current") return renderPresent(location, config, now);
+export function renderPanorama(location, forecasts, config, now = Date.now(), living = false) {
+  if (forecastType(config) === "current") return renderPresent(location, config, now, living);
   const isDaily = forecastType(config) === "daily";
   const hours = (forecasts.hourly ?? [])
     .filter((hour) => Date.parse(hour.datetime) > now - HOUR)
@@ -861,8 +981,8 @@ export function renderPanorama(location, forecasts, config, now = Date.now()) {
   const showLine =
     !config.hide_temperature && timeline.items.some((item) => isNumber(item.temperature));
   return `<div class="scroll"><div class="panorama${landClass(config)}" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
-<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random)}${lights}
-${layer("clouds", cloudiness, cloudLayers(timeline, sun))}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
+<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random, lights.moons)}${lights.html}
+${weatherLayers(timeline, sun, condition, gusts(64, 9, random))}${snowflakes(timeline, random)}${hailstones(timeline, condition, random)}${lightning(timeline, random)}</div>
 ${land(timeline, heights, !config.hide_land, showLine)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
 ${current}</div></div>`;
@@ -883,6 +1003,9 @@ const switches = (name, options, fields = []) => ({
 export class IdokepPanoramaCard extends IdokepCard {
   /** @type {ReturnType<typeof setInterval> | undefined} */
   _clock;
+  /** @type {LivingSky | undefined} */
+  _sky;
+  _skyLosses = 0;
 
   static key = "panorama";
   static cardSize = 11;
@@ -944,6 +1067,7 @@ export class IdokepPanoramaCard extends IdokepCard {
     super.setConfig(config);
     this.toggleAttribute("current", this._isPresent);
     this.toggleAttribute("no-background", Boolean(config.hide_background));
+    this.toggleAttribute("still", Boolean(config.hide_animation));
     const height = config.min_height;
     if (height === undefined) this.style.removeProperty("--panorama-min-height");
     else this.style.setProperty("--panorama-min-height", `${height}px`);
@@ -972,6 +1096,7 @@ export class IdokepPanoramaCard extends IdokepCard {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._stopClock();
+    this._stopSky();
   }
 
   _stopClock() {
@@ -984,9 +1109,43 @@ export class IdokepPanoramaCard extends IdokepCard {
   }
 
   connectedCallback() {
+    this._skyLosses = 0;
     super.connectedCallback();
     // The animations start again when the card is put back on the page.
     if (this._card) this._setPhase();
+  }
+
+  _render() {
+    const ready = this.isConnected && this._hass && this._locations.length && this._isPresent;
+    const present = ready ? presentSky(this.location, Date.now()) : null;
+    if (present) this._startSky();
+    else this._stopSky();
+    super._render();
+    if (!this._sky) return;
+    // The canvas is not in the markup, so it has to be put back into a new one.
+    const { canvas } = this._sky;
+    const place = this._card.querySelector(".living > .sky");
+    if (canvas.parentNode !== place) place?.append(canvas);
+    this._sky.show(present.condition, sceneOf(present), Boolean(this._config.hide_animation));
+  }
+
+  _startSky() {
+    if (this._sky || this._skyLosses >= MAX_SKY_LOSSES) return;
+    try {
+      this._sky = new LivingSky(() => {
+        this._sky = undefined;
+        this._skyLosses += 1;
+        this._render();
+      });
+    } catch {
+      // The drawings are there for browsers and devices that can't do it.
+      this._skyLosses = MAX_SKY_LOSSES;
+    }
+  }
+
+  _stopSky() {
+    this._sky?.destroy();
+    this._sky = undefined;
   }
 
   _replaceContent(html) {
@@ -1005,7 +1164,8 @@ export class IdokepPanoramaCard extends IdokepCard {
   }
 
   content() {
-    return renderPanorama(this.location, this._forecasts, this._config);
+    const living = Boolean(this._sky);
+    return renderPanorama(this.location, this._forecasts, this._config, Date.now(), living);
   }
 
   _createRoot() {
@@ -1029,26 +1189,32 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 .scroll { height: 100%; }
 @media (hover: none) { .scroll { scrollbar-width: none; } }
 .panorama { position: relative; height: 100%; min-height: var(--panorama-min-height, 560px); overflow: hidden; container-type: size; color: #fff; }
-.sky, .sky > div, .fade, .fog, .fog > i, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
+.sky, .sky > div, .fade, .fog, .fog > i, .stars, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
 .waiting .sky { background: linear-gradient(#2f7db2, #a9d8ea 80%, var(--ground) 80%); }
 .waiting.no-land .sky { background: linear-gradient(#2f7db2, #a9d8ea); }
 .sky .horizon { -webkit-mask-image: linear-gradient(transparent 6%, #000 72%); mask-image: linear-gradient(transparent 6%, #000 72%); }
 .sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
 .sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
 .sky .dusk { background: linear-gradient(transparent 5%, rgba(190,100,140,.3) 30%, rgba(240,130,110,.55) 55%, rgba(255,176,106,.85)); }
-.sky .sun { inset: auto; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75), 0 0 150px 70px rgba(255,226,150,.4); }
-.current .sun { --size: min(92px, 26cqh); width: var(--size); height: var(--size); margin: calc(var(--size) / -2); }
+.sky .sun { --size: 92px; inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
+/* Not a wide shadow, because Chromium draws a visible edge on it. */
+.sun::before { content: ""; position: absolute; inset: -200px; border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
+.current .sky .sun { --size: clamp(48px, 26cqh, 92px); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
 .moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
-.bolt { position: absolute; width: 34px; height: 104px; margin-left: -17px; fill: #fff3b8; filter: drop-shadow(0 0 14px rgba(255,236,150,.9)); }
 .shade { opacity: .62; }
 .clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
 .rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }
-.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
+${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
 .layer0, .layer1 { fill-opacity: .42; }
 .layer2 { fill-opacity: .55; }
 .ridge { fill: none; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 .fade, .fog { pointer-events: none; }
+.sky > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s; }
+.sky > canvas.ready { opacity: 1; }
+/* The clouds behind the texts can be white. */
+.living .now { text-shadow: 0 0 3px rgba(8,28,44,.55), 0 1px 14px rgba(8,28,44,.6); }
+:host([still]) .panorama :is(i, div) { animation: none; }
 .fog > i { inset: auto -4%; height: 26%; background: linear-gradient(transparent, rgba(235,243,246,.9) 50%, transparent); -webkit-mask: var(--texture) 0 0 / 1300px 260px; mask: var(--texture) 0 0 / 1300px 260px; }
 .fog > i:nth-child(1) { top: 40%; opacity: .75; }
 .fog > i:nth-child(2) { top: 52%; height: 30%; -webkit-mask: none; mask: none; opacity: .55; }
