@@ -5,7 +5,7 @@
 Hat irányítópult-kártya az [Időkép integrációhoz](https://github.com/FabianGabor/HA-Idokep). Mindegyik grafikus felületen állítható be, követi a Home Assistant témáját világos és sötét módban, és telefonon is használható.
 
 > [!NOTE]
-> Az Időkép integráció jelenlegi verziói még maguk is tartalmazzák ezeket a kártyákat, azokhoz nem kell külön telepítés. Ha mégis mindkettő jelen van, az nem okoz hibát: a kártyaválasztóban minden kártya egyszer szerepel, és általában az integrációval érkezett változat működik. Az viszont csak az `idokep` azonosítójú integráció szenzorait ismeri; a készülő `idokep_hu` integrációhoz a régit frissíteni vagy törölni kell majd.
+> Az Időkép integráció 2026.12.1-es verziója még maga is tartalmazza ezeknek a kártyáknak egy régebbi változatát. Ha mindkettő jelen van, az nem okoz hibát, de általában az integrációval érkezett változat működik. Az nem ismeri az újabb beállításokat, például a napi előrejelzést és a `current` módot, és csak az `idokep` azonosítójú integráció szenzorait látja; a készülő `idokep_hu` integrációhoz a régit frissíteni vagy törölni kell majd.
 
 ## Követelmények
 
