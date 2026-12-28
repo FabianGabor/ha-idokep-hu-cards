@@ -127,7 +127,7 @@ test("midnight is hour 0", () => {
 // Panorama
 
 const panorama = (hass, forecast, config = {}) =>
-  renderPanorama(new Location(hass, WEATHER), forecast, config, NOW);
+  renderPanorama(new Location(hass, WEATHER), { hourly: forecast }, config, NOW);
 
 test("panorama has a column for every hour and labels every third", () => {
   const html = panorama(createHass(), hourly());
@@ -212,7 +212,7 @@ test("panorama copes with missing values", () => {
   assert.ok(html.includes('class="land"'), "the texts at the bottom need a background");
   assert.ok(!html.includes('class="ridge"'));
   assert.ok(!html.includes('class="sun"'));
-  assert.ok(!html.includes("wind-unit"));
+  assert.ok(!html.includes("row-name"));
   assert.ok(!/NaN|undefined|null/.test(html));
 });
 
@@ -465,7 +465,7 @@ for (const type of TYPES) {
     assert.ok(card.getCardSize() > 0);
     assert.ok(card.getGridOptions().columns);
     const { schema, computeLabel, computeHelper } = Card.getConfigForm();
-    for (const field of schema) {
+    for (const field of schema.flatMap((item) => [item, ...(item.schema ?? [])])) {
       assert.ok(!computeLabel(field).startsWith("form."), field.name);
       assert.ok(!computeHelper(field)?.startsWith("helper."), field.name);
     }
@@ -484,6 +484,16 @@ test("invalid options are rejected", () => {
   const Panorama = customElements.get(TYPES[0]);
   for (const hours of [5, 37, 12.5, "12", null]) {
     assert.throws(() => new Panorama().setConfig({ entity: WEATHER, hours }), /hours/);
+  }
+  for (const number of [2, 31, "7"]) {
+    const config = { entity: WEATHER, days: number };
+    assert.throws(() => new Panorama().setConfig(config), /days/);
+  }
+  for (const type of ["napi", "", ["daily"]]) {
+    assert.throws(
+      () => new Panorama().setConfig({ entity: WEATHER, forecast_type: type }),
+      /hourly vagy daily/,
+    );
   }
   const Daily = customElements.get(TYPES[1]);
   assert.throws(() => new Daily().setConfig({ entity: WEATHER, days: 31 }), /days/);
@@ -740,7 +750,7 @@ test("the old and the new domain of the integration work the same", () => {
 test("editors offer the locations and stations of both domains", () => {
   for (const type of TYPES) {
     for (const { selector } of customElements.get(type).getConfigForm().schema) {
-      const filter = (selector.entity ?? selector.device)?.filter;
+      const filter = (selector?.entity ?? selector?.device)?.filter;
       if (!filter) continue;
       assert.deepEqual(
         filter.map(({ integration }) => integration),
