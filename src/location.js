@@ -118,11 +118,6 @@ export class Location {
     return this._entities[`binary_sensor.${key}`];
   }
 
-  /** Whether the location has sensors that show the station with the freshest data. */
-  get hasCommonSensors() {
-    return Object.keys(this._entities).some((key) => key.startsWith("sensor.measured_"));
-  }
-
   /** Every entity whose state can appear on a card. */
   get entityIds() {
     return [

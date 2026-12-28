@@ -171,6 +171,12 @@ test("texts near the right edge of the panorama are not cut off", () => {
   const hass = withState(createHass(), "sensor.a2", "2026-12-18T20:00:00Z");
   assert.match(panorama(hourly(12), hass), /class="sun-label" .*Napnyugta 21:00/);
   assert.match(panorama(hourly(7), hass), /class="sun-label before" .*Napnyugta 21:00/);
+  // Little room on both sides: two lines on the roomier side, or nothing.
+  const sunset = (time, count) =>
+    panorama(hourly(count), withState(createHass(), "sensor.a2", `2026-12-18T${time}:00Z`));
+  assert.match(sunset("19:00", 6), /class="sun-label before narrow" /);
+  assert.match(sunset("18:00", 6), /class="sun-label narrow" /);
+  assert.ok(!sunset("18:00", 5).includes('class="sun-label'));
 });
 
 test("panorama copes with a flat temperature and extreme wind", () => {
@@ -329,6 +335,8 @@ test("stations stay when their measuring time is disabled", () => {
   const one = without(createHass({ stations: 2 }), "sensor.s1_m", "sensor.s1_t", "sensor.s1_h");
   assert.equal(at(one).stations.length, 1);
   assert.match(show(one), /2,5<sup>/);
+  delete one.entities["sensor.m1"];
+  assert.match(show(one), /2,5<sup>/, "the station has the value of a disabled common sensor");
   // Without the common sensors a single station shows its own ones.
   assert.match(show(without(createHass({ stations: 1 }), "sensor.s1_t")), /80 <small>%/);
 });

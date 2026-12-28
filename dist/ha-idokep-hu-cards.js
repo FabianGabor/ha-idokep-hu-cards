@@ -320,10 +320,6 @@ var Location = class {
   binarySensor(key) {
     return this._entities[`binary_sensor.${key}`];
   }
-  /** Whether the location has sensors that show the station with the freshest data. */
-  get hasCommonSensors() {
-    return Object.keys(this._entities).some((key) => key.startsWith("sensor.measured_"));
-  }
   /** Every entity whose state can appear on a card. */
   get entityIds() {
     return [
@@ -1227,16 +1223,21 @@ function twilight(timeline, sun) {
     (time) => `<div class="glow" style="left:${timeline.position(time).toFixed(2)}%;opacity:${(1 - 0.6 * timeline.cloudsAt(time)).toFixed(2)}"></div>`
   ).join("");
 }
+var SUN_LABEL_COLUMNS = 4.5;
+var NARROW_SUN_LABEL_COLUMNS = 2.8;
 function sunLabels(location, timeline, sun) {
   return [
     ["sunrise", sun.rise],
     ["sunset", sun.set]
-  ].filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR).map(
-    ([key, time]) => (
-      // Near the right edge the text is before the line, otherwise it would be cut off.
-      `<div class="sun-label${time > timeline.end - 5 * HOUR ? " before" : ""}" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(`${location.t(key)} ${location.time(time)}`)}</span></div>`
-    )
-  ).join("");
+  ].filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR).map(([key, time]) => {
+    const [left, right] = [time - timeline.start, timeline.end - time].map((room2) => room2 / HOUR);
+    const room = right >= SUN_LABEL_COLUMNS ? right : Math.max(left, right);
+    if (room < NARROW_SUN_LABEL_COLUMNS) return "";
+    const side = room === right ? "" : " before";
+    const narrow = room < SUN_LABEL_COLUMNS ? " narrow" : "";
+    const text = `${location.t(key)} ${location.time(time).replace(/\s/g, " ")}`;
+    return `<div class="sun-label${side}${narrow}" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(text)}</span></div>`;
+  }).join("");
 }
 var MIDDLE = 64;
 function curveHeights(hours) {
@@ -1247,7 +1248,7 @@ function curveHeights(hours) {
   const high = Math.max(...values);
   const range = Math.max(high - low, 7);
   return hours.map((_, index) => {
-    const before = known.findLast((item) => item <= index) ?? known[0];
+    const before = known.filter((item) => item <= index).at(-1) ?? known[0];
     const after = known.find((item) => item >= index) ?? known.at(-1);
     const [from, to] = [hours[before].temperature, hours[after].temperature];
     const value = after > before ? from + (to - from) * (index - before) / (after - before) : from;
@@ -1435,7 +1436,8 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .fog > i:nth-child(3) { top: 60%; height: 28%; -webkit-mask-position: 500px 0; mask-position: 500px 0; opacity: .9; }
 .sun-label { position: absolute; top: 16%; width: 1px; height: 28%; background: linear-gradient(transparent, rgba(255,255,255,.7)); }
 .sun-label span { position: absolute; left: 8px; bottom: 0; white-space: nowrap; font-size: 14px; font-weight: 500; text-shadow: 0 1px 8px rgba(10,30,50,.5); }
-.sun-label.before span { left: auto; right: 8px; }
+.sun-label.before span { left: auto; right: 8px; text-align: right; }
+.sun-label.narrow span { width: min-content; white-space: normal; }
 .hours { position: absolute; inset: 0; display: flex; }
 .hour { position: relative; flex: 1; outline-offset: -3px; }
 .degrees { position: absolute; left: 50%; top: calc(var(--y) - 34px); transform: translateX(-50%); font-size: 18px; font-weight: 600; opacity: 0; text-shadow: 0 1px 8px rgba(8,28,44,.55); }
@@ -1490,9 +1492,10 @@ var STATION_KEYS = {
   precipitation_24h: "station_precipitation_24h"
 };
 function source(location, deviceId) {
-  const station = deviceId ? location.stations.find((item) => item.deviceId === deviceId) : !location.hasCommonSensors && location.stations.length === 1 && location.stations[0];
-  if (station) return (key) => station.entities[`sensor.${STATION_KEYS[key]}`];
-  return (key) => location.sensor(`measured_${key}`);
+  const own = (station) => (key) => station?.entities[`sensor.${STATION_KEYS[key]}`];
+  if (deviceId) return own(location.stations.find((item) => item.deviceId === deviceId));
+  const single = own(location.stations.length === 1 ? location.stations[0] : void 0);
+  return (key) => location.sensor(`measured_${key}`) ?? single(key);
 }
 function compass(location, entity) {
   const bearing = location.state(entity);

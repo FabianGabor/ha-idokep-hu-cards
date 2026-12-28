@@ -258,6 +258,10 @@ function twilight(timeline, sun) {
     .join("");
 }
 
+/** Columns that the text next to the line of the sunset needs in one line and in two. */
+const SUN_LABEL_COLUMNS = 4.5;
+const NARROW_SUN_LABEL_COLUMNS = 2.8;
+
 /** Sunrise and sunset are labelled only on the day the sensors are about. */
 function sunLabels(location, timeline, sun) {
   return [
@@ -265,11 +269,16 @@ function sunLabels(location, timeline, sun) {
     ["sunset", sun.set],
   ]
     .filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR)
-    .map(
-      ([key, time]) =>
-        // Near the right edge the text is before the line, otherwise it would be cut off.
-        `<div class="sun-label${time > timeline.end - 5 * HOUR ? " before" : ""}" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(`${location.t(key)} ${location.time(time)}`)}</span></div>`,
-    )
+    .map(([key, time]) => {
+      // The text must not reach over the edge of the card or the current weather.
+      const [left, right] = [time - timeline.start, timeline.end - time].map((room) => room / HOUR);
+      const room = right >= SUN_LABEL_COLUMNS ? right : Math.max(left, right);
+      if (room < NARROW_SUN_LABEL_COLUMNS) return "";
+      const side = room === right ? "" : " before";
+      const narrow = room < SUN_LABEL_COLUMNS ? " narrow" : "";
+      const text = `${location.t(key)} ${location.time(time).replace(/\s/g, "\u00a0")}`;
+      return `<div class="sun-label${side}${narrow}" style="left:${timeline.position(time).toFixed(2)}%"><span>${escapeHtml(text)}</span></div>`;
+    })
     .join("");
 }
 
@@ -290,7 +299,7 @@ function curveHeights(hours) {
   const high = Math.max(...values);
   const range = Math.max(high - low, 7);
   return hours.map((_, index) => {
-    const before = known.findLast((item) => item <= index) ?? known[0];
+    const before = known.filter((item) => item <= index).at(-1) ?? known[0];
     const after = known.find((item) => item >= index) ?? known.at(-1);
     const [from, to] = [hours[before].temperature, hours[after].temperature];
     const value =
@@ -525,7 +534,8 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .fog > i:nth-child(3) { top: 60%; height: 28%; -webkit-mask-position: 500px 0; mask-position: 500px 0; opacity: .9; }
 .sun-label { position: absolute; top: 16%; width: 1px; height: 28%; background: linear-gradient(transparent, rgba(255,255,255,.7)); }
 .sun-label span { position: absolute; left: 8px; bottom: 0; white-space: nowrap; font-size: 14px; font-weight: 500; text-shadow: 0 1px 8px rgba(10,30,50,.5); }
-.sun-label.before span { left: auto; right: 8px; }
+.sun-label.before span { left: auto; right: 8px; text-align: right; }
+.sun-label.narrow span { width: min-content; white-space: normal; }
 .hours { position: absolute; inset: 0; display: flex; }
 .hour { position: relative; flex: 1; outline-offset: -3px; }
 .degrees { position: absolute; left: 50%; top: calc(var(--y) - 34px); transform: translateX(-50%); font-size: 18px; font-weight: 600; opacity: 0; text-shadow: 0 1px 8px rgba(8,28,44,.55); }

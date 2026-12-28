@@ -94,6 +94,8 @@ for (const [name, time] of [
   ["a midnight a few hours before the edge", "2027-01-04T16:30:00+01:00"],
   ["a change to summer time", "2027-03-27T20:30:00+01:00"],
   ["a summer noon", "2027-07-01T12:10:00+02:00"],
+  ["just before the sunset", "2027-01-04T15:10:00+01:00"],
+  ["an hour before the sunset", "2027-01-04T14:40:00+01:00"],
 ]) {
   for (const [language, hours] of [
     ["hu", 36],
@@ -108,6 +110,17 @@ for (const [name, time] of [
       await page.waitForFunction(() => globalThis.ready);
       await page.setViewportSize({ width: 420, height: 700 });
       await show(page, "panorama", { hours }, { language });
+      const covered = await page.evaluate(() => {
+        const root = globalThis.card.shadowRoot;
+        const boxes = (selector) =>
+          [...root.querySelectorAll(selector)].map((node) => node.getBoundingClientRect());
+        return boxes(".sun-label span").filter((label) =>
+          boxes(".now > *").some(
+            (now) => now.right > label.left && now.top < label.bottom && now.bottom > label.top,
+          ),
+        ).length;
+      });
+      expect(covered).toBe(0);
       const cut = await page.evaluate(() => {
         const root = globalThis.card.shadowRoot;
         const box = root.querySelector(".panorama").getBoundingClientRect();

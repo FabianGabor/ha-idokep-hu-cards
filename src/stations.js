@@ -24,14 +24,13 @@ const STATION_KEYS = {
  * Return a function that finds the entity of a value.
  *
  * With several stations the location has common sensors, which switch to a station
- * with fresh data. Without them, or for a chosen station, its own sensors are used.
+ * with fresh data. A single station, or a chosen one, has only its own sensors.
  */
 function source(location, deviceId) {
-  const station = deviceId
-    ? location.stations.find((item) => item.deviceId === deviceId)
-    : !location.hasCommonSensors && location.stations.length === 1 && location.stations[0];
-  if (station) return (key) => station.entities[`sensor.${STATION_KEYS[key]}`];
-  return (key) => location.sensor(`measured_${key}`);
+  const own = (station) => (key) => station?.entities[`sensor.${STATION_KEYS[key]}`];
+  if (deviceId) return own(location.stations.find((item) => item.deviceId === deviceId));
+  const single = own(location.stations.length === 1 ? location.stations[0] : undefined);
+  return (key) => location.sensor(`measured_${key}`) ?? single(key);
 }
 
 function compass(location, entity) {
