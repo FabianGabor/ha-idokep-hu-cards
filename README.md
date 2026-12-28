@@ -54,6 +54,8 @@ hours: 24
 
 A legtöbb adatra kattintva megnyílnak az entitás részletei. A panorámán kívül mindegyik kártyának saját címet adhatsz (`title`), vagy elrejtheted a címét (`hide_title: true`).
 
+A kártyák sarkában az „Időkép” felirat a helyszín oldalát nyitja meg az idokep.hu-n. Ha a helyszínek kártyán több település van, vagy a helyszín oldala nem ismert, a kezdőlapot.
+
 ### Időkép panoráma
 
 `custom:idokep-panorama-card`: a következő órák vagy napok egyetlen égbolton, az aktuális idővel és figyelmeztetéssel. Egy órára vagy napra mutatva vagy koppintva annak minden adata látszik. Keskeny helyen oldalra görgethető. A lap tetején az óránkénti előrejelzés látható, itt a napi:

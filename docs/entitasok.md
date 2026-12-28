@@ -11,6 +11,7 @@ A beállításban csak a helyszín `weather` entitása szerepel. A többit a ká
 - **Szenzorok:** a helyszín eszközének entitásai a típusuk és a fordítási kulcsuk (`translation_key`) alapján.
 - **Állomások:** ugyanannak a konfigurációs bejegyzésnek azok a további eszközei, amelyeknek van `temperature` vagy `station_` kezdetű szenzoruk. A választómezőben az eszköz modellje `Weather station`.
 - **Nevek:** az eszköz neve, az elejéről az „Időkép” szó, az állomásoknál a végéről a zárójeles felhasználónév nélkül.
+- **Link az Időképre:** a helyszín eszközének címe (`configuration_url`). Ha hiányzik, vagy nem a `https://www.idokep.hu/` oldalra mutat, a link a kezdőlapot nyitja meg.
 
 ## Időjárás (`weather`)
 

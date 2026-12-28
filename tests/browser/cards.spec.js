@@ -373,3 +373,75 @@ test("the panorama fills the height that a section gives it", async ({ page }) =
   });
   expect(height).toBeGreaterThan(780);
 });
+
+/** Whether a text outside of the scrolling charts reaches the link. */
+function coveredLink() {
+  const root = globalThis.card.shadowRoot;
+  const area = root.querySelector("a.source").getBoundingClientRect();
+  return [...root.querySelectorAll(".now *, .body *")]
+    .filter((node) => !node.closest(".scroll") || node.closest(".now"))
+    .flatMap((node) => {
+      // The text can be wider than its element.
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return [...range.getClientRects()];
+    })
+    .some(
+      (box) =>
+        box.width &&
+        box.right > area.left &&
+        box.left < area.right &&
+        box.bottom > area.top &&
+        box.top < area.bottom,
+    );
+}
+
+for (const width of [220, 320, 420]) {
+  test(`a long name stays clear of the link on the panorama at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await show(page, "panorama");
+    await page.evaluate(() => {
+      const { card } = globalThis;
+      const place = { ...card.hass.devices.place, name: "Időkép Balatonszentgyörgy" };
+      card.hass = { ...card.hass, devices: { ...card.hass.devices, place } };
+    });
+    await expect(page.locator(".name")).toHaveText("Balatonszentgyörgy");
+    expect(await page.evaluate(coveredLink)).toBe(false);
+  });
+}
+
+test("the link keeps the focus when the number of hours changes", async ({ page }) => {
+  await show(page, "panorama");
+  await page.locator("a.source").focus();
+  for (const count of [30, 0, 36]) {
+    await page.evaluate(
+      (length) =>
+        globalThis.card.hass.connection.send("hourly", globalThis.hourly().slice(0, length)),
+      count,
+    );
+    await expect(page.locator(".hour")).toHaveCount(count);
+    await expect(page.locator("a.source")).toBeFocused();
+  }
+});
+
+for (const key of KEYS) {
+  test(`${key}: the link to Időkép is visible and opens no details`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await show(page, key);
+    const link = page.locator("a.source");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toBeInViewport({ ratio: 1 });
+    const covered = await page.evaluate(coveredLink);
+    expect(covered).toBe(false);
+    // The page behind the link isn't needed, only that the click reaches the link.
+    await page.evaluate(() => {
+      globalThis.card.shadowRoot.addEventListener("click", (event) => {
+        globalThis.followed = event.target.href;
+        event.preventDefault();
+      });
+    });
+    await link.click();
+    expect(await page.evaluate(() => globalThis.followed)).toMatch(/^https:\/\/www\.idokep\.hu\//);
+    expect(await opened(page)).toEqual([]);
+  });
+}

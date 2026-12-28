@@ -51,6 +51,10 @@ test("every card shows the data of the integration", async ({ page }) => {
     const card = page.locator(`idokep-${key}-card`);
     await expect(card).toContainText(text);
     await expect(card.locator("ha-alert")).toHaveCount(0);
+    await expect(card.locator("a.source")).toHaveAttribute(
+      "href",
+      "https://www.idokep.hu/idojaras/Budapest",
+    );
   }
   await expect(page.locator(".hour")).toHaveCount(36);
   await expect(page.locator("hui-error-card")).toHaveCount(0);
