@@ -1,0 +1,31 @@
+name: Hibabejelentés
+description: Hiba valamelyik kártya megjelenésében vagy beállításában
+body:
+  - type: textarea
+    attributes:
+      label: A probléma leírása
+      description: Mi történik, és mit vártál helyette? Képernyőkép sokat segít.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: A kártya beállítása
+      description: A kártya szerkesztőjében a **⋮** menü **Szerkesztés YAML-ben** pontja mutatja.
+      render: yaml
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Verziók
+      description: Home Assistant, Időkép integráció és Időkép kártyák
+      placeholder: "2026.12.2, 2026.12.1, 2026.12.0"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Böngésző és eszköz
+      placeholder: Chrome, Android-telefon
+  - type: textarea
+    attributes:
+      label: A böngésző konzoljának hibaüzenetei
+      render: text

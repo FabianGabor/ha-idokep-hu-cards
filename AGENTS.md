@@ -1,0 +1,26 @@
+# AGENTS.md
+
+Dashboard cards for the Időkép integration of Home Assistant ([HA-Idokep](https://github.com/FabianGabor/HA-Idokep)), installed with HACS as a dashboard (plugin) repository.
+
+## Layout
+
+- `src/`: plain ES modules without runtime dependencies. `card.js` is the base class, the other modules hold one card each, `index.js` registers them. `location.js` finds entities by device and `translation_key`, never by entity ID. Texts are in `i18n.js`, in Hungarian and English with the same keys.
+- `dist/ha-idokep-hu-cards.js`: the build of `src/`, committed because HACS installs from it. Never edit it by hand. It has to stay a single file: HACS puts a version only in the URL of the main file and browsers cache `/hacsfiles/` for a month, so separate modules would stay old after an update.
+- `tests/`: Node's own runner on a small stand-in for the browser (`dom.js`), no network.
+- `docs/entitasok.md`: the entities and attributes that the cards need from the integration. Update it with the code.
+
+## Commands
+
+Node.js 22.8+. `npm install`, then `npm run check` before every commit (format check, build, tests with coverage limits). Check layout changes in a real Home Assistant too: light, dark, wide and narrow.
+
+## Rules
+
+- Never change a card type (`custom:idokep-…-card`) or the meaning of an option: existing dashboards depend on them.
+- The cards work with both domains of the integration, `idokep_hu` and `idokep` (`DOMAINS` in `location.js`). Older versions of the integration bring the same cards; whichever loads first stays, and loading both must not fail. The built-in ones usually win and know only `idokep`, so locations of `idokep_hu` need an old integration without cards, or none.
+- Missing entities must give a readable message or be left out; never show a guess, and never report "no alert" when it is unknown. Show the wording of Időkép unchanged; don't turn it into numbers.
+- Everything that goes into the markup passes `escapeHtml`.
+- User-facing text (README, card texts, release notes, workflow step names, issue templates) is Hungarian, informal. Code, comments and commit messages are English.
+- **Conventional Commits are mandatory** for commit subjects, PR titles and squash titles; the hook and a workflow check them. PR titles and descriptions are Hungarian. Add a `Changelog: <Hungarian sentence>` line to the commit body for changes that users notice.
+- GitHub Flow: descriptive branch names, PRs into `main`, rebase then squash merge only. The squash title is the PR title plus ` (#<number>)`.
+- Releases only with the manual „Kiadás” workflow, beta first; a stable release needs the maintainer's explicit approval. Never edit the version by hand.
+- Pin GitHub Actions to a full commit SHA with a version comment, and pass `${{ }}` values to scripts through `env:`.

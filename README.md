@@ -1,0 +1,152 @@
+<img alt="A következő 36 óra Budapesten egyetlen égbolt-panorámán: hőmérsékleti görbe, felhőzet, eső, napnyugta, holdas éjszaka, csapadékvalószínűség és szélsebesség" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/main/docs/images/panorama.webp">
+
+# Időkép kártyák
+
+Hat irányítópult-kártya az [Időkép integrációhoz](https://github.com/FabianGabor/HA-Idokep). Mindegyik grafikus felületen állítható be, követi a Home Assistant témáját világos és sötét módban, és telefonon is használható.
+
+> [!NOTE]
+> Az Időkép integráció jelenlegi verziói még maguk is tartalmazzák ezeket a kártyákat, azokhoz nem kell külön telepítés. Ha mégis mindkettő jelen van, az nem okoz hibát: a kártyaválasztóban minden kártya egyszer szerepel, és általában az integrációval érkezett változat működik. Az viszont csak az `idokep` azonosítójú integráció szenzorait ismeri; a készülő `idokep_hu` integrációhoz a régit frissíteni vagy törölni kell majd.
+
+## Követelmények
+
+- Home Assistant **2026.10.0** vagy újabb
+- Az [Időkép integráció](https://github.com/FabianGabor/HA-Idokep) legalább egy beállított helyszínnel; a kártyák ennek az adatait mutatják
+
+## Telepítés HACS-on keresztül
+
+[![Időkép kártyák hozzáadása a HACS-hoz](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=FabianGabor&repository=ha-idokep-hu-cards&category=plugin)
+
+1. Kattints a fenti gombra, vagy a HACS **⋮ > Egyedi repók** menüpontjában add hozzá a `https://github.com/FabianGabor/ha-idokep-hu-cards` címet `Irányítópult` (Dashboard) típussal.
+2. Keresd meg az „Időkép kártyák” elemet, és kattints a **Letöltés** gombra.
+3. Töltsd újra az oldalt a böngészőben. A mobilalkalmazást zárd be, és nyisd meg újra.
+
+A HACS az irányítópult-erőforrást is felveszi. Ha az erőforrásaidat YAML-ben kezeled, ezt neked kell megtenned:
+
+```yaml
+lovelace:
+  resource_mode: yaml
+  resources:
+    - url: /hacsfiles/ha-idokep-hu-cards/ha-idokep-hu-cards.js
+      type: module
+```
+
+### Kézi telepítés
+
+1. Töltsd le a `ha-idokep-hu-cards.js` fájlt a [legújabb kiadásból](https://github.com/FabianGabor/ha-idokep-hu-cards/releases/latest), és másold a Home Assistant konfigurációs könyvtárának `www` mappájába. Ha a `www` mappát most hoztad létre, indítsd újra a Home Assistantot.
+2. A **Beállítások > Irányítópultok > ⋮ > Erőforrások** oldalon add hozzá a `/local/ha-idokep-hu-cards.js?v=1` címet **JavaScript modul** típussal. Ha nem látod az **Erőforrások** pontot, kapcsold be a profilodban a haladó módot.
+3. Frissítéskor cseréld le a fájlt, és növeld a cím végén a számot, különben a böngésző a régit használja.
+
+## Kártyák
+
+1. Nyisd meg az irányítópultot, válaszd az **Irányítópult szerkesztése** (ceruza), majd a **Kártya hozzáadása** gombot.
+2. A **Kártya szerint** lapon keress rá az „Időkép” szóra. Az **Entitás szerint** lapon egy Időkép entitást kiválasztva a hozzá illő kártyákat is felajánlja a Home Assistant.
+3. Válaszd ki a helyszínt, és állítsd be a kártyát.
+
+<img alt="Az Időkép panoráma kártya grafikus szerkesztője a helyszín és az órák számának mezőjével, mellette az előnézettel" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/main/docs/images/szerkeszto.webp" width="640">
+
+A beállítások YAML-ben is megadhatók:
+
+```yaml
+type: custom:idokep-panorama-card
+entity: weather.idokep_budapest
+hours: 24
+```
+
+A legtöbb adatra kattintva megnyílnak az entitás részletei. A panorámán kívül mindegyik kártyának saját címet adhatsz (`title`), vagy elrejtheted a címét (`hide_title: true`).
+
+### Időkép panoráma
+
+`custom:idokep-panorama-card`: a következő órák egyetlen égbolton, az aktuális idővel és figyelmeztetéssel. Egy órára mutatva vagy koppintva az adott óra adatai látszanak. Keskeny helyen oldalra görgethető. A lap tetején lévő kép ezt mutatja.
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entity` | A helyszín `weather` entitása | kötelező |
+| `hours` | Órák száma, 6–36 | 36 |
+
+### Időkép napi előrejelzés
+
+`custom:idokep-daily-card`: napi hőmérséklet, csapadék és időjárási jelenségek. Keskeny helyen oldalra görgethető.
+
+<img alt="Napi legmagasabb és legalacsonyabb hőmérséklet, csapadék és időjárási jelenségek a következő 30 napra" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/main/docs/images/napi-elorejelzes.webp">
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entity` | A helyszín `weather` entitása | kötelező |
+| `days` | Napok száma, 1–30 | 30 |
+| `hide_phenomena` | Időjárási jelenségek elrejtése | `false` |
+| `hide_precipitation` | Csapadék elrejtése | `false` |
+
+### Időkép mai áttekintés
+
+`custom:idokep-summary-card`: mai csapadék, mai és holnapi jelenség, a legközelebbi észlelés, és hogy várható-e vihar a következő órában.
+
+<img alt="Mai áttekintés: várható csapadék, szeles nap ma és holnap, a legközelebbi észlelés és a vihar esélye" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/main/docs/images/mai-attekintes.webp">
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entity` | A helyszín `weather` entitása | kötelező |
+| `items` | A megjelenített adatok és a sorrendjük: `precipitation`, `phenomenon_today`, `phenomenon_tomorrow`, `observation`, `storm` | mindegyik |
+
+### Időkép riasztások
+
+`custom:idokep-alerts-card`: sárga, narancs és piros figyelmeztetések, és a riasztások típusonként.
+
+<img alt="Riasztások szintenként és típusonként, éppen egy sincs érvényben" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/main/docs/images/riasztasok.webp">
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entity` | A helyszín `weather` entitása | kötelező |
+| `hide_levels` | Figyelmeztetési szintek elrejtése | `false` |
+| `hide_types` | Riasztástípusok elrejtése | `false` |
+| `only_active` | Csak az érvényben lévők | `false` |
+
+### Időkép időjárás-állomások
+
+`custom:idokep-stations-card`: a helyszínhez felvett állomások mérései iránytűvel. Több állomásnál azé, amelyiknek friss adata van.
+
+<img alt="Időjárás-állomások mérései: hőmérséklet, páratartalom, légnyomás, szél iránytűvel, csapadék és az állomások listája" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/main/docs/images/allomasok.webp">
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entity` | A helyszín `weather` entitása | kötelező |
+| `station` | Egy kiválasztott állomás eszközazonosítója, a grafikus szerkesztő kitölti | amelyiknek friss adata van |
+| `hide_stations` | Az állomások listájának elrejtése | `false` |
+
+### Időkép helyszínek
+
+`custom:idokep-locations-card`: több település aktuális időjárása egymás mellett.
+
+<img alt="Budapest és Győr aktuális időjárása egymás mellett" src="https://raw.githubusercontent.com/FabianGabor/ha-idokep-hu-cards/main/docs/images/helyszinek.webp">
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entities` | A helyszínek `weather` entitásainak listája | kötelező |
+
+### Színek
+
+A kártyák a témád színeit használják. A témában ezeket külön is felülírhatod:
+
+| Változó | Mire vonatkozik |
+|---|---|
+| `idokep-ground-color` | A panoráma talaja |
+| `idokep-rain-color` | Csapadék |
+| `idokep-accent-color` | Ikonok, szélirány |
+| `idokep-phenomenon-color` | Időjárási jelenségek |
+
+### Radar és térkép
+
+Ezekhez a Home Assistant saját **Kép entitás** és **Térkép** kártyája való. A beállításukat az integráció leírása mutatja: [Radar](https://github.com/FabianGabor/HA-Idokep#radar-kamera), [Észlelések](https://github.com/FabianGabor/HA-Idokep#észlelések-térkép).
+
+## Hibaelhárítás
+
+- **A kártyák nem jelennek meg a kártyaválasztóban, vagy „Custom element doesn't exist” hiba látszik:** töltsd újra az oldalt a gyorsítótár törlésével (Ctrl+F5). Ha nem segít, nézd meg a **Beállítások > Irányítópultok > ⋮ > Erőforrások** oldalon, hogy szerepel-e a `ha-idokep-hu-cards.js`. A Home Assistant csökkentett módjában az egyéni kártyák nem töltődnek be.
+- **„Az Időkép integráció nincs telepítve vagy beállítva”:** telepítsd az [integrációt](https://github.com/FabianGabor/HA-Idokep), és vegyél fel benne egy helyszínt.
+- **„Az entitás nem található”:** a beállított helyszínt törölték vagy átnevezték. A kártya szerkesztőjében válaszd ki újra.
+- **„a szenzor hiányzik vagy le van tiltva”:** a kártyának olyan szenzor kellene, amelyet az integráció telepített verziója nem ad, vagy amelyet letiltottál. Hogy melyik kártya mit használ, az [entitások listájában](docs/entitasok.md) látod.
+- **Rossz vagy hiányzó érték:** nézd meg magát az entitást. Ha ott is rossz, a hibát az [integrációnál](https://github.com/FabianGabor/HA-Idokep/issues) jelezd, ha ott jó, [itt](https://github.com/FabianGabor/ha-idokep-hu-cards/issues).
+
+## Fejlesztés
+
+A közreműködés lépései a [CONTRIBUTING.md](CONTRIBUTING.md) fájlban vannak.
+
+A kártyák közösségi fejlesztés, nem az Időkép hivatalos termékei. Licenc: [MIT](LICENSE).
