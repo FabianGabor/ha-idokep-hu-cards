@@ -819,3 +819,53 @@ test("a location with only a weather entity works on every card", () => {
     assert.ok(!/NaN|undefined|null/.test(markup(card)), type);
   }
 });
+
+// The link to Időkép
+
+test("every card links to the page of its location", () => {
+  for (const key of ["panorama", "daily", "summary", "alerts", "stations"]) {
+    const html = markup(create(`idokep-${key}-card`, { entity: WEATHER }));
+    assert.equal(count(html, 'class="source"'), 1, key);
+    assert.match(html, /href="https:\/\/www\.idokep\.hu\/idojaras\/Budapest"/, key);
+    assert.match(html, /target="_blank" rel="noopener noreferrer"/, key);
+    assert.match(html, /aria-label="Időkép: Budapest, új lapon nyílik meg"/, key);
+  }
+  assert.match(
+    markup(create("idokep-locations-card", { entities: [WEATHER] })),
+    /idojaras\/Budapest"/,
+  );
+});
+
+test("a card without a single known page links to the home page", () => {
+  const home = /href="https:\/\/www\.idokep\.hu\/" /;
+  const several = markup(create("idokep-locations-card", { entities: [WEATHER, WEATHER] }));
+  assert.match(several, home);
+  assert.match(several, /aria-label="Időkép, új lapon nyílik meg"/);
+  for (const url of [
+    undefined,
+    null,
+    "",
+    "javascript:alert(1)",
+    "http://www.idokep.hu/idojaras/Budapest",
+    "https://www.idokep.hu.example.com/",
+  ]) {
+    const hass = createHass();
+    hass.devices.place.configuration_url = url;
+    assert.match(
+      markup(create("idokep-summary-card", { entity: WEATHER }, hass)),
+      home,
+      String(url),
+    );
+  }
+  const hass = createHass();
+  hass.devices = undefined;
+  assert.match(markup(create("idokep-summary-card", { entity: WEATHER }, hass)), home);
+});
+
+test("the link is escaped and is left out when there is nothing to show", () => {
+  const hass = createHass();
+  hass.devices.place.configuration_url = 'https://www.idokep.hu/"><img src=x>';
+  hass.devices.place.name_by_user = '"><img src=x>';
+  assert.ok(!markup(create("idokep-summary-card", { entity: WEATHER }, hass)).includes("<img"));
+  assert.ok(!markup(create("idokep-summary-card", { entity: "weather.nincs" })).includes("source"));
+});

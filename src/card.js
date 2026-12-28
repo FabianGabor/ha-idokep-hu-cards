@@ -2,7 +2,7 @@
 
 import { escapeHtml } from "./html.js";
 import { pageText } from "./i18n.js";
-import { DOMAINS, hasIdokep, idokepWeatherEntities, Location } from "./location.js";
+import { DOMAINS, hasIdokep, HOME_PAGE, idokepWeatherEntities, Location } from "./location.js";
 import { BASE_STYLES } from "./styles.js";
 
 /** @import { CardConfig, Day, GridOptions, Hass, Hour } from "./types.js" */
@@ -226,6 +226,15 @@ export class IdokepCard extends HTMLElement {
     return `<h2>${escapeHtml(text)}</h2>`;
   }
 
+  /** A link to the source of the data: the page of the location, or the home page for several. */
+  _source() {
+    const [location, ...others] = this._locations;
+    const [page, text] = others.length
+      ? [HOME_PAGE, location.t("source.home")]
+      : [location.page, location.t("source.place", { name: location.name })];
+    return `<a class="source" href="${escapeHtml(page)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}">Időkép</a>`;
+  }
+
   _html() {
     const missing = this.weatherEntities().filter((id) => !this._hass.states[id]);
     const texts =
@@ -236,7 +245,7 @@ export class IdokepCard extends HTMLElement {
       (text) => `<ha-alert alert-type="warning">${escapeHtml(text)}</ha-alert>`,
     );
     const nothingLeft = missing.length === this.weatherEntities().length;
-    return warnings.join("") + (nothingLeft ? "" : this.content());
+    return warnings.join("") + (nothingLeft ? "" : this.content() + this._source());
   }
 
   _render() {
@@ -264,7 +273,7 @@ export class IdokepCard extends HTMLElement {
     const scrolled = this._card.querySelector(".scroll")?.scrollLeft ?? 0;
     const focusable = () =>
       Array.from(
-        this._card.querySelectorAll("[tabindex]"),
+        this._card.querySelectorAll("[tabindex], a"),
         (node) => /** @type {HTMLElement} */ (node),
       );
     const focused = focusable().indexOf(/** @type {HTMLElement} */ (this.shadowRoot.activeElement));

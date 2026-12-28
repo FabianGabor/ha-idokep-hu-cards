@@ -108,6 +108,8 @@ var HU = {
   "error.not_found": "Az entitás nem található: {entity}",
   "error.no_integration": "Az Időkép integráció nincs telepítve vagy beállítva, ezért a kártyának nincs mit mutatnia",
   details: "Részletek",
+  "source.place": "Időkép: {name}, új lapon nyílik meg",
+  "source.home": "Időkép, új lapon nyílik meg",
   sunrise: "Napkelte",
   sunset: "Napnyugta",
   "wind.unit": "szél, {unit}",
@@ -236,6 +238,8 @@ var EN = {
   "error.not_found": "Entity not found: {entity}",
   "error.no_integration": "The Időkép integration is not installed or set up, so the card has nothing to show",
   details: "Details",
+  "source.place": "Időkép: {name}, opens in a new tab",
+  "source.home": "Időkép, opens in a new tab",
   sunrise: "Sunrise",
   sunset: "Sunset",
   "wind.unit": "wind, {unit}",
@@ -311,6 +315,7 @@ var pageText = (key, values) => translate(pageLanguage(), key, values);
 var UNKNOWN_STATES = ["unknown", "unavailable"];
 var STATION_SENSOR = /^sensor\.(temperature$|station_)/;
 var DEVICE_PREFIX = /^Időkép\s+/;
+var HOME_PAGE = "https://www.idokep.hu/";
 var DOMAINS = ["idokep_hu", "idokep"];
 var isIdokep = (entry) => DOMAINS.includes(entry?.platform);
 function idokepWeatherEntities(hass) {
@@ -369,6 +374,11 @@ var Location = class {
     const device = this.hass.devices?.[this.deviceId];
     const name = device?.name_by_user || device?.name || this.attribute(this.weather, "friendly_name") || this.weather;
     return name.replace(DEVICE_PREFIX, "");
+  }
+  /** The page of the location on the website of Időkép, or the home page if it is unknown. */
+  get page() {
+    const url = this.hass.devices?.[this.deviceId]?.configuration_url;
+    return url?.startsWith(HOME_PAGE) ? url : HOME_PAGE;
   }
   sensor(key) {
     return this._entities[`sensor.${key}`];
@@ -509,20 +519,23 @@ var BASE_STYLES = `
   --flag: var(--idokep-phenomenon-color, #d9752b);
 }
 ha-card {
+  position: relative;
   height: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  container-type: inline-size;
+  container: card / inline-size;
   color: var(--ink);
 }
 ha-card * { box-sizing: border-box; }
 ha-icon { flex: none; --mdc-icon-size: 24px; }
 [data-entity] { cursor: pointer; }
-[tabindex]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; border-radius: 6px; }
+:is([tabindex], a):focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; border-radius: 6px; }
 .body { padding: 16px; }
 h2 { margin: 0 0 14px; font-size: 20px; font-weight: 500; line-height: 1.25; }
 .scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 strong { font-weight: 600; }
+.source { display: block; width: fit-content; margin: -8px 16px 12px auto; font-size: 12px; line-height: 1.35; color: var(--soft); text-decoration: none; }
+.source:hover { text-decoration: underline; }
 .empty { color: var(--soft); }
 .yellow { --level: #ffd43b; --on-level: #1b1500; }
 .orange { --level: #ff9a3d; --on-level: #1b1500; }
@@ -716,6 +729,12 @@ var IdokepCard = class extends HTMLElement {
     const text = title || this.location.t(`${this._class.key}.title`, values);
     return `<h2>${escapeHtml(text)}</h2>`;
   }
+  /** A link to the source of the data: the page of the location, or the home page for several. */
+  _source() {
+    const [location, ...others] = this._locations;
+    const [page, text] = others.length ? [HOME_PAGE, location.t("source.home")] : [location.page, location.t("source.place", { name: location.name })];
+    return `<a class="source" href="${escapeHtml(page)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}">Időkép</a>`;
+  }
   _html() {
     const missing = this.weatherEntities().filter((id) => !this._hass.states[id]);
     const texts = missing.length && !hasIdokep(this._hass) ? [this.location.t("error.no_integration")] : missing.map((entity) => this.location.t("error.not_found", { entity }));
@@ -723,7 +742,7 @@ var IdokepCard = class extends HTMLElement {
       (text) => `<ha-alert alert-type="warning">${escapeHtml(text)}</ha-alert>`
     );
     const nothingLeft = missing.length === this.weatherEntities().length;
-    return warnings.join("") + (nothingLeft ? "" : this.content());
+    return warnings.join("") + (nothingLeft ? "" : this.content() + this._source());
   }
   _render() {
     if (!this._hass || !this._locations.length) return;
@@ -747,7 +766,7 @@ var IdokepCard = class extends HTMLElement {
   _replaceContent(html) {
     const scrolled = this._card.querySelector(".scroll")?.scrollLeft ?? 0;
     const focusable = () => Array.from(
-      this._card.querySelectorAll("[tabindex]"),
+      this._card.querySelectorAll("[tabindex], a"),
       (node) => (
         /** @type {HTMLElement} */
         node
@@ -1716,6 +1735,9 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .chance span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--ink); }
 .now { position: absolute; left: 20px; top: 18px; max-width: 230px; pointer-events: none; text-shadow: 0 1px 18px rgba(8,34,54,.45); }
 .now [data-entity] { pointer-events: auto; }
+.source { position: absolute; top: 14px; right: 16px; margin: 0; color: #fff; text-shadow: 0 1px 8px rgba(8,28,44,.55); }
+/* Room for the link beside the first line. */
+@container card (max-width: 360px) { .now > :first-child { max-width: 185px; } }
 .name { font-size: 26px; font-weight: 600; line-height: 1.2; }
 .temperature { width: max-content; font-size: 84px; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
 .temperature sup { font-size: .55em; line-height: 0; vertical-align: .52em; }

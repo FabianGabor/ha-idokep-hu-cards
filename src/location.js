@@ -7,6 +7,7 @@ import { translate } from "./i18n.js";
 const UNKNOWN_STATES = ["unknown", "unavailable"];
 const STATION_SENSOR = /^sensor\.(temperature$|station_)/;
 const DEVICE_PREFIX = /^Időkép\s+/;
+export const HOME_PAGE = "https://www.idokep.hu/";
 
 /**
  * Domains of the integration: the new one first, then the one that it replaces.
@@ -108,6 +109,12 @@ export class Location {
       this.attribute(this.weather, "friendly_name") ||
       this.weather;
     return name.replace(DEVICE_PREFIX, "");
+  }
+
+  /** The page of the location on the website of Időkép, or the home page if it is unknown. */
+  get page() {
+    const url = this.hass.devices?.[this.deviceId]?.configuration_url;
+    return url?.startsWith(HOME_PAGE) ? url : HOME_PAGE;
   }
 
   sensor(key) {

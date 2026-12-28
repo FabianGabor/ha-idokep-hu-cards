@@ -373,3 +373,39 @@ test("the panorama fills the height that a section gives it", async ({ page }) =
   });
   expect(height).toBeGreaterThan(780);
 });
+
+for (const key of KEYS) {
+  test(`${key}: the link to Időkép is visible and opens no details`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await show(page, key);
+    const link = page.locator("a.source");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toBeInViewport({ ratio: 1 });
+    const covered = await page.evaluate(() => {
+      const root = globalThis.card.shadowRoot;
+      const area = root.querySelector("a.source").getBoundingClientRect();
+      return [...root.querySelectorAll(".now > *, .body *")]
+        .filter((node) => !node.closest(".scroll") || node.closest(".now"))
+        .map((node) => node.getBoundingClientRect())
+        .some(
+          (box) =>
+            box.width &&
+            box.right > area.left &&
+            box.left < area.right &&
+            box.bottom > area.top &&
+            box.top < area.bottom,
+        );
+    });
+    expect(covered).toBe(false);
+    // The page behind the link isn't needed, only that the click reaches the link.
+    await page.evaluate(() => {
+      globalThis.card.shadowRoot.addEventListener("click", (event) => {
+        globalThis.followed = event.target.href;
+        event.preventDefault();
+      });
+    });
+    await link.click();
+    expect(await page.evaluate(() => globalThis.followed)).toMatch(/^https:\/\/www\.idokep\.hu\//);
+    expect(await opened(page)).toEqual([]);
+  });
+}

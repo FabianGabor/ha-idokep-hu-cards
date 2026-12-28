@@ -75,6 +75,8 @@ const HU = {
     "Az Időkép integráció nincs telepítve vagy beállítva, ezért a kártyának nincs mit mutatnia",
 
   details: "Részletek",
+  "source.place": "Időkép: {name}, új lapon nyílik meg",
+  "source.home": "Időkép, új lapon nyílik meg",
   sunrise: "Napkelte",
   sunset: "Napnyugta",
   "wind.unit": "szél, {unit}",
@@ -211,6 +213,8 @@ const EN = {
     "The Időkép integration is not installed or set up, so the card has nothing to show",
 
   details: "Details",
+  "source.place": "Időkép: {name}, opens in a new tab",
+  "source.home": "Időkép, opens in a new tab",
   sunrise: "Sunrise",
   sunset: "Sunset",
   "wind.unit": "wind, {unit}",

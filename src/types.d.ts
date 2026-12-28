@@ -16,6 +16,7 @@ export interface EntityEntry {
 export interface Device {
   name?: string | null;
   name_by_user?: string | null;
+  configuration_url?: string | null;
   config_entries?: string[];
   primary_config_entry?: string | null;
 }
