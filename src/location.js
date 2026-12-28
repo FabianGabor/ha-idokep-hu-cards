@@ -5,6 +5,7 @@ import { translate } from "./i18n.js";
 /** @import { Entity, EntityEntry, Hass } from "./types.js" */
 
 const UNKNOWN_STATES = ["unknown", "unavailable"];
+const STATION_SENSOR = /^sensor\.(temperature$|station_)/;
 const DEVICE_PREFIX = /^Időkép\s+/;
 
 /**
@@ -135,7 +136,8 @@ export class Location {
     for (const deviceId of Object.keys(this.hass.devices)) {
       if (deviceId === this.deviceId || configEntry(this.hass, deviceId) !== entry) continue;
       const entities = deviceEntities(this.hass, deviceId);
-      if (!entities["sensor.station_measured_at"]) continue;
+      // Any of the sensors can be disabled.
+      if (!Object.keys(entities).some((key) => STATION_SENSOR.test(key))) continue;
       const device = this.hass.devices[deviceId];
       const title = (device.name ?? "").replace(DEVICE_PREFIX, "");
       this._stations.push({
@@ -210,6 +212,13 @@ export class Location {
 
   time(value) {
     return this.date(value, { hour: "numeric", minute: "2-digit" });
+  }
+
+  /** The time, with the name of the day if it is not today. */
+  timeOfDay(value, now) {
+    const day = (time) => this.date(time, { year: "numeric", month: "numeric", day: "numeric" });
+    if (day(value) === day(now)) return this.time(value);
+    return `${this.date(value, { weekday: "long" })} ${this.time(value)}`;
   }
 
   /** The hour (0-23) in the time zone of the dashboard. */

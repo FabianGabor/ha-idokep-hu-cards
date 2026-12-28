@@ -30,6 +30,8 @@ test.beforeEach(async ({ page }) => {
       contentType: TYPES[pathname.split(".").at(-1)],
     });
   });
+  // The panorama depends on the time of day; this one has labels near its right edge.
+  await page.clock.setFixedTime(new Date("2027-01-04T13:30:00+01:00"));
   await page.goto("http://cards.test/tests/browser/page.html");
   await page.waitForFunction(() => globalThis.ready);
 });
@@ -86,6 +88,88 @@ for (const key of KEYS) {
     });
   }
 }
+
+for (const [name, time] of [
+  ["a midnight at the right edge", "2027-01-04T13:30:00+01:00"],
+  ["a midnight a few hours before the edge", "2027-01-04T16:30:00+01:00"],
+  ["a change to summer time", "2027-03-27T20:30:00+01:00"],
+  ["a summer noon", "2027-07-01T12:10:00+02:00"],
+  ["just before the sunset", "2027-01-04T15:10:00+01:00"],
+  ["an hour before the sunset", "2027-01-04T14:40:00+01:00"],
+]) {
+  for (const [language, hours] of [
+    ["hu", 36],
+    ["en", 36],
+    ["en", 6],
+  ]) {
+    // Six hours from 12:10 and from 13:30 contain the sunset near the right edge.
+    test(`panorama texts are inside the card: ${name}, ${language}, ${hours} hours`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date(time));
+      await page.reload();
+      await page.waitForFunction(() => globalThis.ready);
+      await page.setViewportSize({ width: 420, height: 700 });
+      await show(page, "panorama", { hours }, { language });
+      // The widest texts.
+      await page.evaluate(() => {
+        const wide = { temperature: -12, precipitation_probability: 100 };
+        const forecast = globalThis.hourly().map((hour) => ({ ...hour, ...wide }));
+        globalThis.card.hass.connection.send("hourly", forecast);
+      });
+      const covered = await page.evaluate(() => {
+        const root = globalThis.card.shadowRoot;
+        const boxes = (selector) =>
+          [...root.querySelectorAll(selector)].map((node) => node.getBoundingClientRect());
+        return boxes(".sun-label span").filter((label) =>
+          boxes(".now > *").some(
+            (now) => now.right > label.left && now.top < label.bottom && now.bottom > label.top,
+          ),
+        ).length;
+      });
+      expect(covered).toBe(0);
+      const cut = await page.evaluate(() => {
+        const root = globalThis.card.shadowRoot;
+        const box = root.querySelector(".panorama").getBoundingClientRect();
+        return [
+          ...root.querySelectorAll(".day, .sun-label span, .time, .degrees, .chance span, .now *"),
+        ]
+          .filter((node) => {
+            const { left, right, bottom } = node.getBoundingClientRect();
+            return left < box.left - 1 || right > box.right + 1 || bottom > box.bottom + 1;
+          })
+          .map((node) => node.textContent);
+      });
+      expect(cut).toEqual([]);
+    });
+  }
+}
+
+test("columns that scroll keep a readable width and their axis", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const smallest = (selector) =>
+    page.locator(selector).evaluateAll((nodes) => ({
+      width: Math.min(...nodes.map((node) => node.getBoundingClientRect().width)),
+      height: Math.min(...nodes.map((node) => node.getBoundingClientRect().height)),
+    }));
+  await show(page, "panorama");
+  expect((await smallest(".hour")).width).toBeGreaterThan(26);
+  expect((await smallest(".axis")).height).toBeGreaterThan(50);
+  await show(page, "daily");
+  expect((await smallest(".day .date")).width).toBeGreaterThan(24);
+  expect((await smallest(".day .date")).height).toBeGreaterThan(12);
+});
+
+test("a panorama without temperatures still has a ground under its texts", async ({ page }) => {
+  await show(page, "panorama");
+  await page.evaluate(() => {
+    const hours = globalThis.hourly().map((hour) => ({ ...hour, temperature: undefined }));
+    globalThis.card.hass.connection.send("hourly", hours);
+  });
+  await expect(page.locator(".unknown")).toHaveCount(36);
+  const { height } = await page.locator(".land .layer0").boundingBox();
+  expect(height).toBeGreaterThan(100);
+});
 
 test("a click and the keyboard open the details", async ({ page }) => {
   await show(page, "summary");

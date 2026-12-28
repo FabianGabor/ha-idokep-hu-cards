@@ -209,7 +209,8 @@ test("panorama copes with missing values", () => {
   hass = withState(hass, WEATHER, "unavailable", { temperature: undefined });
   const bare = hourly(20).map(({ datetime }) => ({ datetime, condition: null }));
   const html = panorama(hass, bare);
-  assert.ok(!html.includes('class="land"'));
+  assert.ok(html.includes('class="land"'), "the texts at the bottom need a background");
+  assert.ok(!html.includes('class="ridge"'));
   assert.ok(!html.includes('class="sun"'));
   assert.ok(!html.includes("wind-unit"));
   assert.ok(!/NaN|undefined|null/.test(html));
@@ -396,7 +397,7 @@ test("levels and types can be hidden", () => {
 // Stations
 
 const measured = (stations, config = {}) =>
-  renderStations(new Location(createHass({ stations }), WEATHER), config);
+  renderStations(new Location(createHass({ stations }), WEATHER), config, NOW);
 
 test("a location without a station says so", () => {
   assert.ok(measured(0).includes("nincs időjárás-állomás"));
