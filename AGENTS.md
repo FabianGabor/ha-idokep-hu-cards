@@ -21,6 +21,8 @@ Node.js 22.8+. `npm install`, then `npm run check` before every commit (format, 
 - Everything that goes into the markup passes `escapeHtml`.
 - User-facing text (README, card texts, release notes, workflow step names, issue templates) is Hungarian, informal. Code, comments and commit messages are English.
 - **Conventional Commits are mandatory** for commit subjects, PR titles and squash titles; the hook and a workflow check them. PR titles and descriptions are Hungarian. Add a `Changelog: <Hungarian sentence>` line to the commit body for changes that users notice.
-- GitHub Flow: descriptive branch names, PRs into `main`, rebase then squash merge only. The squash title is the PR title plus ` (#<number>)`.
-- Releases only with the manual „Kiadás” workflow, beta first; a stable release needs the maintainer's explicit approval. Never edit the version by hand.
+- Branches: `dev` collects the work, `main` holds only stable releases. Start descriptively named branches from `dev` and open every PR into `dev`, urgent fixes too; rebase, then squash merge only. The squash title is the PR title plus ` (#<number>)`.
+- `main` takes PRs only from `dev`, only as a merge commit (never squash: the histories would diverge). The title of the PR and of the merge commit is a Conventional Commits subject too, e.g. `chore(release): <Hungarian summary> (#<number>)`.
+- **Merging into `dev` publishes a beta, merging `dev` into `main` publishes a stable release**, both automatically after CI passes. So merge `dev` into `main` only with the maintainer's explicit approval of that release. The „Kiadás” workflow can still be started by hand, for a beta of another branch or to repeat a failed release. Never edit the version by hand.
+- The rulesets of `dev` and `main` require the CI checks by their job names; when you rename a job, update them too.
 - Pin GitHub Actions to a full commit SHA with a version comment, and pass `${{ }}` values to scripts through `env:`.

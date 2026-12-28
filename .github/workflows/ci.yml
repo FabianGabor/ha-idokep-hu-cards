@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   schedule:
     # New versions of Home Assistant and changes of the integration can break the cards.
@@ -14,10 +14,11 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A cancelled release could leave a tag without a GitHub release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A ruleset of the main branch can require these checks by their names.
+  # The rulesets of dev and main require these checks by their names; keep them in sync.
   tests:
     name: Tests
     runs-on: ubuntu-latest
@@ -114,3 +115,15 @@ jobs:
         uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
         with:
           category: plugin
+
+  # Every merge is released: dev as a beta, main as a stable version.
+  release:
+    name: Kiadás
+    if: github.event_name == 'push'
+    needs: [tests, browsers, home-assistant, hacs]
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      channel: ${{ github.ref_name == 'main' && 'stable' || 'beta' }}
