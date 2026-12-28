@@ -10,6 +10,12 @@ export const isNumber = (value) => typeof value === "number" && Number.isFinite(
 export const degrees = (value) =>
   `${Math.round(value) < 0 ? "−" : ""}${Math.abs(Math.round(value))}°`;
 
+/** The precipitation of a full bar is at least this much. */
+export const MIN_PRECIPITATION_SCALE = { mm: 4, in: 0.16 };
+
+/** Noon of a day of the forecast, so that no time zone moves the date. */
+export const noonOf = (day) => new Date(`${day.datetime.slice(0, 10)}T12:00:00`);
+
 export const icon = (name, classes = "") =>
   `<ha-icon${classes && ` class="${classes}"`} icon="mdi:${name}"></ha-icon>`;
 

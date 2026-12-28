@@ -20,7 +20,7 @@ await import("../src/index.js");
 const count = (html, text) => html.split(text).length - 1;
 const at = (hass) => new Location(hass, WEATHER);
 const panorama = (forecast, hass = createHass(), now = NOW) =>
-  renderPanorama(at(hass), forecast, {}, now);
+  renderPanorama(at(hass), { hourly: forecast }, {}, now);
 
 // The frontend
 
@@ -185,7 +185,7 @@ test("panorama copes with a flat temperature and extreme wind", () => {
   assert.ok(!/NaN|Infinity/.test(html));
   const calm = panorama(hourly(12, () => ({ wind_speed: null })));
   assert.ok(calm.includes("rotate(370deg) scale(1)"));
-  assert.ok(!calm.includes("wind-unit"));
+  assert.ok(!calm.includes("row-name"));
 });
 
 test("panorama shows a chance of 100% and labels only every third hour", () => {

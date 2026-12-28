@@ -86,10 +86,28 @@ test("the visual editor changes the card", async ({ page }) => {
   const dialog = page.locator("hui-dialog-edit-card");
   await expect(dialog.getByText("Órák száma")).toBeVisible();
   await expect(dialog.locator(".hour")).toHaveCount(36);
-  await dialog.locator("ha-selector-number input").fill("12");
+  await dialog.locator("ha-selector-number input").first().fill("12");
   await expect(dialog.locator(".hour")).toHaveCount(12);
+  // The parts can be switched one by one, and the preview follows.
+  await dialog.getByText("Az előrejelzés elemei").click();
+  await expect(dialog.locator(".hour .arrow").first()).toBeVisible();
+  await dialog
+    .locator("ha-formfield, ha-selector-boolean", {
+      hasText: "Szélirány és szélsebesség elrejtése",
+    })
+    .locator("ha-switch")
+    .first()
+    .click();
+  await expect(dialog.locator(".hour .arrow")).toHaveCount(0);
+  await dialog.getByText("Napi", { exact: true }).click();
+  await expect(dialog.locator(".hour")).toHaveCount(14);
   await dialog.getByText("Mentés").click();
   await expect(dialog).toBeHidden();
   const saved = await call(page, { type: "lovelace/config", url_path: "teszt-szerkeszto" });
-  expect(saved.views[0].sections[0].cards[0]).toEqual({ ...configOf("panorama"), hours: 12 });
+  expect(saved.views[0].sections[0].cards[0]).toEqual({
+    ...configOf("panorama"),
+    hours: 12,
+    hide_wind: true,
+    forecast_type: "daily",
+  });
 });

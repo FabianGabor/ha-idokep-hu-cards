@@ -61,7 +61,7 @@ export class IdokepCard extends HTMLElement {
   /** Key of the card in the translations. */
   static key = "";
   static styles = "";
-  /** Forecasts to subscribe to: "hourly" and/or "daily". */
+  /** Forecasts that the card always needs. */
   static forecasts = /** @type {string[]} */ ([]);
   static cardSize = 4;
   /** @type {GridOptions} */
@@ -98,6 +98,11 @@ export class IdokepCard extends HTMLElement {
   /** Throw an error for a configuration that can't be shown. */
   checkConfig(config) {
     if (!isWeather(config.entity)) throw new Error(pageText("error.entity"));
+  }
+
+  /** Forecasts to subscribe to: "hourly" and/or "daily". */
+  forecastTypes() {
+    return this._class.forecasts;
   }
 
   weatherEntities() {
@@ -168,7 +173,7 @@ export class IdokepCard extends HTMLElement {
   _subscribe() {
     const wanted = new Set();
     if (this.isConnected) {
-      for (const type of this._class.forecasts) {
+      for (const type of this.forecastTypes()) {
         for (const id of this.weatherEntities()) {
           // Reloading the integration ends the subscription without a word, but the
           // entity is unavailable meanwhile. So subscribe again when it is back.
