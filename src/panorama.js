@@ -41,6 +41,10 @@ const MIN_DAYS = 3;
 const MAX_DAYS = 30;
 const DEFAULT_DAYS = 14;
 const MAX_MIN_HEIGHT = 1000;
+/** Sizes of the sun and the moon in percent of the usual ones. */
+const SIZE_OPTIONS = ["sun_size", "moon_size"];
+const MIN_SIZE = 50;
+const MAX_SIZE = 200;
 /** "current" is not a forecast: it shows only the present sky. */
 const FORECAST_TYPES = ["hourly", "daily", "current"];
 /** Options that hide a part of the current weather. */
@@ -1033,6 +1037,7 @@ export class IdokepPanoramaCard extends IdokepCard {
           wholeNumberField("min_height", 0, MAX_MIN_HEIGHT),
           wholeNumberField("fade_start", 0, 100),
           wholeNumberField("fade_end", 0, 100),
+          ...SIZE_OPTIONS.map((name) => wholeNumberField(name, MIN_SIZE, MAX_SIZE)),
         ]),
       ],
       [
@@ -1040,6 +1045,7 @@ export class IdokepPanoramaCard extends IdokepCard {
         ...HOURLY_OPTIONS,
         ...DAILY_OPTIONS,
         ...ANY_FORECAST_OPTIONS,
+        ...SIZE_OPTIONS,
         ...LOOK_OPTIONS,
       ],
     );
@@ -1055,6 +1061,7 @@ export class IdokepPanoramaCard extends IdokepCard {
     checkWholeNumber(config, "min_height", 0, MAX_MIN_HEIGHT);
     checkWholeNumber(config, "fade_start", 0, 100);
     checkWholeNumber(config, "fade_end", 0, 100);
+    for (const name of SIZE_OPTIONS) checkWholeNumber(config, name, MIN_SIZE, MAX_SIZE);
     const [start, end] = fadeOf(config) ?? [0, 100];
     if (start >= end) throw new Error(pageText("error.fade", { start, end }));
   }
@@ -1068,9 +1075,16 @@ export class IdokepPanoramaCard extends IdokepCard {
     this.toggleAttribute("current", this._isPresent);
     this.toggleAttribute("no-background", Boolean(config.hide_background));
     this.toggleAttribute("still", Boolean(config.hide_animation));
-    const height = config.min_height;
-    if (height === undefined) this.style.removeProperty("--panorama-min-height");
-    else this.style.setProperty("--panorama-min-height", `${height}px`);
+    const share = (size) => (size === undefined ? undefined : `${size / 100}`);
+    const { min_height: height, sun_size: sunSize, moon_size: moonSize } = config;
+    this._setStyle("--panorama-min-height", height === undefined ? undefined : `${height}px`);
+    this._setStyle("--sun-size", share(sunSize));
+    this._setStyle("--moon-size", share(moonSize));
+  }
+
+  _setStyle(name, value) {
+    if (value === undefined) this.style.removeProperty(name);
+    else this.style.setProperty(name, value);
   }
 
   getGridOptions() {
@@ -1126,7 +1140,13 @@ export class IdokepPanoramaCard extends IdokepCard {
     const { canvas } = this._sky;
     const place = this._card.querySelector(".living > .sky");
     if (canvas.parentNode !== place) place?.append(canvas);
-    this._sky.show(present.condition, sceneOf(present), Boolean(this._config.hide_animation));
+    const {
+      sun_size: sunSize = 100,
+      moon_size: moonSize = 100,
+      hide_animation: still,
+    } = this._config;
+    const scene = sceneOf(present, { sunSize: sunSize / 100, moonSize: moonSize / 100 });
+    this._sky.show(present.condition, scene, Boolean(still));
   }
 
   _startSky() {
@@ -1196,12 +1216,12 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 .sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
 .sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
 .sky .dusk { background: linear-gradient(transparent 5%, rgba(190,100,140,.3) 30%, rgba(240,130,110,.55) 55%, rgba(255,176,106,.85)); }
-.sky .sun { --size: 92px; inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
+.sky .sun { --size: calc(92px * var(--sun-size, 1)); inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
 /* Not a wide shadow, because Chromium draws a visible edge on it. */
-.sun::before { content: ""; position: absolute; inset: -200px; border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
-.current .sky .sun { --size: clamp(48px, 26cqh, 92px); }
+.sun::before { content: ""; position: absolute; inset: calc(-200px * var(--sun-size, 1)); border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
+.current .sky .sun { --size: calc(clamp(48px, 26cqh, 92px) * var(--sun-size, 1)); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
-.moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
+.moon { position: absolute; --size: calc(62px * var(--moon-size, 1)); top: 19%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
 .shade { opacity: .62; }
 .clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
 .rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }

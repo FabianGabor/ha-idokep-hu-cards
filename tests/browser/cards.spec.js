@@ -679,6 +679,26 @@ test("the living sky is bright in the daytime, dark in a storm and at night", as
   ignoreDriver();
 });
 
+test("the moon has seas, and its size follows the configuration", async ({ page }) => {
+  // A full moon near the middle of the night.
+  await page.clock.setFixedTime(new Date("2027-01-23T00:00:00+01:00"));
+  await showLiving(page, "clear-night");
+  /** Brightness along a line through the middle of the moon. */
+  const line = async () => {
+    const points = Array.from({ length: 280 }, (_, x) => [10 + x, 52]);
+    return (await colorsOf(page, points)).map((color) => (color[0] + color[1] + color[2]) / 3);
+  };
+  const width = (values) => values.filter((value) => value > 135).length;
+  const usual = await line();
+  const disc = usual.filter((value) => value > 135);
+  expect(Math.max(...disc) - Math.min(...disc)).toBeGreaterThan(40);
+  await page.evaluate(() => {
+    globalThis.card.setConfig({ ...globalThis.card._config, moon_size: 200 });
+  });
+  await expect.poll(async () => width(await line()), SLOW).toBeGreaterThan(width(usual) * 1.5);
+  ignoreDriver();
+});
+
 test("the living sky moves, but not with hide_animation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await showLiving(page, "pouring", { hide_animation: true });
