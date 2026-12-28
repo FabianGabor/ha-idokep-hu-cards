@@ -1,0 +1,18 @@
+homeassistant:
+  name: Teszt
+  latitude: 47.4979
+  longitude: 19.0402
+  time_zone: Europe/Budapest
+  country: HU
+  language: hu
+  unit_system: metric
+config:
+frontend:
+lovelace:
+  resource_mode: yaml
+  resources:
+    - url: /local/ha-idokep-hu-cards.js
+      type: module
+idokep_hu:
+logger:
+  default: warning

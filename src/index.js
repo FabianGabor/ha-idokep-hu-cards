@@ -9,6 +9,9 @@ import { IdokepPanoramaCard } from "./panorama.js";
 import { IdokepStationsCard } from "./stations.js";
 import { IdokepSummaryCard } from "./summary.js";
 
+/** @import { IdokepCard } from "./card.js" */
+/** @import { Suggest } from "./types.js" */
+
 const DOCUMENTATION = "https://github.com/FabianGabor/ha-idokep-hu-cards#kártyák";
 
 const isWeather = (entry) => entry.entity_id.startsWith("weather.");
@@ -27,7 +30,10 @@ function stationConfig(hass, entry, entity) {
   return hasKey(/^measured_/)(entry) ? { entity } : null;
 }
 
-/** Every card with the configuration that the card picker suggests for an entity. */
+/**
+ * Every card with the configuration that the card picker suggests for an entity.
+ * @type {[typeof IdokepCard, Suggest][]}
+ */
 const CARDS = [
   [IdokepPanoramaCard, locationOf(isWeather)],
   [IdokepDailyCard, locationOf((entry) => isWeather(entry) || isForecast(entry))],

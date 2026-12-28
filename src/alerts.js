@@ -3,6 +3,9 @@
 import { configForm, ENTITY_FIELD, IdokepCard, TITLE_FIELDS } from "./card.js";
 import { escapeHtml, icon, opens } from "./html.js";
 
+/** @import { CardConfig } from "./types.js" */
+/** @import { Location } from "./location.js" */
+
 const LEVELS = ["yellow", "orange", "red"];
 const TYPE_ICONS = {
   thunderstorm: "weather-lightning",
@@ -62,6 +65,10 @@ function summary(location, levels, types) {
   return location.t(unknown || types.some((item) => item.unknown) ? "alert.unknown" : "alert.none");
 }
 
+/**
+ * @param {Location} location
+ * @param {CardConfig} config
+ */
 export function renderAlerts(location, config) {
   if (config.hide_levels && config.hide_types) return "";
   const names = ["weather_alert", ...LEVELS.map((name) => `alert_${name}`)];

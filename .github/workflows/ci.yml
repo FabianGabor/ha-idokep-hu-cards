@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # New versions of Home Assistant and changes of the integration can break the cards.
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -31,12 +34,77 @@ jobs:
       - name: Függőségek telepítése
         run: npm ci
 
-      - name: Formázás ellenőrzése
+      - name: Formázás, kód és típusok ellenőrzése
         run: npm run lint
 
       # Also checks that dist/ is the build of src/.
       - name: Tesztek futtatása
         run: npm test
+
+      - name: Az integráció letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FabianGabor/HA-Idokep
+          path: .cache/integration
+
+      - name: Az entitáslista egyeztetése az integrációval
+        run: node scripts/check-entities.js .cache/integration/custom_components/idokep
+
+  browsers:
+    name: Browsers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tároló letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Node.js beállítása
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Függőségek és böngészők telepítése
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+
+      - name: Kártyák tesztelése Chromiumban, Firefoxban és WebKitben
+        run: npm run test:browser
+
+  home-assistant:
+    name: Home Assistant (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The minimum in hacs.json; keep them in sync.
+          - name: legrégebbi
+            version: 2026.10.0
+          - name: legújabb
+            version: ""
+    steps:
+      - name: Tároló letöltése
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Node.js beállítása
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: uv beállítása
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Függőségek és böngésző telepítése
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Kártyák tesztelése Home Assistantban
+        env:
+          HA_VERSION: ${{ matrix.version }}
+        run: npm run test:ha
 
   hacs:
     name: HACS validation

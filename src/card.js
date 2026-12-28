@@ -5,6 +5,8 @@ import { pageText } from "./i18n.js";
 import { DOMAINS, hasIdokep, idokepWeatherEntities, Location } from "./location.js";
 import { BASE_STYLES } from "./styles.js";
 
+/** @import { CardConfig, Day, GridOptions, Hass, Hour } from "./types.js" */
+
 /** Parts of `hass` that change how everything is shown. */
 const GLOBAL_KEYS = ["entities", "devices", "locale", "localize", "formatEntityState", "config"];
 
@@ -60,17 +62,33 @@ export class IdokepCard extends HTMLElement {
   static key = "";
   static styles = "";
   /** Forecasts to subscribe to: "hourly" and/or "daily". */
-  static forecasts = [];
+  static forecasts = /** @type {string[]} */ ([]);
   static cardSize = 4;
+  /** @type {GridOptions} */
   static gridOptions = { columns: 12, min_columns: 6 };
 
+  /**
+   * @param {Hass} hass
+   * @returns {CardConfig}
+   */
   static getStubConfig(hass) {
     return { entity: idokepWeatherEntities(hass)[0] ?? "" };
   }
 
+  /** @type {CardConfig} */
+  _config;
+  /** @type {Hass} */
+  _hass;
+  /** @type {Location[]} */
   _locations = [];
+  /** @type {{ hourly?: Hour[], daily?: Day[] }} */
   _forecasts = {};
   _subscriptions = new Map();
+
+  /** The class of the card, for its static properties. */
+  get _class() {
+    return /** @type {typeof IdokepCard} */ (this.constructor);
+  }
 
   /** The content of the card, as HTML. */
   content() {
@@ -122,11 +140,11 @@ export class IdokepCard extends HTMLElement {
   }
 
   getCardSize() {
-    return this.constructor.cardSize;
+    return this._class.cardSize;
   }
 
   getGridOptions() {
-    return { ...this.constructor.gridOptions };
+    return { ...this._class.gridOptions };
   }
 
   connectedCallback() {
@@ -150,7 +168,7 @@ export class IdokepCard extends HTMLElement {
   _subscribe() {
     const wanted = new Set();
     if (this.isConnected) {
-      for (const type of this.constructor.forecasts) {
+      for (const type of this._class.forecasts) {
         for (const id of this.weatherEntities()) {
           // Reloading the integration ends the subscription without a word, but the
           // entity is unavailable meanwhile. So subscribe again when it is back.
@@ -199,7 +217,7 @@ export class IdokepCard extends HTMLElement {
   _title(values) {
     const { title, hide_title: hidden } = this._config;
     if (hidden) return "";
-    const text = title || this.location.t(`${this.constructor.key}.title`, values);
+    const text = title || this.location.t(`${this._class.key}.title`, values);
     return `<h2>${escapeHtml(text)}</h2>`;
   }
 
@@ -227,10 +245,10 @@ export class IdokepCard extends HTMLElement {
 
   _createRoot() {
     const root = this.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${BASE_STYLES}${this.constructor.styles}</style><ha-card></ha-card>`;
+    root.innerHTML = `<style>${BASE_STYLES}${this._class.styles}</style><ha-card></ha-card>`;
     this._card = root.querySelector("ha-card");
     root.addEventListener("click", (event) => this._open(event));
-    root.addEventListener("keydown", (event) => {
+    root.addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       if (this._open(event)) event.preventDefault();
     });
@@ -239,8 +257,12 @@ export class IdokepCard extends HTMLElement {
   /** Replace the markup but keep the scroll position and the focus. */
   _replaceContent(html) {
     const scrolled = this._card.querySelector(".scroll")?.scrollLeft ?? 0;
-    const focusable = () => [...this._card.querySelectorAll("[tabindex]")];
-    const focused = focusable().indexOf(this.shadowRoot.activeElement);
+    const focusable = () =>
+      Array.from(
+        this._card.querySelectorAll("[tabindex]"),
+        (node) => /** @type {HTMLElement} */ (node),
+      );
+    const focused = focusable().indexOf(/** @type {HTMLElement} */ (this.shadowRoot.activeElement));
     this._card.innerHTML = html;
     const scroller = this._card.querySelector(".scroll");
     if (scroller) scroller.scrollLeft = scrolled;

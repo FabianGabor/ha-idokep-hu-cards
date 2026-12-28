@@ -58,7 +58,10 @@ jobs:
           npm run build
 
       - name: Tesztek futtatása
-        run: npm test
+        run: |
+          npm test
+          npx playwright install --with-deps chromium firefox webkit
+          npm run test:browser
 
       - name: HACS-ellenőrzés
         uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
