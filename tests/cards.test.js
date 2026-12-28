@@ -234,12 +234,13 @@ test("panorama draws the hail that is falling now, over the current weather only
 for (const [condition, layer, weight] of [
   ["lightning", "storm", "1.00"],
   ["hail", "storm", "1.00"],
-  ["pouring", "storm", "0.70"],
+  ["pouring", "storm", "0.85"],
+  ["rainy", "storm", "0.55"],
   ["pouring", "rainfall downpour", "1.00"],
   ["windy", "gusts", "1.00"],
   ["exceptional", "dust", "1.00"],
 ]) {
-  test(`an hour of severe weather is fully visible: ${condition} has ${layer}`, () => {
+  test(`an hour of severe weather is not smoothed away: ${condition} has ${layer}`, () => {
     const html = panorama(createHass(), only(condition, 12));
     const mask = html.match(new RegExp(`class="${layer}" style="([^"]*)`))[1];
     assert.ok(mask.includes(`rgba(0,0,0,${weight})`));

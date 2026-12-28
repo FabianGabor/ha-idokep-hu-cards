@@ -95,6 +95,7 @@ for (const [condition, part, number] of [
   ["pouring", 'class="rainfall downpour"', 1],
   ["pouring", 'class="storm"', 1],
   ["lightning", 'class="bolt"', 2],
+  ["rainy", 'class="storm"', 1],
   ["lightning", 'class="storm"', 1],
   ["lightning-rainy", 'class="storm"', 1],
   ["lightning-rainy", 'class="rainfall"', 1],
@@ -128,7 +129,13 @@ test("every kind of weather has its own picture", () => {
   assert.equal(new Set(conditions.map(drawing)).size, conditions.length);
   assert.equal(drawing("made-up"), drawing("sunny"));
   assert.ok(!sky("hail").includes("rainfall"));
-  assert.ok(!sky("rainy").includes("downpour") && !sky("rainy").includes("storm"));
+  assert.ok(!sky("rainy").includes("downpour"));
+});
+
+test("lightning strikes from the top edge", () => {
+  const starts = [...sky("lightning").matchAll(/<path d="M[\d.-]+ ([\d.-]+)/g)];
+  assert.equal(starts.length, 2);
+  for (const [, y] of starts) assert.ok(Number(y) < 0);
 });
 
 test("no star shines through the moon", () => {

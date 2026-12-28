@@ -85,7 +85,7 @@ function jagged([x, y], length, lean, steps, random) {
 const line = (points) => `M${points.map(([x, y]) => `${fixed(x)} ${fixed(y)}`).join("L")}`;
 
 /**
- * A flash of lightning with its branches, and the cloud that it lights up from inside.
+ * A flash of lightning with its branches, from the top edge of the sky, and the cloud that it lights up from inside.
  *
  * @param {number} position in % of the width
  * @param {Random} random
@@ -93,7 +93,7 @@ const line = (points) => `M${points.map(([x, y]) => `${fixed(x)} ${fixed(y)}`).j
  */
 export function bolt(position, random, scale = 1) {
   const lean = (random() - 0.5) * 5;
-  const trunk = jagged([60, 4], 186, lean, 15, random);
+  const trunk = jagged([60, -6], 200, lean, 15, random);
   const branches = [3, 6, 9].map((start, index) => {
     const side = (index % 2 ? 1 : -1) * (5 + 4 * random());
     return line(jagged(trunk[start], 62 - 12 * index, side, 6, random));
@@ -142,8 +142,8 @@ export const WEATHER_STYLES = `
 .dust > div { position: absolute; inset: 0; }
 .dust .haze { opacity: .72; }
 .dust .swirls { opacity: .75; -webkit-mask: var(--texture) 0 0 / 1500px 210px; mask: var(--texture) 0 0 / 1500px 210px; }
-.sky > .flash { inset: auto; top: 16%; width: 300px; height: 210px; transform: translate(-50%, -50%) scale(var(--scale)); background: radial-gradient(closest-side, rgba(232,232,255,.6), rgba(176,184,236,.24) 45%, transparent); }
-.bolt { position: absolute; top: 14%; height: clamp(96px, 52%, 260px); aspect-ratio: 3 / 5; transform: translateX(-50%) scale(var(--scale)); transform-origin: top; overflow: visible; fill: none; stroke: #fbfaff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px #d9d4ff) drop-shadow(0 0 12px rgba(168,160,255,.95)); }
+.sky > .flash { inset: auto; top: 0; width: 320px; height: 260px; transform: translate(-50%, -50%) scale(var(--scale)); background: radial-gradient(closest-side, rgba(232,232,255,.6), rgba(176,184,236,.24) 45%, transparent); }
+.bolt { position: absolute; top: 0; height: clamp(110px, 62%, 320px); aspect-ratio: 3 / 5; transform: translateX(-50%) scale(var(--scale)); transform-origin: top; overflow: visible; fill: none; stroke: #fbfaff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px #d9d4ff) drop-shadow(0 0 12px rgba(168,160,255,.95)); }
 .bolt .branch { stroke-width: 1.2; opacity: .85; }
 .sky .ice { border-radius: 0; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: conic-gradient(from -60deg, #fff 120deg, #a9c9da 0 240deg, #d8eaf3 0); transform: rotate(var(--turn)); }
 .gusts > i { position: absolute; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.34) 60%, transparent); }

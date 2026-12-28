@@ -125,7 +125,7 @@ const CLOUDINESS = {
   "windy-variant": 0.6,
 };
 /** How much the clouds tower. */
-const STORMINESS = { hail: 1, lightning: 1, "lightning-rainy": 1, pouring: 0.7 };
+const STORMINESS = { hail: 1, lightning: 1, "lightning-rainy": 1, pouring: 0.85, rainy: 0.55 };
 const RAIN = ["rainy", "snowy-rainy", "lightning-rainy"];
 const DOWNPOUR = ["pouring"];
 const HAIL = ["hail"];
