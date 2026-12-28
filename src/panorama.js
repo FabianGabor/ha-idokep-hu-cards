@@ -3,6 +3,8 @@
  *
  * Every hour or day is a column of the same width. The space on the left is empty: the
  * current weather is written over it. The land is the temperature curve.
+ *
+ * It can also show only the present sky, for example as the background of other cards.
  */
 
 import {
@@ -34,7 +36,9 @@ const MAX_HOURS = 36;
 const MIN_DAYS = 3;
 const MAX_DAYS = 30;
 const DEFAULT_DAYS = 14;
-const FORECAST_TYPES = ["hourly", "daily"];
+const MAX_MIN_HEIGHT = 1000;
+/** "current" is not a forecast: it shows only the present sky. */
+const FORECAST_TYPES = ["hourly", "daily", "current"];
 /** Options that hide a part of the current weather. */
 const CURRENT_OPTIONS = [
   "hide_name",
@@ -54,11 +58,25 @@ const FORECAST_OPTIONS = [
   "hide_day_names",
   "hide_times",
 ];
+/** Options for the look of the card, with every kind of forecast. */
+const LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source"];
+const MINUTE = 6e4;
 const HOUR = 36e5;
 const DAY = 24 * HOUR;
 /** Those that only one kind of forecast has. */
 const HOURLY_OPTIONS = ["hide_wind", "hide_wind_description", "hide_sun", "hide_day_names"];
 const DAILY_OPTIONS = ["hide_icons"];
+/** Those that every forecast has, but not the present sky. */
+const ANY_FORECAST_OPTIONS = ["hide_temperature", "hide_precipitation", "hide_times"];
+/** The present sky changes in steps of this length, so other updates leave it alone. */
+const SKY_STEP = 5 * MINUTE;
+/** The least height of a section's row and the gap between two, in pixels. */
+const ROW_HEIGHT = 56;
+const ROW_GAP = 8;
+/** The least height of the present sky in a section: two rows. */
+const PRESENT_MIN_HEIGHT = 2 * ROW_HEIGHT + ROW_GAP;
+/** Seconds after which every animation of the sky is at its start again. */
+const ANIMATION_CYCLE = 10080;
 /** Widths in pixels: a narrower card scrolls, in a wider one everything grows. */
 const HOUR_WIDTH = 27.5;
 const DAY_WIDTH = 46;
@@ -187,12 +205,43 @@ class DayTimeline extends Timeline {
   }
 }
 
+/** A single moment over the whole width of the card. */
+class Present extends Timeline {
+  constructor(condition, time) {
+    super([{ datetime: "", condition }], 1, 0);
+    this.condition = condition;
+    this.time = time;
+    // Neither the stars nor the disc of the sun can be seen through fog.
+    this.clouds = condition === "fog" ? 1 : cloudiness(condition);
+  }
+
+  cloudsAt() {
+    return this.clouds;
+  }
+
+  sunMinutes(_position, sun) {
+    if (sun.known) return sun.minutes(this.time);
+    if (this.condition === "clear-night") return -DAYLIGHT;
+    // Colors between day and night when nothing is known.
+    return this.condition ? DAYLIGHT : 0;
+  }
+}
+
 /** Sunrise and sunset of the first day, repeated for the days after it. */
 class Sun {
   constructor(sunrise, sunset) {
     this.rise = Date.parse(sunrise);
     this.set = Date.parse(sunset);
     this.known = !Number.isNaN(this.rise) && !Number.isNaN(this.set);
+  }
+
+  /** Move the times to the last sunrise before `time` and the sunset after that sunrise. */
+  around(time) {
+    if (!this.known) return this;
+    const dayLength = (((this.set - this.rise) % DAY) + DAY) % DAY;
+    this.rise = time - ((((time - this.rise) % DAY) + DAY) % DAY);
+    this.set = this.rise + dayLength;
+    return this;
   }
 
   /** Minutes since sunrise or until sunset, whichever is less; negative at night. */
@@ -247,10 +296,15 @@ function cloudGradient(timeline, sun, { day, night }) {
     return `rgb(${color}) ${position.toFixed(2)}%`;
   };
   const stops = timeline.items.map((_, index) => stop(index + 0.5));
-  // Over the current weather the sky can be different from the first day.
-  if (timeline instanceof DayTimeline) stops.unshift(stop(-1));
+  // Over the current weather the sky can be different from the first day. The present is
+  // a single column, but a gradient needs two colors.
+  if (!(timeline instanceof HourTimeline)) stops.unshift(stop(-1));
   return `linear-gradient(90deg,${stops})`;
 }
+
+/** Number of snowflakes over a whole forecast, and over the present sky. */
+const FLAKES = 900;
+const PRESENT_FLAKES = 260;
 
 const dot = (x, y, opacity, size) =>
   `<b style="left:${x.toFixed(2)}%;top:${y.toFixed(1)}%;opacity:${opacity.toFixed(2)};--size:${size.toFixed(1)}px"></b>`;
@@ -268,31 +322,36 @@ function stars(timeline, sun, random) {
   return html;
 }
 
+const flake = (x, y, depth) => dot(x, y, 0.4 + 0.6 * depth, 2 + depth * 3);
+
 function snowflakes(timeline, random) {
   if (!timeline.items.some((item) => SNOW.includes(item.condition))) return "";
   let html = "";
-  for (let i = 0; i < 900; i += 1) {
+  for (let i = 0; i < FLAKES; i += 1) {
     const x = random() * 100;
     const y = 18 + random() * 66;
     const depth = random();
     const item = timeline.items[timeline.indexAt(x)];
-    if (item && SNOW.includes(item.condition)) html += dot(x, y, 0.4 + 0.6 * depth, 2 + depth * 3);
+    if (item && SNOW.includes(item.condition)) html += flake(x, y, depth);
   }
   return html;
 }
+
+const bolt = (position, random) =>
+  `<svg class="bolt" viewBox="0 0 40 120" style="left:${position.toFixed(2)}%;top:${(20 + random() * 8).toFixed(0)}%"><path d="M24 0L8 52L20 50L6 120L34 40L21 42Z"/></svg>`;
 
 function lightning(timeline, random) {
   const step = timeline instanceof DayTimeline ? 1 : 2;
   return timeline.items
     .map((item, index) =>
       LIGHTNING.includes(item.condition) && index % step === 0
-        ? `<svg class="bolt" viewBox="0 0 40 120" style="left:${timeline.column(index + 0.5).toFixed(2)}%;top:${(20 + random() * 8).toFixed(0)}%"><path d="M24 0L8 52L20 50L6 120L34 40L21 42Z"/></svg>`
+        ? bolt(timeline.column(index + 0.5), random)
         : "",
     )
     .join("");
 }
 
-function moon(timeline, time) {
+function moon(time, position, opacity) {
   const lunation = 29.530588;
   const newMoon = Date.UTC(2000, 0, 6, 18, 14);
   const phase = ((((time - newMoon) / DAY / lunation) % 1) + 1) % 1;
@@ -300,10 +359,11 @@ function moon(timeline, time) {
   const waxing = phase < 0.5;
   const radius = 24;
   const lit = `M0 ${-radius}A${radius} ${radius} 0 0 ${waxing ? 1 : 0} 0 ${radius}A${Math.abs(radius * cosine).toFixed(2)} ${radius} 0 0 ${cosine > 0 === waxing ? 0 : 1} 0 ${-radius}Z`;
-  const position = timeline.position(time);
-  const opacity = 1 - 0.75 * timeline.cloudsAtTime(time);
   return `<svg class="moon" viewBox="-26 -26 52 52" style="left:${position.toFixed(2)}%;opacity:${opacity.toFixed(2)}"><circle r="${radius}" fill-opacity=".16"/><path d="${lit}"/></svg>`;
 }
+
+const sunDisc = (position, height, clouds) =>
+  `<div class="sun${clouds > 0.5 ? " veiled" : ""}" style="left:${position.toFixed(2)}%;top:${(40 - 22 * height).toFixed(1)}%;opacity:${(1 - 0.8 * clouds).toFixed(2)}"></div>`;
 
 /** The sun near noon and the moon at the clearest hour of each night. */
 function sunAndMoon(timeline, sun) {
@@ -318,7 +378,7 @@ function sunAndMoon(timeline, sun) {
       const time = Math.min(to - HOUR, Math.max(from + HOUR, noon + day * DAY));
       const height = Math.max(0, 1 - ((time - noon - day * DAY) / halfDay) ** 2);
       const clouds = timeline.cloudsAtTime(time);
-      html += `<div class="sun${clouds > 0.5 ? " veiled" : ""}" style="left:${timeline.position(time).toFixed(2)}%;top:${(40 - 22 * height).toFixed(1)}%;opacity:${(1 - 0.8 * clouds).toFixed(2)}"></div>`;
+      html += sunDisc(timeline.position(time), height, clouds);
     }
     const dusk = Math.max(sun.set + (day - 1) * DAY + HOUR, timeline.start);
     const dawn = Math.min(sun.rise + day * DAY - HOUR, timeline.end);
@@ -329,8 +389,28 @@ function sunAndMoon(timeline, sun) {
         const score = timeline.cloudsAtTime(time) + offCenter * 0.3;
         if (score < best.score) best = { time, score };
       }
-      if (timeline.cloudsAtTime(best.time) <= 0.5) html += moon(timeline, best.time);
+      const clouds = timeline.cloudsAtTime(best.time);
+      if (clouds <= 0.5) html += moon(best.time, timeline.position(best.time), 1 - 0.75 * clouds);
     }
+  }
+  return html;
+}
+
+/** The light of the present sky: it crosses the card between sunrise and sunset. */
+function presentLight(present, sun) {
+  if (!sun.known) return "";
+  const { time, clouds } = present;
+  const minutes = sun.minutes(time);
+  const glow = clamp(1 - Math.abs(minutes) / 75, 0, 1) * (1 - 0.6 * clouds);
+  let html = glow ? `<div class="dusk" style="opacity:${glow.toFixed(2)}"></div>` : "";
+  const dayLength = sun.set - sun.rise;
+  const elapsed = time - sun.rise;
+  if (elapsed < dayLength) {
+    const progress = elapsed / dayLength;
+    html += sunDisc(10 + 80 * progress, 1 - (2 * progress - 1) ** 2, clouds);
+  } else if (clouds <= 0.5) {
+    const progress = (elapsed - dayLength) / (DAY - dayLength);
+    html += moon(time, 10 + 80 * progress, (1 - 0.75 * clouds) * darkness(minutes));
   }
   return html;
 }
@@ -413,7 +493,10 @@ function curve(points) {
   return path;
 }
 
-function land(timeline, heights, showLine) {
+const landscape = (layers, line = "") =>
+  `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line}</svg>`;
+
+function land(timeline, heights, showLand, showLine) {
   const ridge = (layer) =>
     heights.map((height, index) => [
       timeline.column(index + 0.5) * 10,
@@ -433,8 +516,17 @@ function land(timeline, heights, showLine) {
   const line = showLine
     ? `<path class="ridge" d="${curve([...top, [1000, top.at(-1)[1]]])}"/>`
     : "";
-  return `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line}</svg>`;
+  return landscape(showLand ? layers : [], line);
 }
+
+/** Flat land, as high as it is under the current weather next to a forecast. */
+const flatLand = () =>
+  landscape(
+    [72, 78, 84, 90].map(
+      (height, layer) =>
+        `<path class="layer${layer}" d="M0 ${height}L1000 ${height}L1000 101L0 101Z"/>`,
+    ),
+  );
 
 /** The words of Időkép for the wind, once for neighbouring hours that share them. */
 function windTexts(timeline) {
@@ -669,12 +761,80 @@ function currentWeather(location, config) {
 
 const forecastType = (config) => config.forecast_type ?? "hourly";
 
+/** Heights (in %) between which the sky becomes transparent, or null if it doesn't. */
+function fadeOf({ fade_start: start, fade_end: end }) {
+  return start === undefined && end === undefined ? null : [start ?? 0, end ?? 100];
+}
+
+/** The style attribute of a layer that belongs to the sky. */
+function fadeStyle(config) {
+  const fade = fadeOf(config);
+  if (!fade) return "";
+  const mask = `linear-gradient(#000 ${fade[0]}%,transparent ${fade[1]}%)`;
+  return ` style="-webkit-mask-image:${mask};mask-image:${mask}"`;
+}
+
+/** The fog is in front of the land, so it has to become transparent separately. */
+const fadeFog = (fog, config) =>
+  fog && fadeOf(config) ? `<div class="fade"${fadeStyle(config)}>${fog}</div>` : fog;
+
+function landClass(config) {
+  if (!config.hide_land) return "";
+  // Without land the texts under the curve are on the sky, unless the sky ends above them.
+  return fadeOf(config) ? " no-land" : " no-land on-sky";
+}
+
+/** The clouds, as content of their layer. */
+const cloudLayers = (timeline, sun) =>
+  `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
+
+const FOG = "<i></i><i></i><i></i>";
+
+const sunOf = (location) =>
+  new Sun(location.state(location.sensor("sunrise")), location.state(location.sensor("sunset")));
+
+/**
+ * Only the present sky, the same over the whole width.
+ *
+ * @param {Location} location
+ * @param {CardConfig} config
+ * @param {number} now
+ */
+function renderPresent(location, config, now) {
+  const time = Math.floor(now / SKY_STEP) * SKY_STEP;
+  const sun = sunOf(location).around(time);
+  const condition = location.state(location.weather);
+  const present = new Present(condition, time);
+  const random = randomNumbers();
+  const layer = (...args) => weatherLayer(present, condition, ...args);
+  let weather = "";
+  // Stars or a bright sun would tell that the sky is clear.
+  if (condition) {
+    weather = stars(present, sun, random) + presentLight(present, sun);
+    weather += layer("clouds", cloudiness, cloudLayers(present, sun));
+    weather += layer("rainfall", oneOf(RAIN));
+    if (SNOW.includes(condition)) {
+      for (let i = 0; i < PRESENT_FLAKES; i += 1) {
+        weather += flake(random() * 100, random() * 100, random());
+      }
+    }
+    if (LIGHTNING.includes(condition)) {
+      weather += [22, 56, 84].map((position) => bolt(position, random)).join("");
+    }
+  }
+  return `<div class="panorama current${landClass(config)}">
+<div class="sky"${fadeStyle(config)}>${skyGradients(present, sun)}${weather}</div>
+${config.hide_land ? "" : flatLand()}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}
+${currentWeather(location, config)}</div>`;
+}
+
 /**
  * @param {Location} location
  * @param {{ hourly?: Hour[], daily?: Day[] }} forecasts
  * @param {CardConfig} config
  */
 export function renderPanorama(location, forecasts, config, now = Date.now()) {
+  if (forecastType(config) === "current") return renderPresent(location, config, now);
   const isDaily = forecastType(config) === "daily";
   const hours = (forecasts.hourly ?? [])
     .filter((hour) => Date.parse(hour.datetime) > now - HOUR)
@@ -686,12 +846,9 @@ export function renderPanorama(location, forecasts, config, now = Date.now()) {
     const text = CURRENT_OPTIONS.every((name) => config[name])
       ? `<div class="now"><div class="condition">${escapeHtml(location.missingForecast(isDaily ? forecasts.daily : forecasts.hourly))}</div></div>`
       : current;
-    return `<div class="panorama waiting"><div class="sky"></div>${text}</div>`;
+    return `<div class="panorama waiting${landClass(config)}"><div class="sky"${fadeStyle(config)}></div>${text}</div>`;
   }
-  const sun = new Sun(
-    location.state(location.sensor("sunrise")),
-    location.state(location.sensor("sunset")),
-  );
+  const sun = sunOf(location);
   const nowWidth = CURRENT_OPTIONS.every((name) => config[name])
     ? NO_NOW_WIDTH[forecastType(config)]
     : NOW_WIDTH;
@@ -701,13 +858,12 @@ export function renderPanorama(location, forecasts, config, now = Date.now()) {
   const random = randomNumbers();
   const condition = location.state(location.weather);
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
-  const clouds = `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
   const showLine =
     !config.hide_temperature && timeline.items.some((item) => isNumber(item.temperature));
-  return `<div class="scroll"><div class="panorama" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
-<div class="sky">${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random)}${lights}
-${layer("clouds", cloudiness, clouds)}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
-${land(timeline, heights, showLine)}${layer("fog", oneOf(["fog"]), "<i></i><i></i><i></i>")}${overlay}
+  return `<div class="scroll"><div class="panorama${landClass(config)}" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
+<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random)}${lights}
+${layer("clouds", cloudiness, cloudLayers(timeline, sun))}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
+${land(timeline, heights, !config.hide_land, showLine)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
 ${current}</div></div>`;
 }
@@ -716,15 +872,18 @@ const CLOUD_TEXTURE = encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' width='900' height='420'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.0045 .013' numOctaves='5' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 3.4 0 0 0 -1.55'/></filter><rect width='900' height='420' filter='url(#f)'/></svg>",
 ).replace(/[()']/g, (character) => `%${character.charCodeAt(0).toString(16)}`);
 
-/** A closed group of switches in the visual editor; its values are options of the card. */
-const switches = (name, options) => ({
+/** A closed group of fields and switches in the visual editor; its values are options of the card. */
+const switches = (name, options, fields = []) => ({
   name,
   type: "expandable",
   flatten: true,
-  schema: options.map((option) => ({ name: option, selector: { boolean: {} } })),
+  schema: [...fields, ...options.map((option) => ({ name: option, selector: { boolean: {} } }))],
 });
 
 export class IdokepPanoramaCard extends IdokepCard {
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  _clock;
+
   static key = "panorama";
   static cardSize = 11;
   /** @type {GridOptions} */
@@ -747,8 +906,19 @@ export class IdokepPanoramaCard extends IdokepCard {
         wholeNumberField("days", MIN_DAYS, MAX_DAYS),
         switches("current_options", CURRENT_OPTIONS),
         switches("forecast_options", FORECAST_OPTIONS),
+        switches("look_options", LOOK_OPTIONS, [
+          wholeNumberField("min_height", 0, MAX_MIN_HEIGHT),
+          wholeNumberField("fade_start", 0, 100),
+          wholeNumberField("fade_end", 0, 100),
+        ]),
       ],
-      ["entity", "forecast_type", "hours", "days", ...HOURLY_OPTIONS, ...DAILY_OPTIONS],
+      [
+        ...["entity", "forecast_type", "hours", "days", "min_height", "fade_start", "fade_end"],
+        ...HOURLY_OPTIONS,
+        ...DAILY_OPTIONS,
+        ...ANY_FORECAST_OPTIONS,
+        ...LOOK_OPTIONS,
+      ],
     );
   }
 
@@ -759,10 +929,79 @@ export class IdokepPanoramaCard extends IdokepCard {
     if (!FORECAST_TYPES.includes(forecastType(config))) {
       throw new Error(pageText("error.forecast_type", { value: config.forecast_type }));
     }
+    checkWholeNumber(config, "min_height", 0, MAX_MIN_HEIGHT);
+    checkWholeNumber(config, "fade_start", 0, 100);
+    checkWholeNumber(config, "fade_end", 0, 100);
+    const [start, end] = fadeOf(config) ?? [0, 100];
+    if (start >= end) throw new Error(pageText("error.fade", { start, end }));
+  }
+
+  get _isPresent() {
+    return forecastType(this._config) === "current";
+  }
+
+  setConfig(config) {
+    super.setConfig(config);
+    this.toggleAttribute("current", this._isPresent);
+    this.toggleAttribute("no-background", Boolean(config.hide_background));
+    const height = config.min_height;
+    if (height === undefined) this.style.removeProperty("--panorama-min-height");
+    else this.style.setProperty("--panorama-min-height", `${height}px`);
+  }
+
+  getGridOptions() {
+    const options = super.getGridOptions();
+    const height = this._config.min_height ?? (this._isPresent ? PRESENT_MIN_HEIGHT : 0);
+    // Rows that are too low for the card would let it reach over the next one.
+    const needed = Math.max(1, Math.ceil((height + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
+    return {
+      ...options,
+      rows: Math.max(options.rows, needed),
+      min_rows: this._isPresent ? needed : Math.max(options.min_rows, needed),
+    };
+  }
+
+  _update() {
+    super._update();
+    // The present sky changes with the time too, not only with the entities.
+    const wanted = this.isConnected && this._config && this._isPresent;
+    if (wanted) this._clock ??= setInterval(() => this._render(), MINUTE);
+    else this._stopClock();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._stopClock();
+  }
+
+  _stopClock() {
+    clearInterval(this._clock);
+    this._clock = undefined;
+  }
+
+  _source() {
+    return this._config.hide_source ? "" : super._source();
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    // The animations start again when the card is put back on the page.
+    if (this._card) this._setPhase();
+  }
+
+  _replaceContent(html) {
+    super._replaceContent(html);
+    this._setPhase();
+  }
+
+  /** Let the new clouds go on from where the old ones were. */
+  _setPhase() {
+    const seconds = (Date.now() / 1000) % ANIMATION_CYCLE;
+    /** @type {HTMLElement} */ (this._card).style.setProperty("--phase", `-${seconds.toFixed(3)}s`);
   }
 
   forecastTypes() {
-    return [forecastType(this._config)];
+    return this._isPresent ? [] : [forecastType(this._config)];
   }
 
   content() {
@@ -783,17 +1022,22 @@ export class IdokepPanoramaCard extends IdokepCard {
   }
 
   static styles = `
-ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}"); }
-:host([in-grid]) .panorama { min-height: 440px; }
+ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}"); }
+:host([in-grid]) .panorama { min-height: var(--panorama-min-height, 440px); }
+:host([in-grid][current]) :is(ha-card, .panorama) { min-height: var(--panorama-min-height, ${PRESENT_MIN_HEIGHT}px); }
+:host([no-background]) ha-card { background: none; border: none; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .scroll { height: 100%; }
 @media (hover: none) { .scroll { scrollbar-width: none; } }
-.panorama { position: relative; height: 100%; min-height: 560px; overflow: hidden; container-type: size; color: #fff; }
-.sky, .sky > div, .fog, .fog > i, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
+.panorama { position: relative; height: 100%; min-height: var(--panorama-min-height, 560px); overflow: hidden; container-type: size; color: #fff; }
+.sky, .sky > div, .fade, .fog, .fog > i, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
 .waiting .sky { background: linear-gradient(#2f7db2, #a9d8ea 80%, var(--ground) 80%); }
+.waiting.no-land .sky { background: linear-gradient(#2f7db2, #a9d8ea); }
 .sky .horizon { -webkit-mask-image: linear-gradient(transparent 6%, #000 72%); mask-image: linear-gradient(transparent 6%, #000 72%); }
 .sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
 .sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
+.sky .dusk { background: linear-gradient(transparent 5%, rgba(190,100,140,.3) 30%, rgba(240,130,110,.55) 55%, rgba(255,176,106,.85)); }
 .sky .sun { inset: auto; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75), 0 0 150px 70px rgba(255,226,150,.4); }
+.current .sun { --size: min(92px, 26cqh); width: var(--size); height: var(--size); margin: calc(var(--size) / -2); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
 .moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
 .bolt { position: absolute; width: 34px; height: 104px; margin-left: -17px; fill: #fff3b8; filter: drop-shadow(0 0 14px rgba(255,236,150,.9)); }
@@ -804,11 +1048,16 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .layer0, .layer1 { fill-opacity: .42; }
 .layer2 { fill-opacity: .55; }
 .ridge { fill: none; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.fog { pointer-events: none; }
+.fade, .fog { pointer-events: none; }
 .fog > i { inset: auto -4%; height: 26%; background: linear-gradient(transparent, rgba(235,243,246,.9) 50%, transparent); -webkit-mask: var(--texture) 0 0 / 1300px 260px; mask: var(--texture) 0 0 / 1300px 260px; }
 .fog > i:nth-child(1) { top: 40%; opacity: .75; }
 .fog > i:nth-child(2) { top: 52%; height: 30%; -webkit-mask: none; mask: none; opacity: .55; }
 .fog > i:nth-child(3) { top: 60%; height: 28%; -webkit-mask-position: 500px 0; mask-position: 500px 0; opacity: .9; }
+/* The present sky can become transparent low on the card, so its weather is higher. */
+.current .rainfall > i { -webkit-mask-image: linear-gradient(transparent, #000 25%); mask-image: linear-gradient(transparent, #000 25%); }
+.current .fog > i:nth-child(1) { top: 6%; height: 40%; }
+.current .fog > i:nth-child(2) { top: 14%; height: 60%; }
+.current .fog > i:nth-child(3) { top: 45%; height: 50%; }
 .sun-label { position: absolute; top: 16%; width: 1px; height: 28%; background: linear-gradient(transparent, rgba(255,255,255,.7)); }
 .sun-label span { position: absolute; left: 8px; bottom: 0; white-space: nowrap; font-size: 14px; font-weight: 500; text-shadow: 0 1px 8px rgba(10,30,50,.5); }
 .sun-label.before span { left: auto; right: 8px; text-align: right; }
@@ -848,6 +1097,9 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .daily .degrees { font-size: 16px; }
 /* Shorter in a low card, so that the bars don't cover the temperatures. */
 .daily .chance { min-height: 2px; height: calc(var(--part) * 62px); height: calc(var(--part) * clamp(20px, 32cqh - var(--base) - 8px, 62px)); }
+/* On the sky the colors of the theme would be hard to read. */
+.on-sky { --ink: #fff; --soft: #fff; text-shadow: 0 0 6px rgba(8,28,44,.8); }
+.on-sky .tip { --ink: #0c2233; --ground: #fff; text-shadow: none; }
 .chance span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--ink); }
 .now { position: absolute; left: 20px; top: 18px; max-width: 230px; pointer-events: none; text-shadow: 0 1px 18px rgba(8,34,54,.45); }
 .now [data-entity] { pointer-events: auto; }
@@ -856,6 +1108,7 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 @container card (max-width: 400px) { .now { top: 32px; } }
 .name { font-size: 26px; font-weight: 600; line-height: 1.2; }
 .temperature { width: max-content; font-size: 84px; font-size: clamp(84px, min(22cqh, 9.5cqw), 150px); font-weight: 300; line-height: 1; letter-spacing: -.05em; }
+.current .temperature { font-size: clamp(40px, min(30cqh, 22cqw), 150px); }
 .temperature sup { font-size: .55em; line-height: 0; vertical-align: .52em; }
 .now .condition { margin-top: 6px; font-size: 22px; font-weight: 600; line-height: 1.25; }
 .now .forecast { margin-top: 3px; font-size: 15px; line-height: 1.35; }
@@ -865,6 +1118,7 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
   .fog > i { animation: drift 48s ease-in-out infinite alternate; }
   .fog > i:nth-child(2) { animation-duration: 70s; animation-direction: alternate-reverse; }
   .puffs { animation: drift 90s ease-in-out infinite alternate; }
+  .current :is(.puffs, .fog > i) { animation-delay: var(--phase); }
   @keyframes drift { from { transform: translateX(-2.5%); } to { transform: translateX(2.5%); } }
 }
 `;

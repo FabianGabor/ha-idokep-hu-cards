@@ -6,6 +6,15 @@ class FakeElement extends EventTarget {
   scrollLeft = 0;
   isConnected = false;
   markup = "";
+  style = {
+    values: {},
+    setProperty(name, value) {
+      this.values[name] = value;
+    },
+    removeProperty(name) {
+      delete this.values[name];
+    },
+  };
 
   get innerHTML() {
     return this.markup;

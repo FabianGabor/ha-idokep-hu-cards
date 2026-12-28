@@ -115,3 +115,41 @@ test("the visual editor changes the card", async ({ page }) => {
     forecast_type: "daily",
   });
 });
+
+test("the present sky fills a low section and can be set in the editor", async ({ page }) => {
+  const config = {
+    ...configOf("panorama"),
+    forecast_type: "current",
+    hide_land: true,
+    fade_start: 38,
+    fade_end: 78,
+  };
+  const grid = { grid_options: { columns: 12, rows: 3 } };
+  await open(page, "teszt-hatter", [{ ...config, ...grid }], "?edit=1");
+  const card = page.locator(
+    "hui-section idokep-panorama-card, hui-grid-section idokep-panorama-card",
+  );
+  await expect(card.locator(".panorama.current")).toBeVisible();
+  // Three rows of 56 px with two gaps of 8 px.
+  expect((await card.locator(".panorama").boundingBox()).height).toBeLessThanOrEqual(184);
+  await page
+    .locator("hui-card-edit-mode")
+    .first()
+    .click({ position: { x: 150, y: 90 } });
+  const dialog = page.locator("hui-dialog-edit-card");
+  await expect(dialog.getByText("Csak a mostani ég")).toBeVisible();
+  await expect(dialog.locator(".hour")).toHaveCount(0);
+  await dialog.getByText("Megjelenés", { exact: true }).click();
+  await expect(dialog.getByText("Legkisebb magasság (px)")).toBeVisible();
+  await expect(dialog.locator("a.source")).toHaveCount(1);
+  await dialog
+    .locator("ha-formfield, ha-selector-boolean", { hasText: "Időkép-link elrejtése" })
+    .locator("ha-switch")
+    .first()
+    .click();
+  await expect(dialog.locator("a.source")).toHaveCount(0);
+  await dialog.getByText("Mentés").click();
+  await expect(dialog).toBeHidden();
+  const saved = await call(page, { type: "lovelace/config", url_path: "teszt-hatter" });
+  expect(saved.views[0].sections[0].cards[0]).toEqual({ ...config, ...grid, hide_source: true });
+});

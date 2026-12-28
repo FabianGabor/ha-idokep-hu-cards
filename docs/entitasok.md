@@ -24,6 +24,8 @@ A beállításban csak a helyszín `weather` entitása szerepel. A többit a ká
 | Óránkénti előrejelzés: `datetime`, `condition`, `temperature`, `precipitation`, `precipitation_probability`, `wind_speed`, `wind_bearing`, `wind_description` | panoráma |
 | Napi előrejelzés: `datetime`, `condition`, `temperature`, `templow`, `precipitation` | napi előrejelzés, panoráma |
 
+A panoráma `current` módja nem kér előrejelzést, csak a `weather` entitás állapotát és a szenzorokat használja. Ha az állapot nem ismert, az ég semleges marad: nincs rajta sem felhő, sem nap, hold vagy csillag.
+
 A `wind_description` és a `precipitation` attribútum nem része a Home Assistant szabványos időjárás-entitásának.
 
 ## Szenzorok (`sensor`)
@@ -32,7 +34,7 @@ A `wind_description` és a `precipitation` attribútum nem része a Home Assista
 |---|---|---|---|
 | `condition_hu` | | panoráma | a Home Assistant szövege látszik |
 | `short_forecast` | | panoráma | kimarad |
-| `sunrise`, `sunset` | | panoráma | nincs éjszaka, nap és hold |
+| `sunrise`, `sunset` | | panoráma | nincs éjszaka, nap és hold; a `current` mód `clear-night` állapotnál éjszakai eget mutat |
 | `next_phenomenon` | `phenomena`: `date`, `type`, `description` | napi előrejelzés | nincsenek jelenségek |
 | `phenomenon_today`, `phenomenon_tomorrow` | | mai áttekintés | üzenet |
 | `nearest_observation` | `place`, `distance`, `description`, `temperature` | mai áttekintés | üzenet |

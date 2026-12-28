@@ -65,22 +65,22 @@ A kártyák sarkában az „Időkép” felirat a helyszín oldalát nyitja meg 
 | Beállítás | Leírás | Alapérték |
 |---|---|---|
 | `entity` | A helyszín `weather` entitása | kötelező |
-| `forecast_type` | Az előrejelzés: `hourly` (óránkénti) vagy `daily` (napi) | `hourly` |
+| `forecast_type` | Az előrejelzés: `hourly` (óránkénti) vagy `daily` (napi). A `current` csak a mostani eget mutatja, előrejelzés nélkül | `hourly` |
 | `hours` | Órák száma az óránkénti előrejelzésnél, 6–36 | 36 |
 | `days` | Napok száma a napi előrejelzésnél, 3–30 | 14 |
 
 A kártya elemei egyenként kikapcsolhatók, a szerkesztőben vagy YAML-ben a `true` értékkel. Alapból mindegyik látszik.
 
-| Beállítás | Mit rejt el? | Melyik előrejelzésnél? |
+| Beállítás | Mit rejt el? | Melyik módban? |
 |---|---|---|
-| `hide_name` | A helyszín neve | mindkettő |
-| `hide_current_temperature` | Aktuális hőmérséklet | mindkettő |
-| `hide_condition` | Az időjárás leírása | mindkettő |
-| `hide_short_forecast` | Rövid előrejelzés | mindkettő |
-| `hide_alert` | Figyelmeztetés | mindkettő |
-| `hide_temperature` | A hőmérséklet vonala és értékei | mindkettő |
-| `hide_precipitation` | A csapadék oszlopai | mindkettő |
-| `hide_times` | Órák, illetve dátumok | mindkettő |
+| `hide_name` | A helyszín neve | mindegyik |
+| `hide_current_temperature` | Aktuális hőmérséklet | mindegyik |
+| `hide_condition` | Az időjárás leírása | mindegyik |
+| `hide_short_forecast` | Rövid előrejelzés | mindegyik |
+| `hide_alert` | Figyelmeztetés | mindegyik |
+| `hide_temperature` | A hőmérséklet vonala és értékei | óránkénti, napi |
+| `hide_precipitation` | A csapadék oszlopai | óránkénti, napi |
+| `hide_times` | Órák, illetve dátumok | óránkénti, napi |
 | `hide_icons` | Időjárásikonok | napi |
 | `hide_wind` | Szélirány és szélsebesség | óránkénti |
 | `hide_wind_description` | A szél leírása | óránkénti |
@@ -94,6 +94,36 @@ type: custom:idokep-panorama-card
 entity: weather.idokep_budapest
 forecast_type: daily
 days: 7
+hide_alert: true
+```
+
+#### Megjelenés és használat háttérként
+
+Ezek a beállítások mindegyik módban működnek. Mindegyik elhagyható.
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `min_height` | A kártya legkisebb magassága képpontban, 0–1000. `0` esetén a kártya a befoglaló elemet tölti ki, ezért annak legyen saját magassága | a mód és a nézet szerinti magasság |
+| `fade_start`, `fade_end` | Az ég a két magasság között fokozatosan átlátszóvá válik. Felülről mért százalék, 0–100; ha csak az egyiket adod meg, a másik 0, illetve 100 | nincs átmenet |
+| `hide_land` | A domb elrejtése | `false` |
+| `hide_background` | A kártya hátterének, keretének, árnyékának és lekerekítésének elrejtése | `false` |
+| `hide_source` | Az „Időkép” link elrejtése. Ha elrejted, kérjük, máshol tüntesd fel, hogy az adatok az Időképről származnak | `false` |
+
+A `forecast_type: current` módban az ég a kártya teljes szélességében a mostani napszakot és időjárást mutatja, és magától követi a hajnalt és az alkonyatot. Szekciós nézetben alacsonyabbra is állítható, mint az előrejelzések. Így lehet belőle például egy másik kártya háttere, amelynek az alja beleolvad a mögötte lévő színbe:
+
+```yaml
+type: custom:idokep-panorama-card
+entity: weather.idokep_budapest
+forecast_type: current
+min_height: 0
+fade_start: 38
+fade_end: 78
+hide_land: true
+hide_background: true
+hide_name: true
+hide_current_temperature: true
+hide_condition: true
+hide_short_forecast: true
 hide_alert: true
 ```
 

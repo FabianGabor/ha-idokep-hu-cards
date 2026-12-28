@@ -138,8 +138,12 @@ test("the editor has a switch for every part", () => {
     groups.every((group) => group.flatten),
     "the options are not nested in the YAML",
   );
-  const names = groups.flatMap((group) => group.schema.map(({ name }) => name));
-  assert.deepEqual(names, Object.keys(PARTS));
+  const names = groups.map((group) => group.schema.map(({ name }) => name));
+  assert.deepEqual(names.slice(0, 2).flat(), Object.keys(PARTS));
+  assert.deepEqual(names[2], [
+    ...["min_height", "fade_start", "fade_end"],
+    ...["hide_land", "hide_background", "hide_source"],
+  ]);
 });
 
 for (const [option, parts] of Object.entries(PARTS)) {
