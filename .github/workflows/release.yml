@@ -1,6 +1,13 @@
 name: Kiadás
 
 on:
+  # Called by ci.yml after a merge into dev (beta) or main (stable).
+  workflow_call:
+    inputs:
+      channel:
+        required: true
+        type: string
+  # For a beta of another branch, or to repeat a failed release.
   workflow_dispatch:
     inputs:
       channel:
@@ -15,7 +22,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: release
+  # Per branch, so that a waiting stable release is never replaced by a beta.
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +43,9 @@ jobs:
           exit 1
 
       # Browsers and Home Assistant are tested there; the release only changes the version.
+      # When ci.yml calls this workflow, its jobs have already passed.
       - name: A CI eredményének ellenőrzése
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
