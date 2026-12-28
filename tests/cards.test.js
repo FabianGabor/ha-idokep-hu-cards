@@ -224,8 +224,30 @@ test("panorama draws hail only over its hours", () => {
   assert.ok(!panorama(createHass(), hourly()).includes("ice"));
 });
 
+test("panorama draws the hail that is falling now, over the current weather only", () => {
+  const html = panorama(withState(createHass(), WEATHER, "hail"), hourly());
+  const places = [...html.matchAll(/class="ice" style="left:([\d.]+)/g)].map(([, x]) => Number(x));
+  assert.ok(places.length > 50);
+  assert.ok(places.every((x) => x <= (9 / 45) * 100));
+});
+
+for (const [condition, layer, weight] of [
+  ["lightning", "storm", "1.00"],
+  ["hail", "storm", "1.00"],
+  ["pouring", "storm", "0.70"],
+  ["pouring", "rainfall downpour", "1.00"],
+  ["windy", "gusts", "1.00"],
+  ["exceptional", "dust", "1.00"],
+]) {
+  test(`an hour of severe weather is fully visible: ${condition} has ${layer}`, () => {
+    const html = panorama(createHass(), only(condition, 12));
+    const mask = html.match(new RegExp(`class="${layer}" style="([^"]*)`))[1];
+    assert.ok(mask.includes(`rgba(0,0,0,${weight})`));
+  });
+}
+
 test("panorama draws storms, wind and dust only when they are forecast", () => {
-  const parts = ['class="storm"', 'class="gusts"', 'class="dust"', 'class="heavy"'];
+  const parts = ['class="storm"', 'class="gusts"', 'class="dust"', "downpour"];
   const plain = panorama(createHass(), hourly());
   const wild = panorama(
     createHass(),

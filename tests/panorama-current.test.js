@@ -90,10 +90,9 @@ test("the glow of the twilight is over the whole width", () => {
 
 for (const [condition, part, number] of [
   ["cloudy", 'class="clouds"', 1],
-  ["pouring", 'class="rainfall"', 1],
   ["snowy", "--size", 260],
   ["fog", 'class="fog"', 1],
-  ["pouring", 'class="heavy"', 1],
+  ["pouring", 'class="rainfall downpour"', 1],
   ["pouring", 'class="storm"', 1],
   ["lightning", 'class="bolt"', 2],
   ["lightning", 'class="storm"', 1],
@@ -124,9 +123,12 @@ test("every kind of weather has its own picture", () => {
     ...["sunny", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "lightning"],
     ...["lightning-rainy", "snowy", "snowy-rainy", "hail", "windy", "windy-variant", "exceptional"],
   ];
-  assert.equal(new Set(conditions.map((condition) => sky(condition))).size, conditions.length);
+  // Only the drawing, without the texts and labels that name the condition.
+  const drawing = (condition) => sky(condition).split('<div class="now"')[0];
+  assert.equal(new Set(conditions.map(drawing)).size, conditions.length);
+  assert.equal(drawing("made-up"), drawing("sunny"));
   assert.ok(!sky("hail").includes("rainfall"));
-  assert.ok(!sky("rainy").includes("heavy") && !sky("rainy").includes("storm"));
+  assert.ok(!sky("rainy").includes("downpour") && !sky("rainy").includes("storm"));
 });
 
 test("no star shines through the moon", () => {
