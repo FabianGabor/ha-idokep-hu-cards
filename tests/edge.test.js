@@ -172,8 +172,8 @@ test("texts near the right edge of the panorama are not cut off", () => {
   assert.match(panorama(hourly(12), hass), /class="sun-label" .*Napnyugta 21:00/);
   assert.match(panorama(hourly(7), hass), /class="sun-label before" .*Napnyugta 21:00/);
   // Little room on both sides: two lines on the roomier side, or nothing.
-  const sunset = (time, count) =>
-    panorama(hourly(count), withState(createHass(), "sensor.a2", `2026-12-18T${time}:00Z`));
+  const sunset = (time, length) =>
+    panorama(hourly(length), withState(createHass(), "sensor.a2", `2026-12-18T${time}:00Z`));
   assert.match(sunset("19:00", 6), /class="sun-label before narrow" /);
   assert.match(sunset("18:00", 6), /class="sun-label narrow" /);
   assert.ok(!sunset("18:00", 5).includes('class="sun-label'));
