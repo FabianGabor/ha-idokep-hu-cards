@@ -39,9 +39,9 @@ test("a day has its date, temperatures, weather and precipitation", () => {
   assert.equal(count(html, '<div class="low">−1°</div>'), 14);
   assert.ok(html.includes("Csapadék, mm"));
   assert.ok(html.includes("legalacsonyabb"));
-  // A full bar is 4 mm: 1 and 2 mm are 16 and 31 pixels.
-  assert.equal(count(html, 'style="height:16px"'), 5);
-  assert.equal(count(html, 'style="height:31px"'), 4);
+  // A full bar is 4 mm.
+  assert.equal(count(html, 'style="--part:0.250"'), 5);
+  assert.equal(count(html, 'style="--part:0.500"'), 4);
   for (const part of ["sun-label", 'class="sun"', "glow", 'class="moon"', 'class="winds"']) {
     assert.ok(!html.includes(part), `${part} is a matter of hours`);
   }
@@ -58,12 +58,13 @@ test("days without some values leave them out", () => {
   assert.equal(count(noLow, '<div class="low"></div>'), 4, "the rows stay aligned");
 });
 
-test("the smallest precipitation is visible, inches have their own scale", () => {
-  const drizzle = daily(3, (i) => ({ precipitation: i ? 0.1 : 40 }));
-  assert.equal(count(render(DAILY, { days: drizzle }), 'style="height:2px"'), 2);
+test("the wettest day has a full bar, inches have their own scale", () => {
+  const storm = render(DAILY, { days: daily(3, (i) => ({ precipitation: i ? 0.1 : 40 })) });
+  assert.equal(count(storm, 'style="--part:1.000"'), 1);
+  assert.equal(count(storm, 'style="--part:0.003"'), 2);
   const hass = withState(createHass(), WEATHER, "cloudy", { precipitation_unit: "in" });
   const html = render(DAILY, { hass, days: daily(3, () => ({ precipitation: 0.08 })) });
-  assert.equal(count(html, 'style="height:31px"><span>0,08</span>'), 3);
+  assert.equal(count(html, 'style="--part:0.500"><span>0,08</span>'), 3);
   assert.ok(html.includes("Csapadék, in"));
   const other = withState(createHass(), WEATHER, "cloudy", { precipitation_unit: undefined });
   assert.ok(render(DAILY, { hass: other }).includes("Csapadék, mm"));
@@ -175,6 +176,22 @@ test("with everything hidden the sky and the details stay", () => {
     assert.ok(html.includes('class="sky"') && html.includes('class="land"'));
     assert.ok(!html.includes("row-name") && !/<div class="degrees">[^<]/.test(html));
     assert.ok(columns(html) > 10);
+  }
+});
+
+test("without the current weather the card says why there is no forecast", () => {
+  const names = ["name", "current_temperature", "condition", "short_forecast", "alert"];
+  const config = Object.fromEntries(names.map((name) => [`hide_${name}`, true]));
+  const show = (type, forecasts) =>
+    renderPanorama(
+      new Location(createHass(), WEATHER),
+      forecasts,
+      { ...config, forecast_type: type },
+      NOW,
+    );
+  for (const type of ["hourly", "daily"]) {
+    assert.match(show(type, {}), /Az előrejelzés betöltése/);
+    assert.match(show(type, { [type]: [] }), /most nem elérhető/);
   }
 });
 

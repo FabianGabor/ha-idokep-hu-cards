@@ -64,7 +64,7 @@ const HOUR_WIDTH = 27.5;
 const DAY_WIDTH = 46;
 const NOW_WIDTH = 247.5;
 /** Room for the names of the rows when the whole current weather is hidden. */
-const NO_NOW_WIDTH = 82.5;
+const NO_NOW_WIDTH = { hourly: 82.5, daily: 130 };
 /** Minutes since sunrise from which the sky has the colors of the day. */
 const DAYLIGHT = 170;
 
@@ -162,6 +162,12 @@ class HourTimeline extends Timeline {
     return this.column((time - this.first) / HOUR + 0.5);
   }
 
+  /** How much of the sky the clouds cover at the hour nearest to a time. */
+  cloudsAtTime(time) {
+    const index = clamp(Math.round((time - this.first) / HOUR), 0, this.count - 1);
+    return cloudiness(this.items[index].condition);
+  }
+
   /** Minutes since sunrise or until sunset at a position. */
   sunMinutes(position, sun) {
     return sun.minutes(this.start + Math.max(0, this.offset(position)) * HOUR);
@@ -240,8 +246,10 @@ function cloudGradient(timeline, sun, { day, night }) {
     const color = mix(day, night, darkness(timeline.sunMinutes(position, sun)));
     return `rgb(${color}) ${position.toFixed(2)}%`;
   };
+  const stops = timeline.items.map((_, index) => stop(index + 0.5));
   // Over the current weather the sky can be different from the first day.
-  return `linear-gradient(90deg,${[stop(-1), ...timeline.items.map((_, i) => stop(i + 0.5))]})`;
+  if (timeline instanceof DayTimeline) stops.unshift(stop(-1));
+  return `linear-gradient(90deg,${stops})`;
 }
 
 const dot = (x, y, opacity, size) =>
@@ -293,7 +301,7 @@ function moon(timeline, time) {
   const radius = 24;
   const lit = `M0 ${-radius}A${radius} ${radius} 0 0 ${waxing ? 1 : 0} 0 ${radius}A${Math.abs(radius * cosine).toFixed(2)} ${radius} 0 0 ${cosine > 0 === waxing ? 0 : 1} 0 ${-radius}Z`;
   const position = timeline.position(time);
-  const opacity = 1 - 0.75 * timeline.cloudsAt(position);
+  const opacity = 1 - 0.75 * timeline.cloudsAtTime(time);
   return `<svg class="moon" viewBox="-26 -26 52 52" style="left:${position.toFixed(2)}%;opacity:${opacity.toFixed(2)}"><circle r="${radius}" fill-opacity=".16"/><path d="${lit}"/></svg>`;
 }
 
@@ -309,7 +317,7 @@ function sunAndMoon(timeline, sun) {
     if (to - from > 1.5 * HOUR) {
       const time = Math.min(to - HOUR, Math.max(from + HOUR, noon + day * DAY));
       const height = Math.max(0, 1 - ((time - noon - day * DAY) / halfDay) ** 2);
-      const clouds = timeline.cloudsAt(timeline.position(time));
+      const clouds = timeline.cloudsAtTime(time);
       html += `<div class="sun${clouds > 0.5 ? " veiled" : ""}" style="left:${timeline.position(time).toFixed(2)}%;top:${(40 - 22 * height).toFixed(1)}%;opacity:${(1 - 0.8 * clouds).toFixed(2)}"></div>`;
     }
     const dusk = Math.max(sun.set + (day - 1) * DAY + HOUR, timeline.start);
@@ -318,10 +326,10 @@ function sunAndMoon(timeline, sun) {
       let best = { time: dusk, score: Infinity };
       for (let time = dusk; time <= dawn; time += HOUR / 2) {
         const offCenter = Math.abs((time - dusk) / (dawn - dusk) - 0.35);
-        const score = timeline.cloudsAt(timeline.position(time)) + offCenter * 0.3;
+        const score = timeline.cloudsAtTime(time) + offCenter * 0.3;
         if (score < best.score) best = { time, score };
       }
-      if (timeline.cloudsAt(timeline.position(best.time)) <= 0.5) html += moon(timeline, best.time);
+      if (timeline.cloudsAtTime(best.time) <= 0.5) html += moon(timeline, best.time);
     }
   }
   return html;
@@ -334,7 +342,7 @@ function twilight(timeline, sun) {
     .filter((time) => time > timeline.start - 2 * HOUR && time < timeline.end + 2 * HOUR)
     .map(
       (time) =>
-        `<div class="glow" style="left:${timeline.position(time).toFixed(2)}%;opacity:${(1 - 0.6 * timeline.cloudsAt(timeline.position(time))).toFixed(2)}"></div>`,
+        `<div class="glow" style="left:${timeline.position(time).toFixed(2)}%;opacity:${(1 - 0.6 * timeline.cloudsAtTime(time)).toFixed(2)}"></div>`,
     )
     .join("");
 }
@@ -450,8 +458,8 @@ function windTexts(timeline) {
 const BAR_HEIGHT = 62;
 const barHeight = (ratio) => Math.round(ratio * BAR_HEIGHT);
 
-const bar = (height, label) =>
-  `<div class="chance" style="height:${height}px">${label ? `<span>${escapeHtml(label)}</span>` : ""}</div>`;
+const bar = (size, label) =>
+  `<div class="chance" style="${size}">${label ? `<span>${escapeHtml(label)}</span>` : ""}</div>`;
 
 /** A row under the chart, or nothing if the row is hidden. */
 const row = (hidden, className, content) =>
@@ -500,7 +508,7 @@ function hourColumn(location, timeline, height, hour, index, config) {
     ],
     chart:
       chance >= 5 && !config.hide_precipitation
-        ? bar(barHeight(chance / 100), labelled && `${chance}%`)
+        ? bar(`height:${barHeight(chance / 100)}px`, labelled && `${chance}%`)
         : "",
     axis:
       row(config.hide_wind, "arrow", arrow) +
@@ -526,7 +534,8 @@ function hourly(location, hours, config, nowWidth, sun) {
     timeline,
     heights,
     base: axisHeight + windTextHeight + 16,
-    sky: twilight(timeline, sun) + sunAndMoon(timeline, sun),
+    glow: twilight(timeline, sun),
+    lights: sunAndMoon(timeline, sun),
     overlay:
       (config.hide_sun ? "" : sunLabels(location, timeline, sun)) +
       (config.hide_wind_description
@@ -577,7 +586,7 @@ function daily(location, days, config, nowWidth, now) {
       details: [location.condition(day.condition), day.precipitation > 0 && `${rain} ${unit}`],
       chart:
         day.precipitation > 0 && !config.hide_precipitation
-          ? bar(Math.max(2, barHeight(day.precipitation / wettest)), rain)
+          ? bar(`--part:${(day.precipitation / wettest).toFixed(3)}`, rain)
           : "",
       axis:
         row(config.hide_icons, "icon", icon(weatherIcon(day.condition))) +
@@ -593,7 +602,8 @@ function daily(location, days, config, nowWidth, now) {
     timeline,
     heights,
     base,
-    sky: "",
+    glow: "",
+    lights: "",
     overlay:
       (hasRain
         ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over")
@@ -672,14 +682,20 @@ export function renderPanorama(location, forecasts, config, now = Date.now()) {
   const days = (forecasts.daily ?? []).slice(0, config.days ?? DEFAULT_DAYS);
   const current = currentWeather(location, config);
   if ((isDaily ? days : hours).length < 2) {
-    return `<div class="panorama waiting"><div class="sky"></div>${current}</div>`;
+    // Without the current weather an empty sky would look like an error.
+    const text = CURRENT_OPTIONS.every((name) => config[name])
+      ? `<div class="now"><div class="condition">${escapeHtml(location.missingForecast(isDaily ? forecasts.daily : forecasts.hourly))}</div></div>`
+      : current;
+    return `<div class="panorama waiting"><div class="sky"></div>${text}</div>`;
   }
   const sun = new Sun(
     location.state(location.sensor("sunrise")),
     location.state(location.sensor("sunset")),
   );
-  const nowWidth = CURRENT_OPTIONS.every((name) => config[name]) ? NO_NOW_WIDTH : NOW_WIDTH;
-  const { timeline, heights, base, sky, overlay, columns } = isDaily
+  const nowWidth = CURRENT_OPTIONS.every((name) => config[name])
+    ? NO_NOW_WIDTH[forecastType(config)]
+    : NOW_WIDTH;
+  const { timeline, heights, base, glow, lights, overlay, columns } = isDaily
     ? daily(location, days, config, nowWidth, now)
     : hourly(location, hours, config, nowWidth, sun);
   const random = randomNumbers();
@@ -689,7 +705,7 @@ export function renderPanorama(location, forecasts, config, now = Date.now()) {
   const showLine =
     !config.hide_temperature && timeline.items.some((item) => isNumber(item.temperature));
   return `<div class="scroll"><div class="panorama" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
-<div class="sky">${skyGradients(timeline, sun)}${stars(timeline, sun, random)}${sky}
+<div class="sky">${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random)}${lights}
 ${layer("clouds", cloudiness, clouds)}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
 ${land(timeline, heights, showLine)}${layer("fog", oneOf(["fog"]), "<i></i><i></i><i></i>")}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
@@ -829,6 +845,8 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .winds span { position: absolute; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: var(--soft); }
 .day { position: absolute; padding-left: 10px; border-left: 1px solid var(--soft); font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--ink); }
 .chance { position: absolute; left: 50%; bottom: var(--base); width: 12px; margin-left: -6px; background: var(--rain); opacity: .9; border-radius: 2px 2px 0 0; }
+/* Shorter in a low card, so that the bars don't cover the temperatures. */
+.daily .chance { min-height: 2px; height: calc(var(--part) * 62px); height: calc(var(--part) * clamp(20px, 32cqh - var(--base) - 8px, 62px)); }
 .chance span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--ink); }
 .now { position: absolute; left: 20px; top: 18px; max-width: 230px; pointer-events: none; text-shadow: 0 1px 18px rgba(8,34,54,.45); }
 .now [data-entity] { pointer-events: auto; }

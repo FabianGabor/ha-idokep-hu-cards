@@ -216,6 +216,50 @@ test("hidden parts of the panorama leave no gap", async ({ page }) => {
   expect(name.x).toBeGreaterThanOrEqual(8);
 });
 
+for (const [language, type] of [
+  ["hu", "hourly"],
+  ["en", "hourly"],
+  ["hu", "daily"],
+  ["en", "daily"],
+]) {
+  test(`row names fit without the current weather, ${language}, ${type}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const hidden = "name current_temperature condition short_forecast alert".split(" ");
+    const config = Object.fromEntries(hidden.map((name) => [`hide_${name}`, true]));
+    await show(page, "panorama", { ...config, forecast_type: type }, { language });
+    const names = await page.locator(".row-name").all();
+    expect(names).toHaveLength(type === "daily" ? 2 : 1);
+    const card = await page.locator(".panorama").boundingBox();
+    for (const name of names) {
+      expect((await name.boundingBox()).x).toBeGreaterThanOrEqual(card.x);
+    }
+  });
+}
+
+test("bars don't cover the temperatures in a low card", async ({ page }) => {
+  await show(page, "panorama", { forecast_type: "daily" });
+  await page.evaluate(() => {
+    const { card } = globalThis;
+    card.layout = "grid";
+    card.parentElement.style.gridTemplateRows = "440px";
+    const days = Array.from({ length: 14 }, (_, index) => ({
+      datetime: `2027-01-${String(index + 10)}`,
+      condition: "snowy",
+      temperature: index % 2 ? -2 : 8,
+      templow: -5,
+      precipitation: index % 2 ? 12 : 0,
+    }));
+    card.hass.connection.send("daily", days);
+  });
+  expect((await page.locator(".panorama").boundingBox()).height).toBeLessThan(445);
+  const day = page.locator(".hour").nth(1);
+  const [temperature, amount] = await Promise.all([
+    day.locator(".degrees").boundingBox(),
+    day.locator(".chance span").boundingBox(),
+  ]);
+  expect(amount.y).toBeGreaterThanOrEqual(temperature.y + temperature.height - 1);
+});
+
 test("the panorama of days has no accessibility problem", async ({ page }) => {
   await show(page, "panorama", { forecast_type: "daily" });
   const { violations } = await new AxeBuilder({ page }).include("main").analyze();
