@@ -1,4 +1,4 @@
-/*! Időkép kártyák 0.0.0 | MIT | https://github.com/FabianGabor/ha-idokep-hu-cards */
+/*! Időkép kártyák 2026.12.0-beta.2 | MIT | https://github.com/FabianGabor/ha-idokep-hu-cards */
 
 // src/html.js
 var ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
