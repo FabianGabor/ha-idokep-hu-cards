@@ -345,6 +345,43 @@ void main() {
   o1 = vec4(sqrt(clamp(li * .25, 0., 1.)), height / 1.5, 1.);
 }`;
 
+/** A point for every star, larger if it is brighter. */
+export const STAR_VERTEX = `${HEAD}layout(location = 0) in vec3 place;
+layout(location = 1) in vec2 kind;
+uniform vec3 right, up, away;
+uniform vec2 res;
+out vec4 light;
+out float halo;
+void main() {
+  float unit = min(res.x, res.y);
+  // A long card shows more of the sky, but not what is behind the viewer.
+  float zoom = max(unit * 1.8, max(res.x, res.y) * .42);
+  vec3 v = vec3(dot(place, right), dot(place, up), dot(place, away));
+  vec2 p = v.xy / (1. + v.z) * zoom / res * 2.;
+  float bright = pow(10., -.248 * (kind.x - 2.));
+  float warm = clamp((kind.y + .2) / 1.8, 0., 1.);
+  vec3 tint = vec3(.67 + .33 * min(1., warm * 2.2),
+                   .78 + .16 * min(1., warm * 2.) - .36 * max(0., warm - .5),
+                   1. - .78 * max(0., warm - .25));
+  light = vec4(tint, min(1., .28 + .66 * bright));
+  halo = .22 * smoothstep(1.7, .6, kind.x);
+  float radius = max(1., unit / 420.) * (.62 + .62 * min(2.6, bright)) * 1.7;
+  gl_PointSize = 2. * radius * (halo > 0. ? 3.2 : 1.) + 1.;
+  halo = halo > 0. ? halo : -1.;
+  gl_Position = vec4(v.z < -.5 ? vec2(9.) : p, 0., 1.);
+}`;
+export const STAR = `${HEAD}in vec4 light;
+in float halo;
+out vec4 o;
+void main() {
+  float d = length(gl_PointCoord - .5) * 2.;
+  float core = d * (halo > 0. ? 3.2 : 1.);
+  float a = light.a * exp(-core * core * 3.2);
+  if (halo > 0.)
+    a += halo * (1. - smoothstep(0., 1., d));
+  o = vec4(light.rgb * a * step(d, 1.), 1.);
+}`;
+
 /** Everything put together: sky, sun, moon, stars, clouds, lightning and what falls or blows. */
 export const FINAL = `${HEAD}${WIDER}uniform sampler2D C0, C1, D0, D1, BT;
 uniform float mixed, horizon, focal, boltAt;
@@ -397,27 +434,11 @@ uniform vec3 moon;
 float fb(vec2 p) {
   return vn(p) * .5 + vn(p * 2.03 + 7.1) * .27 + vn(p * 4.1 + 3.7) * .15 + vn(p * 8.3 + 1.9) * .08;
 }
-// Stars of different brightness, a few of them coloured; they twinkle a little.
-vec3 starry(vec2 p) {
-  vec3 c = vec3(0.);
-  for (int i = 0; i < 3; i++) {
-    float s = i == 0 ? 16. : i == 1 ? 34. : 62.;
-    vec2 g = p * s + float(i) * 19.3, k = floor(g), f = fract(g) - .5;
-    float a = h2(k + 3.7), b = h2(k + 9.1);
-    if (a < (i == 0 ? .90 : .83))
-      continue;
-    vec2 o = (vec2(b, h2(k + 17.3)) - .5) * .7;
-    float d = length(f - o) / s;
-    float px = 1. / min(res.x, res.y);
-    float r = (i == 0 ? 1.5 : i == 1 ? 1.05 : .8) * max(px, .0021);
-    c += smoothstep(r, r * .15, d) *
-         (i == 0   ? 1.5
-          : i == 1 ? .75
-                   : .4) *
-         (.55 + .6 * b) * (.82 + .18 * sin(quick * (1.1 + 2. * b) + a * 60.)) *
-         mix(vec3(.72, .82, 1.), vec3(1., .9, .78), step(.7, h2(k + 5.5)));
-  }
-  return c;
+uniform sampler2D STARS;
+// The air makes the stars twinkle.
+vec3 starry(vec2 q, vec2 p) {
+  vec3 c = texture(STARS, q).rgb;
+  return c * c * 2.2 * (.62 + .66 * vn(p * 34. + vec2(quick * 1.9, -quick * 1.3)));
 }
 uniform sampler2D MOON;
 uniform float moonSize, sunSize;
@@ -548,7 +569,7 @@ void main() {
                  exp(-sc * sc * 620.) * 2.6 + exp(-sc * sc * 150.) * .9);
   if (stars > 0.) {
     float disc = length((q - moon.xy) * res / m);
-    sky += starry(uv) * stars * smoothstep(.02, .35, q.y) *
+    sky += starry(q, uv) * stars * smoothstep(.02, .35, q.y) *
            mix(1., smoothstep(.97, 1.03, disc / (.1 * moonSize)), step(.001, moonlight));
   }
   if (moonlight > 0.)

@@ -7,6 +7,7 @@ import { connect, disconnect, markup } from "./dom.js";
 import { createHass, WEATHER, withState } from "./hass.js";
 
 const { hasScene, sceneOf } = await import("../src/sky-scenes.js");
+const { readStars, starView } = await import("../src/sky-stars.js");
 const lightning = await import("../src/sky-lightning.js");
 const { LivingSky } = await import("../src/sky.js");
 const { Location } = await import("../src/location.js");
@@ -194,6 +195,17 @@ test("the sun goes from the left to the right, and it is low when it rises and s
   assert.ok(noon.warmth === 0 && noon.sunlight === 1 && rise.warmth > 0.8 && set.warmth > 0.8);
 });
 
+test("the moon goes from the left to the right all night, and it is the highest at midnight", () => {
+  const at = (time) => present("clear-night", Date.parse(`2026-12-${time}:00Z`)).moon;
+  const night = ["18T15:00", "18T19:00", "18T22:50", "19T02:00", "19T06:20"].map(at);
+  const [left, height] = [0, 1].map((index) => night.map((place) => place[index]));
+  assert.ok(left.every((value, index) => index === 0 || value > left[index - 1]));
+  assert.ok(left[0] < 0.15 && left[4] > 0.85);
+  assert.ok(height[0] < height[1] && height[1] < height[2]);
+  assert.ok(height[2] > height[3] && height[3] > height[4]);
+  assert.ok(height.every((value) => value > 0.4 && value <= 0.8));
+});
+
 test("only a sky with gaps in the clouds turns red", () => {
   const dusk = Date.parse("2026-12-18T14:55:00Z");
   const isRed = (condition) => {
@@ -218,6 +230,76 @@ test("the sun and the moon have their usual size unless another is given", () =>
   assert.deepEqual(sizesOf(sceneOf(present("sunny"))), [1, 1]);
   assert.deepEqual(sizesOf(sceneOf(present("sunny"), { sunSize: 0.5 })), [0.5, 1]);
   assert.deepEqual(sizesOf(sceneOf(present("sunny"), { moonSize: 2 })), [1, 2]);
+});
+
+// The stars
+
+/** Where a star is on the card: to the right, to the top, and away from the viewer. */
+function placeOf([x, y, z], time) {
+  const { right, up, away } = starView(time);
+  return [right, up, away].map(([a, b, c]) => a * x + b * y + c * z);
+}
+const direction = (ascension, declination) => {
+  const [a, d] = [ascension, declination].map((degrees) => (degrees * Math.PI) / 180);
+  return [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
+};
+const SIRIUS = direction(101.29, -16.72);
+
+test("the catalog has every bright star, the brightest first", () => {
+  const stars = readStars();
+  assert.equal(stars.length % 5, 0);
+  const rows = Array.from({ length: stars.length / 5 }, (_, i) => stars.slice(i * 5, i * 5 + 5));
+  assert.ok(rows.length > 2500);
+  assert.ok(rows.every((row) => Math.abs(Math.hypot(row[0], row[1], row[2]) - 1) < 1e-5));
+  assert.ok(rows.every((row, index) => index === 0 || row[3] >= rows[index - 1][3]));
+  assert.ok(rows.every((row) => row[3] <= 5.51 && row[4] >= -0.5 && row[4] < 2.1));
+  assert.ok(SIRIUS.every((value, axis) => Math.abs(value - rows[0][axis]) < 1e-3));
+  assert.ok(Math.abs(rows[0][3] + 1.44) < 0.02);
+});
+
+test("Sirius is in the south at midnight at the new year, and Polaris is always in the north", () => {
+  const polaris = direction(37.95, 89.26);
+  let highest = { height: -1, time: 0 };
+  let before = -1;
+  const newYear = Date.parse("2026-12-31T23:00:00Z");
+  for (let minutes = -240; minutes <= 240; minutes += 5) {
+    const time = newYear + minutes * 6e4;
+    const [right, up, away] = placeOf(SIRIUS, time);
+    assert.ok(right > before && away > 0, "it goes from the left to the right");
+    before = right;
+    if (up > highest.height) highest = { height: up, time };
+    assert.ok(Math.abs(placeOf(polaris, time)[2] - Math.cos((95 * Math.PI) / 180)) < 0.03);
+  }
+  assert.ok(Math.abs(highest.time - newYear) < 20 * 6e4);
+  // 26 degrees high, which is 12 below the middle of the card.
+  assert.ok(Math.abs(highest.height - Math.sin((-12 * Math.PI) / 180)) < 0.02);
+  // A star is back four minutes earlier every day.
+  const day = 864e5;
+  const [now, next] = [newYear, newYear + day - 236e3].map((time) => placeOf(SIRIUS, time)[0]);
+  assert.ok(Math.abs(now - next) < 1e-3);
+});
+
+test("the stars are drawn again only when they have moved, and only at night", () => {
+  const { now } = Date;
+  try {
+    let time = NIGHT;
+    Date.now = () => time;
+    const sky = start("clear-night");
+    sky.show("clear-night", sceneOf(present("clear-night", NIGHT)), false);
+    frames(100);
+    const cleared = () => browser.context.calls.clear ?? 0;
+    assert.equal(cleared(), 1);
+    time += 3000;
+    frames(10);
+    assert.equal(cleared(), 2);
+    sky.show("sunny", sceneOf(present("sunny", NOON)), false);
+    time += 3000;
+    frames(10);
+    assert.equal(cleared(), 2);
+    sky.destroy();
+  } finally {
+    Date.now = now;
+  }
 });
 
 // The lightning

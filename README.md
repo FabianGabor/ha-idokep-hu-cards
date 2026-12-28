@@ -131,13 +131,17 @@ hide_alert: true
 
 #### Időjárás az égen
 
-A `current` módban az ég él: gomolyognak a felhők, hull az eső, a hó vagy a jég, viharban pedig a felhők közül csap le a villám. Mind a 15 időjárásnak saját ege van, nappal és éjjel is. A nap és a hold a napkelte és a napnyugta ideje szerint vándorol, a hold a valódi felszínével és fázisával látszik. Derült vagy gomolyfelhős időben hajnalban és alkonyatkor vörös az ég.
+A `current` módban az ég él: gomolyognak a felhők, hull az eső, a hó vagy a jég, viharban pedig a felhők közül csap le a villám. Mind a 15 időjárásnak saját ege van, nappal és éjjel is. A nap és a hold a napkelte és a napnyugta ideje szerint vándorol, a hold a valódi felszínével és fázisával látszik. Este bal oldalt kel fel, éjfél körül van a legmagasabban, reggelre jobb oldalt ér le. Derült vagy gomolyfelhős időben hajnalban és alkonyatkor vörös az ég.
 
 - A mozgó eget a készülék grafikus processzora rajzolja (WebGL 2). Csak akkor dolgozik, amikor a kártya látszik, lassabb eszközön pedig magától csökkenti a kép részletességét.
 - Ha a készülék ezt nem tudja, a kártya egyszerűbb, rajzolt eget mutat.
 - Ha a készüléken be van kapcsolva a mozgás csökkentése, vagy a `hide_animation` értéke `true`, az ég állókép.
 
 Az óránkénti és a napi előrejelzés rajzolt eget használ, mert ott egyszerre többféle időjárás látszik. Viharban sötét gomolyfelhők tornyosulnak, zivatarban villámlik, jégesőben kis jégkockák hullanak, felhőszakadásban sűrűbb az eső. A porvihar homokszínűre festi az eget; ezt a Home Assistant „rendkívüli” állapotnak nevezi.
+
+A csillagok is valódiak: déli irányba nézve a magyarországi eget látod, az éjszaka és az évszakok szerint fordulva, a csillagok valódi fényességével és színével. Télen este például az Orion látszik. A hold helye a csillagok között nem valódi, mert a kártyán egész éjjel fent van.
+
+A csillagok adatai a [d3-celestial](https://github.com/ofrohn/d3-celestial) projektből származnak (© 2015 Olaf Frohn, BSD-3-Clause); a teljes licenc a [`src/sky-stars.js`](src/sky-stars.js) elején van.
 
 A hold felszíne a Clementine holdszonda felvételeiből készült, közkincs [USGS-térkép](https://astrogeology.usgs.gov/search/map/moon_clementine_uvvis_global_mosaic_118m) alapján látszik.
 
