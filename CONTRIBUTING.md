@@ -31,8 +31,13 @@ A Home Assistant verzióját a `HA_VERSION` változó adja meg, például `HA_VE
 
 - A commitok tárgya és a pull request címe a [Conventional Commits](https://www.conventionalcommits.org/) formátumot követi, például `fix: ...` vagy `feat: ...`. A pull request címe és leírása magyar, a commitüzenet angol.
 - Ha a változást a felhasználók is észreveszik, a commitüzenet törzsébe kerüljön egy `Changelog: <magyar mondat>` sor. A kiadási jegyzet ezekből készül.
-- A pull requestek a `main` ágra mennek, és squash merge-dzsel kerülnek be.
+- Az ágadat a `dev` ágból indítsd, és a pull requestet is a `dev` ágra nyisd. Összevonás előtt hozd rebase-zel a friss `dev` állapotára. Squash merge-dzsel kerül be.
 
 ## Kiadás
 
-Kiadás csak a kézzel indított **Kiadás** workflow-val készül. A verzió `ÉÉÉÉ.H.N`, ahogy az integrációnál; a `package.json` verzióját kézzel ne módosítsd. A workflow csak olyan commitból ad ki, amelyen a CI minden ellenőrzése sikeres volt.
+A kiadások automatikusan készülnek, miután a CI minden ellenőrzése sikeres volt:
+
+- **Béta:** minden összevonás után, amely a `dev` ágra kerül.
+- **Stabil:** amikor a karbantartó a `dev` ágat összevonja a `main` ággal. Ez merge commit, nem squash, különben a két ág története elválna. A `main` ágra máshonnan nem kerülhet változás, a sürgős javítás is a `dev` ágon át megy.
+
+A **Kiadás** workflow kézzel is elindítható, ha egy másik ágból kell béta, vagy egy sikertelen kiadást kell megismételni. A verzió `ÉÉÉÉ.H.N`, ahogy az integrációnál; a `package.json` verzióját kézzel ne módosítsd. A workflow kézzel indítva is csak olyan commitból ad ki, amelyen a CI sikeres volt.
