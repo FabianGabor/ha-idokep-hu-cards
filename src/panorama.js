@@ -27,6 +27,7 @@ import {
   weatherIcon,
 } from "./html.js";
 import { pageText } from "./i18n.js";
+import { bolt, gusts, iceCube, WEATHER_STYLES } from "./weather.js";
 
 /** @import { CardConfig, Day, GridOptions, Hour } from "./types.js" */
 /** @import { Location } from "./location.js" */
@@ -96,7 +97,16 @@ const SKY_COLORS = [
 ];
 const CLOUD_COLORS = {
   shade: { day: [126, 150, 164], night: [25, 42, 62] },
-  light: { day: [236, 243, 246], night: [92, 116, 140] },
+  puffs: { day: [236, 243, 246], night: [92, 116, 140] },
+};
+/** The towering clouds of a storm: what is in shadow and what is lit. */
+const STORM_COLORS = {
+  base: { day: [40, 49, 62], night: [13, 19, 32] },
+  billows: { day: [128, 140, 154], night: [62, 74, 98] },
+};
+const DUST_COLORS = {
+  haze: { day: [178, 138, 88], night: [66, 50, 36] },
+  swirls: { day: [222, 190, 142], night: [112, 88, 62] },
 };
 /** How much of the sky the clouds cover. */
 const CLOUDINESS = {
@@ -114,12 +124,20 @@ const CLOUDINESS = {
   windy: 0.35,
   "windy-variant": 0.6,
 };
-const RAIN = ["rainy", "pouring", "snowy-rainy", "lightning-rainy", "hail"];
+/** How much the clouds tower. */
+const STORMINESS = { hail: 1, lightning: 1, "lightning-rainy": 1, pouring: 0.7 };
+const RAIN = ["rainy", "snowy-rainy", "lightning-rainy"];
+const DOWNPOUR = ["pouring"];
+const HAIL = ["hail"];
+const WIND = ["windy", "windy-variant"];
+/** Időkép has a dust storm in place of what Home Assistant calls exceptional. */
+const DUST = ["exceptional"];
 const SNOW = ["snowy", "snowy-rainy"];
 const LIGHTNING = ["lightning", "lightning-rainy"];
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const cloudiness = (condition) => CLOUDINESS[condition] ?? 0;
+const storminess = (condition) => STORMINESS[condition] ?? 0;
 const oneOf = (conditions) => (condition) => (conditions.includes(condition) ? 1 : 0);
 
 /** Pseudo-random numbers that are the same at every render, so nothing jumps. */
@@ -305,11 +323,19 @@ function cloudGradient(timeline, sun, { day, night }) {
 /** Number of snowflakes over a whole forecast, and over the present sky. */
 const FLAKES = 900;
 const PRESENT_FLAKES = 260;
+const HAILSTONES = 700;
+const PRESENT_HAILSTONES = 110;
 
 const dot = (x, y, opacity, size) =>
   `<b style="left:${x.toFixed(2)}%;top:${y.toFixed(1)}%;opacity:${opacity.toFixed(2)};--size:${size.toFixed(1)}px"></b>`;
 
-function stars(timeline, sun, random) {
+/**
+ * @param {HourTimeline | DayTimeline | Present} timeline
+ * @param {Sun} sun
+ * @param {() => number} random
+ * @param {number[]} moons positions of the moons, which hide the stars behind them
+ */
+function stars(timeline, sun, random, moons) {
   let html = "";
   for (let i = 0; i < 150; i += 1) {
     const x = random() * 100;
@@ -319,7 +345,10 @@ function stars(timeline, sun, random) {
     const opacity = dark * (1 - timeline.cloudsAt(x)) * (0.35 + 0.65 * random());
     if (opacity > 0.08) html += dot(x, y, opacity, size);
   }
-  return html;
+  return moons.reduce((content, position) => {
+    const mask = `radial-gradient(circle at ${position.toFixed(2)}% 19%,transparent 28px,#000 29px)`;
+    return `<div class="stars" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
+  }, html);
 }
 
 const flake = (x, y, depth) => dot(x, y, 0.4 + 0.6 * depth, 2 + depth * 3);
@@ -337,18 +366,28 @@ function snowflakes(timeline, random) {
   return html;
 }
 
-const bolt = (position, random) =>
-  `<svg class="bolt" viewBox="0 0 40 120" style="left:${position.toFixed(2)}%;top:${(20 + random() * 8).toFixed(0)}%"><path d="M24 0L8 52L20 50L6 120L34 40L21 42Z"/></svg>`;
+function hailstones(timeline, random) {
+  if (!timeline.items.some((item) => HAIL.includes(item.condition))) return "";
+  let html = "";
+  for (let i = 0; i < HAILSTONES; i += 1) {
+    const x = random() * 100;
+    const y = 24 + random() * 56;
+    const item = timeline.items[timeline.indexAt(x)];
+    if (item && HAIL.includes(item.condition)) html += iceCube(x, y, random);
+  }
+  return html;
+}
 
+/** Every day with lightning has a bolt; of the hours the first one, and every third after it. */
 function lightning(timeline, random) {
-  const step = timeline instanceof DayTimeline ? 1 : 2;
-  return timeline.items
-    .map((item, index) =>
-      LIGHTNING.includes(item.condition) && index % step === 0
-        ? bolt(timeline.column(index + 0.5), random)
-        : "",
-    )
-    .join("");
+  const step = timeline instanceof DayTimeline ? 1 : 3;
+  let hours = 0;
+  let html = "";
+  timeline.items.forEach((item, index) => {
+    hours = LIGHTNING.includes(item.condition) ? hours + 1 : 0;
+    if (hours && (hours - 1) % step === 0) html += bolt(timeline.column(index + 0.5), random, 0.55);
+  });
+  return html;
 }
 
 function moon(time, position, opacity) {
@@ -367,8 +406,9 @@ const sunDisc = (position, height, clouds) =>
 
 /** The sun near noon and the moon at the clearest hour of each night. */
 function sunAndMoon(timeline, sun) {
-  if (!sun.known) return "";
+  const moons = [];
   let html = "";
+  if (!sun.known) return { html, moons };
   const noon = (sun.rise + sun.set) / 2;
   const halfDay = (sun.set - sun.rise) / 2;
   for (const day of [0, 1, 2]) {
@@ -390,15 +430,20 @@ function sunAndMoon(timeline, sun) {
         if (score < best.score) best = { time, score };
       }
       const clouds = timeline.cloudsAtTime(best.time);
-      if (clouds <= 0.5) html += moon(best.time, timeline.position(best.time), 1 - 0.75 * clouds);
+      if (clouds <= 0.5) {
+        const position = timeline.position(best.time);
+        moons.push(position);
+        html += moon(best.time, position, 1 - 0.75 * clouds);
+      }
     }
   }
-  return html;
+  return { html, moons };
 }
 
 /** The light of the present sky: it crosses the card between sunrise and sunset. */
 function presentLight(present, sun) {
-  if (!sun.known) return "";
+  const moons = [];
+  if (!sun.known) return { html: "", moons };
   const { time, clouds } = present;
   const minutes = sun.minutes(time);
   const glow = clamp(1 - Math.abs(minutes) / 75, 0, 1) * (1 - 0.6 * clouds);
@@ -410,9 +455,10 @@ function presentLight(present, sun) {
     html += sunDisc(10 + 80 * progress, 1 - (2 * progress - 1) ** 2, clouds);
   } else if (clouds <= 0.5) {
     const progress = (elapsed - dayLength) / (DAY - dayLength);
-    html += moon(time, 10 + 80 * progress, (1 - 0.75 * clouds) * darkness(minutes));
+    moons.push(10 + 80 * progress);
+    html += moon(time, moons[0], (1 - 0.75 * clouds) * darkness(minutes));
   }
-  return html;
+  return { html, moons };
 }
 
 function twilight(timeline, sun) {
@@ -695,7 +741,7 @@ function daily(location, days, config, nowWidth, now) {
     heights,
     base,
     glow: "",
-    lights: "",
+    lights: { html: "", moons: [] },
     overlay:
       (hasRain
         ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over")
@@ -784,9 +830,27 @@ function landClass(config) {
   return fadeOf(config) ? " no-land" : " no-land on-sky";
 }
 
-/** The clouds, as content of their layer. */
-const cloudLayers = (timeline, sun) =>
-  `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
+/** Clouds or dust as the content of their layer: one part for each of the colors. */
+const colored = (timeline, sun, colors) =>
+  Object.entries(colors)
+    .map(
+      ([name, color]) =>
+        `<div class="${name}" style="background:${cloudGradient(timeline, sun, color)}"></div>`,
+    )
+    .join("");
+
+/** The layers of the weather that have the same drawing over every column. */
+function weatherLayers(timeline, sun, condition, windStripes) {
+  const layer = (...args) => weatherLayer(timeline, condition, ...args);
+  return [
+    layer("clouds", cloudiness, colored(timeline, sun, CLOUD_COLORS)),
+    layer("storm", storminess, colored(timeline, sun, STORM_COLORS)),
+    layer("dust", oneOf(DUST), colored(timeline, sun, DUST_COLORS)),
+    layer("rainfall", oneOf(RAIN)),
+    layer("rainfall", oneOf(DOWNPOUR), '<i class="heavy"></i>'),
+    layer("gusts", oneOf([...WIND, ...DUST]), windStripes),
+  ].join("");
+}
 
 const FOG = "<i></i><i></i><i></i>";
 
@@ -810,16 +874,21 @@ function renderPresent(location, config, now) {
   let weather = "";
   // Stars or a bright sun would tell that the sky is clear.
   if (condition) {
-    weather = stars(present, sun, random) + presentLight(present, sun);
-    weather += layer("clouds", cloudiness, cloudLayers(present, sun));
-    weather += layer("rainfall", oneOf(RAIN));
+    const light = presentLight(present, sun);
+    weather = stars(present, sun, random, light.moons) + light.html;
+    weather += weatherLayers(present, sun, condition, gusts(16, 45, random));
     if (SNOW.includes(condition)) {
       for (let i = 0; i < PRESENT_FLAKES; i += 1) {
         weather += flake(random() * 100, random() * 100, random());
       }
     }
+    if (HAIL.includes(condition)) {
+      for (let i = 0; i < PRESENT_HAILSTONES; i += 1) {
+        weather += iceCube(random() * 100, random() * 100, random);
+      }
+    }
     if (LIGHTNING.includes(condition)) {
-      weather += [22, 56, 84].map((position) => bolt(position, random)).join("");
+      weather += bolt(74, random, 0.7) + bolt(33, random);
     }
   }
   return `<div class="panorama current${landClass(config)}">
@@ -861,8 +930,8 @@ export function renderPanorama(location, forecasts, config, now = Date.now()) {
   const showLine =
     !config.hide_temperature && timeline.items.some((item) => isNumber(item.temperature));
   return `<div class="scroll"><div class="panorama${landClass(config)}" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
-<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random)}${lights}
-${layer("clouds", cloudiness, cloudLayers(timeline, sun))}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
+<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random, lights.moons)}${lights.html}
+${weatherLayers(timeline, sun, condition, gusts(64, 9, random))}${snowflakes(timeline, random)}${hailstones(timeline, random)}${lightning(timeline, random)}</div>
 ${land(timeline, heights, !config.hide_land, showLine)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
 ${current}</div></div>`;
@@ -1029,22 +1098,23 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 .scroll { height: 100%; }
 @media (hover: none) { .scroll { scrollbar-width: none; } }
 .panorama { position: relative; height: 100%; min-height: var(--panorama-min-height, 560px); overflow: hidden; container-type: size; color: #fff; }
-.sky, .sky > div, .fade, .fog, .fog > i, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
+.sky, .sky > div, .fade, .fog, .fog > i, .stars, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
 .waiting .sky { background: linear-gradient(#2f7db2, #a9d8ea 80%, var(--ground) 80%); }
 .waiting.no-land .sky { background: linear-gradient(#2f7db2, #a9d8ea); }
 .sky .horizon { -webkit-mask-image: linear-gradient(transparent 6%, #000 72%); mask-image: linear-gradient(transparent 6%, #000 72%); }
 .sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
 .sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
 .sky .dusk { background: linear-gradient(transparent 5%, rgba(190,100,140,.3) 30%, rgba(240,130,110,.55) 55%, rgba(255,176,106,.85)); }
-.sky .sun { inset: auto; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75), 0 0 150px 70px rgba(255,226,150,.4); }
-.current .sun { --size: min(92px, 26cqh); width: var(--size); height: var(--size); margin: calc(var(--size) / -2); }
+.sky .sun { --size: 92px; inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
+/* Not a wide shadow, because Chromium draws a visible edge on it. */
+.sun::before { content: ""; position: absolute; inset: -200px; border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
+.current .sky .sun { --size: min(92px, 26cqh); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
 .moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
-.bolt { position: absolute; width: 34px; height: 104px; margin-left: -17px; fill: #fff3b8; filter: drop-shadow(0 0 14px rgba(255,236,150,.9)); }
 .shade { opacity: .62; }
 .clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
 .rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }
-.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
+${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
 .layer0, .layer1 { fill-opacity: .42; }
 .layer2 { fill-opacity: .55; }
 .ridge { fill: none; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
@@ -1117,8 +1187,8 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 @media (prefers-reduced-motion: no-preference) {
   .fog > i { animation: drift 48s ease-in-out infinite alternate; }
   .fog > i:nth-child(2) { animation-duration: 70s; animation-direction: alternate-reverse; }
-  .puffs { animation: drift 90s ease-in-out infinite alternate; }
-  .current :is(.puffs, .fog > i) { animation-delay: var(--phase); }
+  :is(.puffs, .billows, .swirls) { animation: drift 90s ease-in-out infinite alternate; }
+  .current :is(.puffs, .billows, .swirls, .fog > i) { animation-delay: var(--phase); }
   @keyframes drift { from { transform: translateX(-2.5%); } to { transform: translateX(2.5%); } }
 }
 `;

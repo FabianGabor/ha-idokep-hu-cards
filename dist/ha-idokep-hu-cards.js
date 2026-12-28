@@ -1142,6 +1142,94 @@ var IdokepLocationsCard = class extends IdokepCard {
 `;
 };
 
+// src/weather.js
+var image = (svg) => `data:image/svg+xml,${encodeURIComponent(svg).replace(/[()']/g, (character) => `%${character.charCodeAt(0).toString(16)}`)}`;
+var TILE = { width: 900, height: 520 };
+function heads() {
+  let seed = 23;
+  const random = () => {
+    seed = seed * 16807 % 2147483647;
+    return seed / 2147483647;
+  };
+  const circles = [];
+  for (let row2 = 0; row2 < 5; row2 += 1) {
+    const bottom = 60 + row2 * 104;
+    for (let tower = 0; tower < 4; tower += 1) {
+      const middle = (tower + 0.5 * (row2 % 2) + 0.35 * random()) * 225;
+      for (let i = 0; i < 13; i += 1) {
+        const side = random() * 2 - 1;
+        const up = random() * (1 - side ** 2);
+        const radius = 30 + 34 * random() * (1 - 0.6 * up);
+        circles.push([middle + side * 125, bottom - up * 92, radius, bottom - up * 60]);
+      }
+    }
+  }
+  return circles.sort((one, other) => one[3] - other[3]).flatMap(
+    ([x, y, radius]) => [-1, 0, 1].flatMap(
+      (column2) => [-1, 0, 1].map((row2) => [x + column2 * TILE.width, y + row2 * TILE.height, radius, row2])
+    )
+  ).sort((one, other) => one[3] - other[3]).filter(
+    ([x, y, radius]) => x > -radius - 40 && x < TILE.width + radius + 40 && y > -radius - 40 && y < TILE.height + radius + 40
+  ).map(
+    ([x, y, radius]) => `<circle cx='${Math.round(x)}' cy='${Math.round(y)}' r='${Math.round(radius)}'/>`
+  ).join("");
+}
+var BILLOWS = image(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${TILE.width}' height='${TILE.height}'><radialGradient id='g' cx='.42' cy='.2' r='.85'><stop stop-color='#fff'/><stop offset='.3' stop-color='#bbb' stop-opacity='.95'/><stop offset='.65' stop-color='#444' stop-opacity='.8'/><stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient><filter id='f' filterUnits='userSpaceOnUse' x='-40' y='-40' width='${TILE.width + 80}' height='${TILE.height + 80}' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' x='0' y='0' width='${TILE.width}' height='${TILE.height}' baseFrequency='.02 .024' numOctaves='4' seed='8' stitchTiles='stitch'/><feTile result='n'/><feDisplacementMap in='SourceGraphic' in2='n' scale='46' xChannelSelector='R' yChannelSelector='G'/><feGaussianBlur stdDeviation='1.6'/><feColorMatrix type='luminanceToAlpha'/></filter><g filter='url(#f)' fill='url(#g)'><path fill='#000' d='M-40-40h${TILE.width + 80}v${TILE.height + 80}h-${TILE.width + 80}z'/>${heads()}</g></svg>`
+);
+var fixed = (value) => value.toFixed(1);
+function jagged([x, y], length, lean, steps, random) {
+  const points = [[x, y]];
+  for (let step = 1; step <= steps; step += 1) {
+    const [lastX, lastY] = points[step - 1];
+    points.push([
+      lastX + lean + (random() - 0.5) * 17,
+      lastY + length / steps * (0.7 + 0.6 * random())
+    ]);
+  }
+  return points;
+}
+var line = (points) => `M${points.map(([x, y]) => `${fixed(x)} ${fixed(y)}`).join("L")}`;
+function bolt(position, random, scale = 1) {
+  const lean = (random() - 0.5) * 5;
+  const trunk = jagged([60, 4], 186, lean, 15, random);
+  const branches = [3, 6, 9].map((start, index) => {
+    const side = (index % 2 ? 1 : -1) * (5 + 4 * random());
+    return line(jagged(trunk[start], 62 - 12 * index, side, 6, random));
+  });
+  const style = `left:${position.toFixed(2)}%;--scale:${scale}`;
+  return `<div class="flash" style="${style}"></div><svg class="bolt" viewBox="0 0 120 200" style="${style}"><path class="branch" d="${branches.join("")}"/><path d="${line(trunk)}"/></svg>`;
+}
+function iceCube(x, y, random) {
+  const depth = random();
+  return `<b class="ice" style="left:${x.toFixed(2)}%;top:${fixed(y)}%;opacity:${(0.55 + 0.45 * depth).toFixed(2)};--size:${fixed(5 + 8 * depth ** 2)}px;--turn:${Math.round(random() * 120)}deg"></b>`;
+}
+function gusts(count, width, random) {
+  let html = "";
+  for (let i = 0; i < count; i += 1) {
+    const length = width * (0.5 + random());
+    const x = random() * (100 + length) - length;
+    const y = 6 + i * 7 % count * (80 / count) + random() * 4;
+    html += `<i style="left:${x.toFixed(2)}%;top:${fixed(y)}%;width:${length.toFixed(2)}%;opacity:${(0.35 + 0.65 * random()).toFixed(2)}"></i>`;
+  }
+  return html;
+}
+var WEATHER_STYLES = `
+.storm { --billows: url("${BILLOWS}"); }
+.storm > div { position: absolute; inset: 0; }
+.storm .base { opacity: .93; -webkit-mask-image: linear-gradient(#000 35%, rgba(0,0,0,.6) 80%); mask-image: linear-gradient(#000 35%, rgba(0,0,0,.6) 80%); }
+.storm .billows { inset: 0 -4%; -webkit-mask: var(--billows) 0 0 / ${TILE.width}px ${TILE.height}px; mask: var(--billows) 0 0 / ${TILE.width}px ${TILE.height}px; }
+.dust > div { position: absolute; inset: 0; }
+.dust .haze { opacity: .72; }
+.dust .swirls { inset: 0 -4%; opacity: .75; -webkit-mask: var(--texture) 0 0 / 1500px 210px; mask: var(--texture) 0 0 / 1500px 210px; }
+.sky > .flash { inset: auto; top: 16%; width: 300px; height: 210px; transform: translate(-50%, -50%) scale(var(--scale)); background: radial-gradient(closest-side, rgba(232,232,255,.6), rgba(176,184,236,.24) 45%, transparent); }
+.bolt { position: absolute; top: 14%; height: clamp(96px, 52%, 260px); aspect-ratio: 3 / 5; transform: translateX(-50%) scale(var(--scale)); transform-origin: top; overflow: visible; fill: none; stroke: #fbfaff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px #d9d4ff) drop-shadow(0 0 12px rgba(168,160,255,.95)); }
+.bolt .branch { stroke-width: 1.2; opacity: .85; }
+.sky .ice { border-radius: 0; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); background: conic-gradient(from -60deg, #fff 120deg, #a9c9da 0 240deg, #d8eaf3 0); transform: rotate(var(--turn)); }
+.gusts > i { position: absolute; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.34) 60%, transparent); }
+.rainfall > .heavy { background: repeating-linear-gradient(100deg, transparent 0 5px, rgba(225,240,248,.4) 5px 6.5px, transparent 6.5px 13px), repeating-linear-gradient(100deg, transparent 0 17px, rgba(235,246,252,.42) 17px 18.6px, transparent 19px 31px); }
+`;
+
 // src/panorama.js
 var MIN_HOURS = 6;
 var MAX_HOURS = 36;
@@ -1193,7 +1281,15 @@ var SKY_COLORS = [
 ];
 var CLOUD_COLORS = {
   shade: { day: [126, 150, 164], night: [25, 42, 62] },
-  light: { day: [236, 243, 246], night: [92, 116, 140] }
+  puffs: { day: [236, 243, 246], night: [92, 116, 140] }
+};
+var STORM_COLORS = {
+  base: { day: [40, 49, 62], night: [13, 19, 32] },
+  billows: { day: [128, 140, 154], night: [62, 74, 98] }
+};
+var DUST_COLORS = {
+  haze: { day: [178, 138, 88], night: [66, 50, 36] },
+  swirls: { day: [222, 190, 142], night: [112, 88, 62] }
 };
 var CLOUDINESS = {
   cloudy: 0.95,
@@ -1210,11 +1306,17 @@ var CLOUDINESS = {
   windy: 0.35,
   "windy-variant": 0.6
 };
-var RAIN = ["rainy", "pouring", "snowy-rainy", "lightning-rainy", "hail"];
+var STORMINESS = { hail: 1, lightning: 1, "lightning-rainy": 1, pouring: 0.7 };
+var RAIN = ["rainy", "snowy-rainy", "lightning-rainy"];
+var DOWNPOUR = ["pouring"];
+var HAIL = ["hail"];
+var WIND = ["windy", "windy-variant"];
+var DUST = ["exceptional"];
 var SNOW = ["snowy", "snowy-rainy"];
 var LIGHTNING = ["lightning", "lightning-rainy"];
 var clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 var cloudiness = (condition) => CLOUDINESS[condition] ?? 0;
+var storminess = (condition) => STORMINESS[condition] ?? 0;
 var oneOf = (conditions) => (condition) => conditions.includes(condition) ? 1 : 0;
 function randomNumbers() {
   let seed = 7;
@@ -1360,8 +1462,10 @@ function cloudGradient(timeline, sun, { day, night }) {
 }
 var FLAKES = 900;
 var PRESENT_FLAKES = 260;
+var HAILSTONES = 700;
+var PRESENT_HAILSTONES = 110;
 var dot = (x, y, opacity, size) => `<b style="left:${x.toFixed(2)}%;top:${y.toFixed(1)}%;opacity:${opacity.toFixed(2)};--size:${size.toFixed(1)}px"></b>`;
-function stars(timeline, sun, random) {
+function stars(timeline, sun, random, moons) {
   let html = "";
   for (let i = 0; i < 150; i += 1) {
     const x = random() * 100;
@@ -1371,7 +1475,10 @@ function stars(timeline, sun, random) {
     const opacity = dark * (1 - timeline.cloudsAt(x)) * (0.35 + 0.65 * random());
     if (opacity > 0.08) html += dot(x, y, opacity, size);
   }
-  return html;
+  return moons.reduce((content, position) => {
+    const mask = `radial-gradient(circle at ${position.toFixed(2)}% 19%,transparent 28px,#000 29px)`;
+    return `<div class="stars" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
+  }, html);
 }
 var flake = (x, y, depth) => dot(x, y, 0.4 + 0.6 * depth, 2 + depth * 3);
 function snowflakes(timeline, random) {
@@ -1386,12 +1493,26 @@ function snowflakes(timeline, random) {
   }
   return html;
 }
-var bolt = (position, random) => `<svg class="bolt" viewBox="0 0 40 120" style="left:${position.toFixed(2)}%;top:${(20 + random() * 8).toFixed(0)}%"><path d="M24 0L8 52L20 50L6 120L34 40L21 42Z"/></svg>`;
+function hailstones(timeline, random) {
+  if (!timeline.items.some((item) => HAIL.includes(item.condition))) return "";
+  let html = "";
+  for (let i = 0; i < HAILSTONES; i += 1) {
+    const x = random() * 100;
+    const y = 24 + random() * 56;
+    const item = timeline.items[timeline.indexAt(x)];
+    if (item && HAIL.includes(item.condition)) html += iceCube(x, y, random);
+  }
+  return html;
+}
 function lightning(timeline, random) {
-  const step = timeline instanceof DayTimeline ? 1 : 2;
-  return timeline.items.map(
-    (item, index) => LIGHTNING.includes(item.condition) && index % step === 0 ? bolt(timeline.column(index + 0.5), random) : ""
-  ).join("");
+  const step = timeline instanceof DayTimeline ? 1 : 3;
+  let hours = 0;
+  let html = "";
+  timeline.items.forEach((item, index) => {
+    hours = LIGHTNING.includes(item.condition) ? hours + 1 : 0;
+    if (hours && (hours - 1) % step === 0) html += bolt(timeline.column(index + 0.5), random, 0.55);
+  });
+  return html;
 }
 function moon(time, position, opacity) {
   const lunation = 29.530588;
@@ -1405,8 +1526,9 @@ function moon(time, position, opacity) {
 }
 var sunDisc = (position, height, clouds) => `<div class="sun${clouds > 0.5 ? " veiled" : ""}" style="left:${position.toFixed(2)}%;top:${(40 - 22 * height).toFixed(1)}%;opacity:${(1 - 0.8 * clouds).toFixed(2)}"></div>`;
 function sunAndMoon(timeline, sun) {
-  if (!sun.known) return "";
+  const moons = [];
   let html = "";
+  if (!sun.known) return { html, moons };
   const noon = (sun.rise + sun.set) / 2;
   const halfDay = (sun.set - sun.rise) / 2;
   for (const day of [0, 1, 2]) {
@@ -1428,13 +1550,18 @@ function sunAndMoon(timeline, sun) {
         if (score < best.score) best = { time, score };
       }
       const clouds = timeline.cloudsAtTime(best.time);
-      if (clouds <= 0.5) html += moon(best.time, timeline.position(best.time), 1 - 0.75 * clouds);
+      if (clouds <= 0.5) {
+        const position = timeline.position(best.time);
+        moons.push(position);
+        html += moon(best.time, position, 1 - 0.75 * clouds);
+      }
     }
   }
-  return html;
+  return { html, moons };
 }
 function presentLight(present, sun) {
-  if (!sun.known) return "";
+  const moons = [];
+  if (!sun.known) return { html: "", moons };
   const { time, clouds } = present;
   const minutes = sun.minutes(time);
   const glow = clamp(1 - Math.abs(minutes) / 75, 0, 1) * (1 - 0.6 * clouds);
@@ -1446,9 +1573,10 @@ function presentLight(present, sun) {
     html += sunDisc(10 + 80 * progress, 1 - (2 * progress - 1) ** 2, clouds);
   } else if (clouds <= 0.5) {
     const progress = (elapsed - dayLength) / (DAY - dayLength);
-    html += moon(time, 10 + 80 * progress, (1 - 0.75 * clouds) * darkness(minutes));
+    moons.push(10 + 80 * progress);
+    html += moon(time, moons[0], (1 - 0.75 * clouds) * darkness(minutes));
   }
-  return html;
+  return { html, moons };
 }
 function twilight(timeline, sun) {
   if (!sun.known) return "";
@@ -1502,7 +1630,7 @@ function curve(points) {
   }
   return path;
 }
-var landscape = (layers, line = "") => `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line}</svg>`;
+var landscape = (layers, line2 = "") => `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line2}</svg>`;
 function land(timeline, heights, showLand, showLine) {
   const ridge = (layer) => heights.map((height, index) => [
     timeline.column(index + 0.5) * 10,
@@ -1518,8 +1646,8 @@ function land(timeline, heights, showLand, showLine) {
     return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
   });
   const top = ridge(0);
-  const line = showLine ? `<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/>` : "";
-  return landscape(showLand ? layers : [], line);
+  const line2 = showLine ? `<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/>` : "";
+  return landscape(showLand ? layers : [], line2);
 }
 var flatLand = () => landscape(
   [72, 78, 84, 90].map(
@@ -1639,7 +1767,7 @@ function daily(location, days, config, nowWidth, now) {
     heights,
     base,
     glow: "",
-    lights: "",
+    lights: { html: "", moons: [] },
     overlay: (hasRain ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over") : "") + (hasLow ? rowName(timeline, datesHeight + 9, location.t("temperature.low")) : ""),
     columns
   };
@@ -1693,7 +1821,20 @@ function landClass(config) {
   if (!config.hide_land) return "";
   return fadeOf(config) ? " no-land" : " no-land on-sky";
 }
-var cloudLayers = (timeline, sun) => `<div class="shade" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.shade)}"></div><div class="puffs" style="background:${cloudGradient(timeline, sun, CLOUD_COLORS.light)}"></div>`;
+var colored = (timeline, sun, colors) => Object.entries(colors).map(
+  ([name, color]) => `<div class="${name}" style="background:${cloudGradient(timeline, sun, color)}"></div>`
+).join("");
+function weatherLayers(timeline, sun, condition, windStripes) {
+  const layer = (...args) => weatherLayer(timeline, condition, ...args);
+  return [
+    layer("clouds", cloudiness, colored(timeline, sun, CLOUD_COLORS)),
+    layer("storm", storminess, colored(timeline, sun, STORM_COLORS)),
+    layer("dust", oneOf(DUST), colored(timeline, sun, DUST_COLORS)),
+    layer("rainfall", oneOf(RAIN)),
+    layer("rainfall", oneOf(DOWNPOUR), '<i class="heavy"></i>'),
+    layer("gusts", oneOf([...WIND, ...DUST]), windStripes)
+  ].join("");
+}
 var FOG = "<i></i><i></i><i></i>";
 var sunOf = (location) => new Sun(location.state(location.sensor("sunrise")), location.state(location.sensor("sunset")));
 function renderPresent(location, config, now) {
@@ -1705,16 +1846,21 @@ function renderPresent(location, config, now) {
   const layer = (...args) => weatherLayer(present, condition, ...args);
   let weather = "";
   if (condition) {
-    weather = stars(present, sun, random) + presentLight(present, sun);
-    weather += layer("clouds", cloudiness, cloudLayers(present, sun));
-    weather += layer("rainfall", oneOf(RAIN));
+    const light = presentLight(present, sun);
+    weather = stars(present, sun, random, light.moons) + light.html;
+    weather += weatherLayers(present, sun, condition, gusts(16, 45, random));
     if (SNOW.includes(condition)) {
       for (let i = 0; i < PRESENT_FLAKES; i += 1) {
         weather += flake(random() * 100, random() * 100, random());
       }
     }
+    if (HAIL.includes(condition)) {
+      for (let i = 0; i < PRESENT_HAILSTONES; i += 1) {
+        weather += iceCube(random() * 100, random() * 100, random);
+      }
+    }
     if (LIGHTNING.includes(condition)) {
-      weather += [22, 56, 84].map((position) => bolt(position, random)).join("");
+      weather += bolt(74, random, 0.7) + bolt(33, random);
     }
   }
   return `<div class="panorama current${landClass(config)}">
@@ -1740,8 +1886,8 @@ function renderPanorama(location, forecasts, config, now = Date.now()) {
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
   const showLine = !config.hide_temperature && timeline.items.some((item) => isNumber(item.temperature));
   return `<div class="scroll"><div class="panorama${landClass(config)}" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
-<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random)}${lights}
-${layer("clouds", cloudiness, cloudLayers(timeline, sun))}${layer("rainfall", oneOf(RAIN))}${snowflakes(timeline, random)}${lightning(timeline, random)}</div>
+<div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random, lights.moons)}${lights.html}
+${weatherLayers(timeline, sun, condition, gusts(64, 9, random))}${snowflakes(timeline, random)}${hailstones(timeline, random)}${lightning(timeline, random)}</div>
 ${land(timeline, heights, !config.hide_land, showLine)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
 ${current}</div></div>`;
@@ -1885,22 +2031,23 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 .scroll { height: 100%; }
 @media (hover: none) { .scroll { scrollbar-width: none; } }
 .panorama { position: relative; height: 100%; min-height: var(--panorama-min-height, 560px); overflow: hidden; container-type: size; color: #fff; }
-.sky, .sky > div, .fade, .fog, .fog > i, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
+.sky, .sky > div, .fade, .fog, .fog > i, .stars, .clouds > div, .rainfall > i { position: absolute; inset: 0; }
 .waiting .sky { background: linear-gradient(#2f7db2, #a9d8ea 80%, var(--ground) 80%); }
 .waiting.no-land .sky { background: linear-gradient(#2f7db2, #a9d8ea); }
 .sky .horizon { -webkit-mask-image: linear-gradient(transparent 6%, #000 72%); mask-image: linear-gradient(transparent 6%, #000 72%); }
 .sky b { position: absolute; width: var(--size); height: var(--size); border-radius: 50%; background: #fff; }
 .sky .glow { inset: auto; top: 62%; width: 26%; height: 84%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255,176,106,.95), rgba(240,130,110,.6) 38%, rgba(190,100,140,.22) 70%, transparent); }
 .sky .dusk { background: linear-gradient(transparent 5%, rgba(190,100,140,.3) 30%, rgba(240,130,110,.55) 55%, rgba(255,176,106,.85)); }
-.sky .sun { inset: auto; width: 92px; height: 92px; margin: -46px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75), 0 0 150px 70px rgba(255,226,150,.4); }
-.current .sun { --size: min(92px, 26cqh); width: var(--size); height: var(--size); margin: calc(var(--size) / -2); }
+.sky .sun { --size: 92px; inset: auto; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 40px 14px rgba(255,241,190,.75); }
+/* Not a wide shadow, because Chromium draws a visible edge on it. */
+.sun::before { content: ""; position: absolute; inset: -200px; border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
+.current .sky .sun { --size: min(92px, 26cqh); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
 .moon { position: absolute; top: 19%; width: 62px; height: 62px; margin: -31px; fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
-.bolt { position: absolute; width: 34px; height: 104px; margin-left: -17px; fill: #fff3b8; filter: drop-shadow(0 0 14px rgba(255,236,150,.9)); }
 .shade { opacity: .62; }
 .clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
 .rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }
-.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
+${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--ground); }
 .layer0, .layer1 { fill-opacity: .42; }
 .layer2 { fill-opacity: .55; }
 .ridge { fill: none; stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
@@ -1973,8 +2120,8 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 @media (prefers-reduced-motion: no-preference) {
   .fog > i { animation: drift 48s ease-in-out infinite alternate; }
   .fog > i:nth-child(2) { animation-duration: 70s; animation-direction: alternate-reverse; }
-  .puffs { animation: drift 90s ease-in-out infinite alternate; }
-  .current :is(.puffs, .fog > i) { animation-delay: var(--phase); }
+  :is(.puffs, .billows, .swirls) { animation: drift 90s ease-in-out infinite alternate; }
+  .current :is(.puffs, .billows, .swirls, .fog > i) { animation-delay: var(--phase); }
   @keyframes drift { from { transform: translateX(-2.5%); } to { transform: translateX(2.5%); } }
 }
 `;

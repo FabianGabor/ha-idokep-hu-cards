@@ -93,9 +93,19 @@ for (const [condition, part, number] of [
   ["pouring", 'class="rainfall"', 1],
   ["snowy", "--size", 260],
   ["fog", 'class="fog"', 1],
-  ["lightning", 'class="bolt"', 3],
+  ["pouring", 'class="heavy"', 1],
+  ["pouring", 'class="storm"', 1],
+  ["lightning", 'class="bolt"', 2],
+  ["lightning", 'class="storm"', 1],
+  ["lightning-rainy", 'class="storm"', 1],
+  ["lightning-rainy", 'class="rainfall"', 1],
+  ["hail", 'class="storm"', 1],
+  ["hail", 'class="ice"', 110],
+  ["windy", 'class="gusts"', 1],
+  ["windy-variant", 'class="gusts"', 1],
+  ["exceptional", 'class="dust"', 1],
 ]) {
-  test(`the weather is that of the entity: ${condition}`, () => {
+  test(`the weather is that of the entity: ${condition} has ${part}`, () => {
     assert.equal(count(sky(condition), part), number);
     assert.equal(count(sky("sunny"), part), 0);
     for (const [, mask] of sky(condition).matchAll(
@@ -109,11 +119,35 @@ for (const [condition, part, number] of [
   });
 }
 
+test("every kind of weather has its own picture", () => {
+  const conditions = [
+    ...["sunny", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "lightning"],
+    ...["lightning-rainy", "snowy", "snowy-rainy", "hail", "windy", "windy-variant", "exceptional"],
+  ];
+  assert.equal(new Set(conditions.map((condition) => sky(condition))).size, conditions.length);
+  assert.ok(!sky("hail").includes("rainfall"));
+  assert.ok(!sky("rainy").includes("heavy") && !sky("rainy").includes("storm"));
+});
+
+test("no star shines through the moon", () => {
+  const night = sky("clear-night", NIGHT);
+  const moon = night.match(/class="moon".*?left:([\d.]+)%/)[1];
+  assert.ok(night.includes(`circle at ${moon}% 19%`));
+  assert.ok(!sky("cloudy", NIGHT).includes("circle at"));
+});
+
+test("the storm is darker at night", () => {
+  const color = (now) => sky("hail", now).match(/class="base" style="[^"]*?rgb\(([\d.]+)/)[1];
+  assert.ok(Number(color(NIGHT)) < Number(color(NOON)));
+});
+
 test("without a known weather the sky is neutral", () => {
   for (const state of ["unavailable", "unknown"]) {
     for (const now of [NOON, NIGHT]) {
       const html = sky(state, now);
-      assert.ok(!/class="(clouds|rainfall|fog|sun|moon|bolt|dusk)|--size/.test(html));
+      assert.ok(
+        !/class="(clouds|storm|dust|rainfall|gusts|fog|sun|moon|bolt|flash|dusk)|--size/.test(html),
+      );
       assert.ok(html.includes('class="horizon"'));
     }
   }

@@ -127,6 +127,10 @@ hide_short_forecast: true
 hide_alert: true
 ```
 
+#### Időjárás az égen
+
+A panoráma mindegyik módban lerajzolja az időjárást: a felhőket, az esőt, a havazást, a ködöt és a szelet is. Viharban sötét gomolyfelhők tornyosulnak, zivatarban villámlik, jégesőben kis jégkockák hullanak, felhőszakadásban sűrűbb az eső. A porvihar homokszínűre festi az eget; ezt a Home Assistant „rendkívüli” állapotnak nevezi.
+
 ### Időkép napi előrejelzés
 
 `custom:idokep-daily-card`: napi hőmérséklet, csapadék és időjárási jelenségek. Keskeny helyen oldalra görgethető.
