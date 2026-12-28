@@ -1454,7 +1454,10 @@ ha-card { min-height: 440px; --texture: url("data:image/svg+xml,${CLOUD_TEXTURE}
 .arrow { height: 18px; }
 .arrow svg { display: block; width: 13px; height: 13px; margin: 0 auto; fill: var(--accent); }
 .speed { height: 17px; font-size: 13px; line-height: 15px; color: var(--soft); }
-.time { height: 20px; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.time { position: relative; left: 50%; width: max-content; height: 20px; transform: translateX(-50%); font-size: 15px; font-weight: 500; white-space: nowrap; }
+/* Texts can be wider than a column; the last one must not reach over the edge. */
+.hour:last-child :is(.degrees, .time) { left: min(50%, 100% - 26px); }
+.hour:last-child .chance span { left: auto; right: -7px; transform: none; }
 .wind-unit { position: absolute; bottom: 27px; font-size: 13px; line-height: 15px; color: var(--soft); }
 .winds { position: absolute; left: 0; right: 0; bottom: 71px; height: 18px; }
 .winds span { position: absolute; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: var(--soft); }

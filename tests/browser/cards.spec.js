@@ -99,6 +99,7 @@ for (const [name, time] of [
 ]) {
   for (const [language, hours] of [
     ["hu", 36],
+    ["en", 36],
     ["en", 6],
   ]) {
     // Six hours from 12:10 and from 13:30 contain the sunset near the right edge.
@@ -110,6 +111,12 @@ for (const [name, time] of [
       await page.waitForFunction(() => globalThis.ready);
       await page.setViewportSize({ width: 420, height: 700 });
       await show(page, "panorama", { hours }, { language });
+      // The widest texts.
+      await page.evaluate(() => {
+        const wide = { temperature: -12, precipitation_probability: 100 };
+        const forecast = globalThis.hourly().map((hour) => ({ ...hour, ...wide }));
+        globalThis.card.hass.connection.send("hourly", forecast);
+      });
       const covered = await page.evaluate(() => {
         const root = globalThis.card.shadowRoot;
         const boxes = (selector) =>
@@ -124,7 +131,9 @@ for (const [name, time] of [
       const cut = await page.evaluate(() => {
         const root = globalThis.card.shadowRoot;
         const box = root.querySelector(".panorama").getBoundingClientRect();
-        return [...root.querySelectorAll(".day, .sun-label span, .time, .degrees, .now *")]
+        return [
+          ...root.querySelectorAll(".day, .sun-label span, .time, .degrees, .chance span, .now *"),
+        ]
           .filter((node) => {
             const { left, right, bottom } = node.getBoundingClientRect();
             return left < box.left - 1 || right > box.right + 1 || bottom > box.bottom + 1;
