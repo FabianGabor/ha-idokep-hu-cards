@@ -16,6 +16,7 @@ export interface EntityEntry {
 export interface Device {
   name?: string | null;
   name_by_user?: string | null;
+  configuration_url?: string | null;
   config_entries?: string[];
   primary_config_entry?: string | null;
 }
@@ -61,6 +62,29 @@ export interface CardConfig {
   hide_title?: boolean;
   hours?: number;
   days?: number;
+  forecast_type?: string;
+  hide_name?: boolean;
+  hide_current_temperature?: boolean;
+  hide_condition?: boolean;
+  hide_short_forecast?: boolean;
+  hide_alert?: boolean;
+  hide_temperature?: boolean;
+  hide_icons?: boolean;
+  hide_wind?: boolean;
+  hide_wind_description?: boolean;
+  hide_sun?: boolean;
+  hide_day_names?: boolean;
+  hide_times?: boolean;
+  hide_land?: boolean;
+  hide_background?: boolean;
+  hide_source?: boolean;
+  hide_animation?: boolean;
+  min_height?: number;
+  fade_start?: number;
+  fade_end?: number;
+  sun_size?: number;
+  moon_size?: number;
+  cloud_motion?: string;
   hide_phenomena?: boolean;
   hide_precipitation?: boolean;
   items?: string[];

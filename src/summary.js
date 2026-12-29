@@ -1,6 +1,6 @@
 /** Card with the most important facts of today. */
 
-import { configForm, ENTITY_FIELD, IdokepCard, TITLE_FIELDS } from "./card.js";
+import { configForm, ENTITY_FIELD, SkyscapeCard, TITLE_FIELDS } from "./card.js";
 import { escapeHtml, icon, isNumber, opens } from "./html.js";
 import { pageText } from "./i18n.js";
 
@@ -83,7 +83,7 @@ export function renderSummary(location, config) {
   return `<div class="facts">${items.join("")}</div>`;
 }
 
-export class IdokepSummaryCard extends IdokepCard {
+export class SkyscapeSummaryCard extends SkyscapeCard {
   static key = "summary";
   static cardSize = 3;
 

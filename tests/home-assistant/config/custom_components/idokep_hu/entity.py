@@ -21,4 +21,5 @@ class TestEntity:
             entry_type=DeviceEntryType.SERVICE,
             model="Weather station" if station else None,
             name=f"Időkép {station} (user)" if station else "Időkép Budapest",
+            configuration_url="https://www.idokep.hu/idojaras/Budapest",
         )

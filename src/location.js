@@ -1,4 +1,4 @@
-/** Reads the entities of an Időkép location from the `hass` object. */
+/** Reads the entities of a location from the `hass` object. */
 
 import { translate } from "./i18n.js";
 
@@ -6,7 +6,11 @@ import { translate } from "./i18n.js";
 
 const UNKNOWN_STATES = ["unknown", "unavailable"];
 const STATION_SENSOR = /^sensor\.(temperature$|station_)/;
+/** The sun at the home, for locations without their own sensors. */
+const SUN = "sun.sun";
 const DEVICE_PREFIX = /^Időkép\s+/;
+const DAY = 864e5;
+export const HOME_PAGE = "https://www.idokep.hu/";
 
 /**
  * Domains of the integration: the new one first, then the one that it replaces.
@@ -16,6 +20,18 @@ export const DOMAINS = ["idokep_hu", "idokep"];
 
 /** @param {EntityEntry | undefined} entry */
 export const isIdokep = (entry) => DOMAINS.includes(entry?.platform);
+
+/** Bits of `supported_features` of a weather entity. */
+const FORECAST_FEATURES = { daily: 1, hourly: 2 };
+
+/** Whether a weather entity has a kind of forecast; true while nothing is known about it.
+ * @param {Entity | undefined} stateObj
+ * @param {string} type
+ */
+export function supportsForecast(stateObj, type) {
+  const features = stateObj?.attributes.supported_features;
+  return typeof features !== "number" || (features & FORECAST_FEATURES[type]) !== 0;
+}
 
 /** Weather entities of the locations; those of the new integration come first.
  * @param {Hass} hass
@@ -27,6 +43,16 @@ export function idokepWeatherEntities(hass) {
   return DOMAINS.flatMap((domain) =>
     weathers.filter((entry) => entry.platform === domain).map((entry) => entry.entity_id),
   );
+}
+
+/** Weather entities to start with: the locations of Időkép, or every other one without them.
+ * @param {Hass} hass
+ */
+export function weatherEntities(hass) {
+  const locations = idokepWeatherEntities(hass);
+  if (locations.length) return locations;
+  // Entities from YAML can be missing from the registry.
+  return Object.keys(hass.states ?? {}).filter((id) => id.startsWith("weather."));
 }
 
 /** Whether the integration has any entity, i.e. it is installed and set up.
@@ -70,8 +96,9 @@ function deviceEntities(hass, deviceId) {
 }
 
 /**
- * A location with its weather entity.
+ * A location with its weather entity, which can belong to any integration.
  *
+ * Only Időkép has more entities that the cards know.
  * The other entities are found by device and translation key, so renamed entity
  * IDs and every language work.
  */
@@ -102,12 +129,37 @@ export class Location {
 
   get name() {
     const device = this.hass.devices?.[this.deviceId];
+    // The device of another integration can be a whole weather station or a service.
+    const own = !this.isIdokep && this.attribute(this.weather, "friendly_name");
     const name =
+      own ||
       device?.name_by_user ||
       device?.name ||
       this.attribute(this.weather, "friendly_name") ||
       this.weather;
     return name.replace(DEVICE_PREFIX, "");
+  }
+
+  get isIdokep() {
+    return isIdokep(this.hass.entities?.[this.weather]);
+  }
+
+  supportsForecast(type) {
+    return supportsForecast(this.stateObj(this.weather), type);
+  }
+
+  /**
+   * The weather to draw. For Időkép "exceptional" is a dust storm, but elsewhere it can be
+   * anything unusual, so only a cloudy sky is drawn for it.
+   */
+  drawn(condition) {
+    return condition === "exceptional" && !this.isIdokep ? "cloudy" : condition;
+  }
+
+  /** The page of the location on the website of Időkép, or the home page if it is unknown. */
+  get page() {
+    const url = this.hass.devices?.[this.deviceId]?.configuration_url;
+    return url?.startsWith(HOME_PAGE) ? url : HOME_PAGE;
   }
 
   sensor(key) {
@@ -123,8 +175,33 @@ export class Location {
     return [
       this.weather,
       ...Object.values(this._entities),
+      ...(this._hasSunSensors ? [] : [SUN]),
       ...this.stations.flatMap((station) => Object.values(station.entities)),
     ];
+  }
+
+  get _hasSunSensors() {
+    return Boolean(this.sensor("sunrise") && this.sensor("sunset"));
+  }
+
+  /**
+   * Sunrise and the sunset after it: from the sensors of the location, or for the home from
+   * the sun of Home Assistant. NaN if unknown, and where the sun doesn't rise and set every day.
+   *
+   * @param {number} now
+   * @returns {{ rise: number, set: number }}
+   */
+  sunTimes(now) {
+    if (this._hasSunSensors) {
+      const time = (key) => Date.parse(this.state(this.sensor(key)));
+      return { rise: time("sunrise"), set: time("sunset") };
+    }
+    const [rise, set] = ["next_rising", "next_setting"].map((name) =>
+      Date.parse(this.attribute(SUN, name)),
+    );
+    // A bit more than a day, because the times change and can be a little old.
+    if (!(Math.max(rise, set) < now + 1.1 * DAY)) return { rise: NaN, set: NaN };
+    return { rise: rise < set ? rise : rise - DAY, set };
   }
 
   /** Stations of the location: other devices of the same config entry. */
@@ -214,6 +291,27 @@ export class Location {
     return this.date(value, { hour: "numeric", minute: "2-digit" });
   }
 
+  /** The date (YYYY-MM-DD) of a day of the forecast. */
+  dayOf({ datetime }) {
+    // Only a time with an offset can belong to another date here.
+    if (!/T.*(Z|[+-]\d\d:?\d\d)$/.test(datetime)) return datetime.slice(0, 10);
+    const { time_zone: timeZone } = this.hass.config ?? {};
+    const parts = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      ...(timeZone && { timeZone }),
+    }).formatToParts(new Date(datetime));
+    return ["year", "month", "day"]
+      .map((type) => parts.find((part) => part.type === type)?.value)
+      .join("-");
+  }
+
+  /** Noon of a day of the forecast, so that no time zone moves the date. */
+  noonOf(day) {
+    return new Date(`${this.dayOf(day)}T12:00:00`);
+  }
+
   /** The time, with the name of the day if it is not today. */
   timeOfDay(value, now) {
     const day = (time) => this.date(time, { year: "numeric", month: "numeric", day: "numeric" });
@@ -253,7 +351,8 @@ export class Location {
   }
 
   /** Text to show instead of a forecast that has no items. */
-  missingForecast(forecast) {
+  missingForecast(forecast, type) {
+    if (!this.supportsForecast(type)) return this.t(`forecast.no_${type}`);
     const loading = forecast === undefined && this.state(this.weather) !== null;
     return this.t(loading ? "forecast.loading" : "forecast.missing");
   }

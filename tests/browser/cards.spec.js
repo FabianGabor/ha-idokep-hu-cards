@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { starView } from "../../src/sky-stars.js";
+
 const KEYS = ["panorama", "daily", "summary", "alerts", "stations", "locations"];
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const TYPES = { html: "text/html", js: "text/javascript" };
@@ -29,6 +31,15 @@ test.beforeEach(async ({ page }) => {
       body: await readFile(ROOT + pathname),
       contentType: TYPES[pathname.split(".").at(-1)],
     });
+  });
+  // Some browsers can draw the living sky here and others can't; its own tests turn it on.
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      if (type !== "webgl2") return getContext.call(this, type, options);
+      if (!globalThis.living) return null;
+      return getContext.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    };
   });
   // The panorama depends on the time of day; this one has labels near its right edge.
   await page.clock.setFixedTime(new Date("2027-01-04T13:30:00+01:00"));
@@ -145,6 +156,127 @@ for (const [name, time] of [
   }
 }
 
+for (const width of [320, 1300]) {
+  for (const language of ["hu", "en"]) {
+    test(`panorama of days fits at ${width}px, ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await show(page, "panorama", { forecast_type: "daily", days: 30 }, { language });
+      // The widest texts, on every day.
+      await page.evaluate(() => {
+        const wide = { temperature: -12, templow: -22, precipitation: 22.5 };
+        const days = Array.from({ length: 30 }, (_, index) => ({
+          datetime: `2027-01-${String(index + 1).padStart(2, "0")}`,
+          condition: "lightning-rainy",
+          ...wide,
+        }));
+        globalThis.card.hass.connection.send("daily", days);
+      });
+      await expect(page.locator(".hour")).toHaveCount(30);
+      const layout = await page.evaluate(() => {
+        const root = globalThis.card.shadowRoot;
+        const panorama = root.querySelector(".panorama").getBoundingClientRect();
+        const box = (node) => node.getBoundingClientRect();
+        const found = [];
+        for (const selector of [".degrees", ".chance span", ".low", ".date b", ".date span"]) {
+          const boxes = [...root.querySelectorAll(selector)].map((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return box(range);
+          });
+          boxes.forEach((item, index) => {
+            if (item.right > panorama.right + 1) found.push(`${selector} is cut`);
+            if (index && item.left < boxes[index - 1].right) found.push(`${selector} overlaps`);
+          });
+        }
+        const now = root.querySelector(".now .alert").getBoundingClientRect();
+        for (const name of root.querySelectorAll(".row-name")) {
+          if (box(name).top < now.bottom) found.push("a row name is over the alert");
+          if (box(name).left < panorama.left) found.push("a row name is cut");
+        }
+        return found;
+      });
+      expect(layout).toEqual([]);
+    });
+  }
+}
+
+test("hidden parts of the panorama leave no gap", async ({ page }) => {
+  await show(page, "panorama", { forecast_type: "daily" });
+  const left = () => page.locator(".hour").first().boundingBox();
+  const bottom = async () => {
+    const [bar, card] = await Promise.all([
+      page.locator(".chance").first().boundingBox(),
+      page.locator(".panorama").boundingBox(),
+    ]);
+    return card.y + card.height - bar.y - bar.height;
+  };
+  const [before, height] = [await left(), await bottom()];
+  await page.evaluate(() => {
+    const config = globalThis.card._config;
+    const hidden =
+      "name current_temperature condition short_forecast alert icons times temperature";
+    globalThis.card.setConfig({
+      ...config,
+      ...Object.fromEntries(hidden.split(" ").map((name) => [`hide_${name}`, true])),
+    });
+  });
+  expect((await left()).x).toBeLessThan(before.x - 100);
+  expect(await bottom()).toBeLessThan(height - 80);
+  // The names of the rows still fit.
+  const name = await page.locator(".row-name").boundingBox();
+  expect(name.x).toBeGreaterThanOrEqual(8);
+});
+
+for (const [language, type] of [
+  ["hu", "hourly"],
+  ["en", "hourly"],
+  ["hu", "daily"],
+  ["en", "daily"],
+]) {
+  test(`row names fit without the current weather, ${language}, ${type}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const hidden = "name current_temperature condition short_forecast alert".split(" ");
+    const config = Object.fromEntries(hidden.map((name) => [`hide_${name}`, true]));
+    await show(page, "panorama", { ...config, forecast_type: type }, { language });
+    const names = await page.locator(".row-name").all();
+    expect(names).toHaveLength(type === "daily" ? 2 : 1);
+    const card = await page.locator(".panorama").boundingBox();
+    for (const name of names) {
+      expect((await name.boundingBox()).x).toBeGreaterThanOrEqual(card.x);
+    }
+  });
+}
+
+test("bars don't cover the temperatures in a low card", async ({ page }) => {
+  await show(page, "panorama", { forecast_type: "daily" });
+  await page.evaluate(() => {
+    const { card } = globalThis;
+    card.layout = "grid";
+    card.parentElement.style.gridTemplateRows = "440px";
+    const days = Array.from({ length: 14 }, (_, index) => ({
+      datetime: `2027-01-${String(index + 10)}`,
+      condition: "snowy",
+      temperature: index % 2 ? -2 : 8,
+      templow: -5,
+      precipitation: index % 2 ? 12 : 0,
+    }));
+    card.hass.connection.send("daily", days);
+  });
+  expect((await page.locator(".panorama").boundingBox()).height).toBeLessThan(445);
+  const day = page.locator(".hour").nth(1);
+  const [temperature, amount] = await Promise.all([
+    day.locator(".degrees").boundingBox(),
+    day.locator(".chance span").boundingBox(),
+  ]);
+  expect(amount.y).toBeGreaterThanOrEqual(temperature.y + temperature.height - 1);
+});
+
+test("the panorama of days has no accessibility problem", async ({ page }) => {
+  await show(page, "panorama", { forecast_type: "daily" });
+  const { violations } = await new AxeBuilder({ page }).include("main").analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+});
+
 test("columns that scroll keep a readable width and their axis", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const smallest = (selector) =>
@@ -239,7 +371,9 @@ test("theme variables change the colors", async ({ page }) => {
   await show(page, "daily");
   const bar = page.locator(".rain i").first();
   await expect(bar).toHaveCSS("background-color", "rgb(61, 143, 201)");
-  await page.evaluate(() => document.body.style.setProperty("--idokep-rain-color", "rgb(1, 2, 3)"));
+  await page.evaluate(() =>
+    document.body.style.setProperty("--skyscape-rain-color", "rgb(1, 2, 3)"),
+  );
   await expect(bar).toHaveCSS("background-color", "rgb(1, 2, 3)");
 });
 
@@ -251,4 +385,400 @@ test("the panorama fills the height that a section gives it", async ({ page }) =
     return globalThis.card.shadowRoot.querySelector(".panorama").getBoundingClientRect().height;
   });
   expect(height).toBeGreaterThan(780);
+});
+
+/** Whether a text outside of the scrolling charts reaches the link. */
+function coveredLink() {
+  const root = globalThis.card.shadowRoot;
+  const area = root.querySelector("a.source").getBoundingClientRect();
+  return [...root.querySelectorAll(".now *, .body *")]
+    .filter((node) => !node.closest(".scroll") || node.closest(".now"))
+    .flatMap((node) => {
+      // The text can be wider than its element.
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return [...range.getClientRects()];
+    })
+    .some(
+      (box) =>
+        box.width &&
+        box.right > area.left &&
+        box.left < area.right &&
+        box.bottom > area.top &&
+        box.top < area.bottom,
+    );
+}
+
+for (const width of [220, 320, 420]) {
+  test(`a long name stays clear of the link on the panorama at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await show(page, "panorama");
+    await page.evaluate(() => {
+      const { card } = globalThis;
+      const place = { ...card.hass.devices.place, name: "Időkép Balatonszentgyörgy" };
+      card.hass = { ...card.hass, devices: { ...card.hass.devices, place } };
+    });
+    await expect(page.locator(".name")).toHaveText("Balatonszentgyörgy");
+    expect(await page.evaluate(coveredLink)).toBe(false);
+  });
+}
+
+test("the link keeps the focus when the number of hours changes", async ({ page }) => {
+  await show(page, "panorama");
+  await page.locator("a.source").focus();
+  for (const count of [30, 0, 36]) {
+    await page.evaluate(
+      (length) =>
+        globalThis.card.hass.connection.send("hourly", globalThis.hourly().slice(0, length)),
+      count,
+    );
+    await expect(page.locator(".hour")).toHaveCount(count);
+    await expect(page.locator("a.source")).toBeFocused();
+  }
+});
+
+for (const key of KEYS) {
+  test(`${key}: the link to Időkép is visible and opens no details`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await show(page, key);
+    const link = page.locator("a.source");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toBeInViewport({ ratio: 1 });
+    const covered = await page.evaluate(coveredLink);
+    expect(covered).toBe(false);
+    // The page behind the link isn't needed, only that the click reaches the link.
+    await page.evaluate(() => {
+      globalThis.card.shadowRoot.addEventListener("click", (event) => {
+        globalThis.followed = event.target.href;
+        event.preventDefault();
+      });
+    });
+    await link.click();
+    expect(await page.evaluate(() => globalThis.followed)).toMatch(/^https:\/\/www\.idokep\.hu\//);
+    expect(await opened(page)).toEqual([]);
+  });
+}
+
+// The present sky as a background
+
+const BACKGROUND = {
+  forecast_type: "current",
+  min_height: 0,
+  fade_start: 38,
+  fade_end: 78,
+  ...Object.fromEntries(
+    [
+      ...["land", "background", "name", "current_temperature", "condition"],
+      ...["short_forecast", "alert", "source"],
+    ].map((name) => [`hide_${name}`, true]),
+  ),
+};
+
+/** Show the card as a layer behind the content of another card. */
+async function showBehind(page, width, height, config = BACKGROUND) {
+  await page.setViewportSize({ width: width + 100, height: height + 100 });
+  await show(page, "panorama", config);
+  await page.evaluate(
+    ([w, h]) => {
+      const box = document.createElement("div");
+      box.id = "box";
+      box.style.cssText = `position:relative;overflow:hidden;background:#1b1c1f;width:${w}px;height:${h}px`;
+      box.innerHTML = `<button style="position:absolute;left:20px;top:20px">Gomb</button>
+<div style="position:absolute;inset:0;height:100%;pointer-events:none"></div>`;
+      box.lastElementChild.append(globalThis.card);
+      document.querySelector("main").append(box);
+    },
+    [width, height],
+  );
+}
+
+for (const [width, height] of [
+  [570, 1046],
+  [435, 376],
+  [350, 230],
+  [731, 785],
+]) {
+  test(`the present sky fills ${width}×${height} and nothing scrolls`, async ({ page }) => {
+    await showBehind(page, width, height);
+    const found = await page.evaluate(() => {
+      const root = globalThis.card.shadowRoot;
+      const size = (node) => {
+        const { width: w, height: h } = node.getBoundingClientRect();
+        return [Math.round(w), Math.round(h)];
+      };
+      const card = root.querySelector("ha-card");
+      const style = getComputedStyle(card);
+      return {
+        sizes: [card, ...root.querySelectorAll(".panorama, .sky")].map(size),
+        scrolls: Boolean(root.querySelector(".scroll")),
+        card: [style.backgroundColor, style.borderTopWidth, style.borderTopLeftRadius],
+      };
+    });
+    expect(found.sizes).toEqual(Array(3).fill([width, height]));
+    expect(found.scrolls).toBe(false);
+    expect(found.card).toEqual(["rgba(0, 0, 0, 0)", "0px", "0px"]);
+    // What is under the layer can still be clicked.
+    await page.getByText("Gomb").click();
+  });
+}
+
+/** The colors of the page at the given points of the box, as [red, green, blue]. */
+async function colorsOf(page, points) {
+  // One pixel of the picture is one CSS pixel, on a high-density screen too.
+  const picture = await page.locator("#box").screenshot({ scale: "css" });
+  const image = picture.toString("base64");
+  return page.evaluate(
+    async ([data, places]) => {
+      const bitmap = await createImageBitmap(
+        new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]),
+      );
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d", {
+        willReadFrequently: true,
+      });
+      context.drawImage(bitmap, 0, 0);
+      return places.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+    },
+    [image, points],
+  );
+}
+
+test("the sky fades into the color behind the card and is even from left to right", async ({
+  page,
+}) => {
+  await showBehind(page, 435, 376);
+  // Nothing but the sky itself, a while after the sunset.
+  await page.clock.setFixedTime(new Date("2027-01-04T16:30:00+01:00"));
+  await page.evaluate(() => globalThis.change(globalThis.card, globalThis.WEATHER, "unknown"));
+  const [left, middle, right, bottom] = await colorsOf(page, [
+    [3, 100],
+    [217, 100],
+    [432, 100],
+    [217, 330],
+  ]);
+  // Browsers can dither a gradient.
+  const difference = (one, other) =>
+    Math.max(...one.map((value, index) => Math.abs(value - other[index])));
+  expect(difference(left, middle)).toBeLessThanOrEqual(2);
+  expect(difference(left, right)).toBeLessThanOrEqual(2);
+  expect(difference(left, bottom)).toBeGreaterThan(20);
+  expect(difference(bottom, [27, 28, 31])).toBeLessThanOrEqual(1);
+});
+
+test("the present sky is as high as its section, but never lower than two rows", async ({
+  page,
+}) => {
+  await show(page, "panorama", { forecast_type: "current" });
+  const height = (rows) =>
+    page.evaluate((size) => {
+      globalThis.card.layout = "grid";
+      globalThis.card.parentElement.style.gridTemplateRows = size;
+      return globalThis.card.shadowRoot.querySelector("ha-card").getBoundingClientRect().height;
+    }, rows);
+  expect(await height("184px")).toBe(184);
+  expect(await height("auto")).toBeGreaterThanOrEqual(120);
+});
+
+test("the texts of the present sky fit and have no accessibility problem", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await show(page, "panorama", { forecast_type: "current" });
+  expect(await page.evaluate(coveredLink)).toBe(false);
+  const card = await page.locator("ha-card").boundingBox();
+  const alert = await page.locator(".alert").boundingBox();
+  expect(alert.x + alert.width).toBeLessThanOrEqual(card.x + card.width);
+  const { violations } = await new AxeBuilder({ page }).include("main").analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+});
+
+test("the clouds go on from where they were when the present sky is drawn again", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await show(page, "panorama", BACKGROUND);
+  /** Milliseconds from the start of the animation to what is shown now. */
+  const phase = () =>
+    page.evaluate(() => {
+      const [animation] = globalThis.card.shadowRoot.querySelector(".puffs").getAnimations();
+      return animation.currentTime - animation.effect.getTiming().delay;
+    });
+  /** Let half a minute pass, for the clouds and for the clock. */
+  let now = Date.parse("2027-01-04T13:30:00+01:00");
+  const wait = async () => {
+    await page.evaluate(() => {
+      const [animation] = globalThis.card.shadowRoot.querySelector(".puffs").getAnimations();
+      animation.currentTime += 30_000;
+    });
+    now += 30_000;
+    await page.clock.setFixedTime(new Date(now));
+  };
+  const start = await phase();
+  await wait();
+  await page.evaluate(() => globalThis.change(globalThis.card, globalThis.WEATHER, "rainy"));
+  expect(Math.abs((await phase()) - start - 30_000)).toBeLessThan(3000);
+  // Also when the card was away from the page and its content is the same.
+  await wait();
+  await page.evaluate(() => {
+    const { card } = globalThis;
+    const parent = card.parentElement;
+    card.remove();
+    parent.append(card);
+  });
+  expect(Math.abs((await phase()) - start - 60_000)).toBeLessThan(3000);
+});
+
+// The living sky
+
+/** The processor draws it here instead of a graphics card, while other tests are running too. */
+const SLOW = { timeout: 40_000 };
+
+/** Show the living sky and wait for its first picture, or tell that this browser has no WebGL 2. */
+async function showLiving(page, condition, config = {}) {
+  test.setTimeout(150_000);
+  await page.evaluate(() => (globalThis.living = true));
+  const canDraw = await page.evaluate(() =>
+    Boolean(document.createElement("canvas").getContext("webgl2")),
+  );
+  test.skip(!canDraw, "this browser has no WebGL 2 here");
+  await showBehind(page, 300, 260, { ...BACKGROUND, fade_start: 90, fade_end: 100, ...config });
+  await changeLiving(page, condition);
+}
+async function changeLiving(page, condition) {
+  await page.evaluate(
+    (state) => globalThis.change(globalThis.card, globalThis.WEATHER, state),
+    condition,
+  );
+  await expect(page.locator(".living canvas.ready")).toHaveCSS("opacity", "1", SLOW);
+}
+/** Performance advice of the driver is not a problem of the card. */
+const ignoreDriver = () => {
+  problems = problems.filter((text) => !/GL Driver Message|WebGL warning/.test(text));
+};
+/** Average brightness of a grid of points, and how different they are. */
+async function lightOf(page) {
+  const points = Array.from({ length: 400 }, (_, i) => [
+    8 + (i % 20) * 14,
+    8 + Math.floor(i / 20) * 10,
+  ]);
+  const values = (await colorsOf(page, points)).map(
+    (color) => (color[0] + color[1] + color[2]) / 3,
+  );
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const spread = values.reduce((sum, value) => sum + Math.abs(value - average), 0) / values.length;
+  return { average, spread };
+}
+
+test("the living sky is bright in the daytime, dark in a storm and at night", async ({ page }) => {
+  await showLiving(page, "partlycloudy");
+  const fair = await lightOf(page);
+  await changeLiving(page, "hail");
+  // The next picture is drawn in a later frame, after the programs of a storm are ready.
+  await expect
+    .poll(async () => (await lightOf(page)).average, SLOW)
+    .toBeLessThan(fair.average - 40);
+  expect((await lightOf(page)).spread).toBeGreaterThan(8);
+  await page.clock.setFixedTime(new Date("2027-01-04T22:30:00+01:00"));
+  await changeLiving(page, "partlycloudy");
+  await expect.poll(async () => (await lightOf(page)).average, SLOW).toBeLessThan(80);
+  expect((await lightOf(page)).spread).toBeGreaterThan(3);
+  expect(fair.spread).toBeGreaterThan(8);
+  ignoreDriver();
+});
+
+test("the moon has seas, and its size follows the configuration", async ({ page }) => {
+  // A full moon near the middle of the night.
+  await page.clock.setFixedTime(new Date("2027-01-23T00:00:00+01:00"));
+  await showLiving(page, "clear-night");
+  /** Brightness along a line through the middle of the moon. */
+  const line = async () => {
+    const points = Array.from({ length: 280 }, (_, x) => [10 + x, 52]);
+    return (await colorsOf(page, points)).map((color) => (color[0] + color[1] + color[2]) / 3);
+  };
+  const width = (values) => values.filter((value) => value > 135).length;
+  const usual = await line();
+  const disc = usual.filter((value) => value > 135);
+  expect(Math.max(...disc) - Math.min(...disc)).toBeGreaterThan(40);
+  await page.evaluate(() => {
+    globalThis.card.setConfig({ ...globalThis.card._config, moon_size: 200 });
+  });
+  await expect.poll(async () => width(await line()), SLOW).toBeGreaterThan(width(usual) * 1.5);
+  ignoreDriver();
+});
+
+test("Sirius is where it should be at midnight at the new year", async ({ page }) => {
+  const time = "2027-01-01T00:00:00+01:00";
+  await page.clock.setFixedTime(new Date(time));
+  await showLiving(page, "clear-night");
+  const { right, up, away } = starView(Date.parse(time));
+  const [a, d] = [101.29, -16.72].map((degrees) => (degrees * Math.PI) / 180);
+  const star = [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
+  const [x, y, z] = [right, up, away].map((axis) =>
+    axis.reduce((sum, value, index) => sum + value * star[index], 0),
+  );
+  const [width, height] = [300, 260];
+  const zoom = Math.min(width, height) * 1.8;
+  const place = [width / 2 + (x / (1 + z)) * zoom, height / 2 - (y / (1 + z)) * zoom];
+  const around = Array.from({ length: 49 }, (_, i) => [
+    Math.round(place[0]) - 3 + (i % 7),
+    Math.round(place[1]) - 3 + Math.floor(i / 7),
+  ]);
+  const light = (await colorsOf(page, around)).map(([r, g, b]) => (r + g + b) / 3);
+  expect(Math.max(...light)).toBeGreaterThan(130);
+  ignoreDriver();
+});
+
+test("the living sky moves, but not with hide_animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await showLiving(page, "pouring", { hide_animation: true });
+  const picture = async () => (await page.locator("#box").screenshot()).toString("base64");
+  const still = await picture();
+  await page.waitForTimeout(400);
+  expect((await picture()) === still).toBe(true);
+  await page.evaluate(() => {
+    const config = { ...globalThis.card._config, hide_animation: false };
+    globalThis.card.setConfig(config);
+  });
+  await expect.poll(async () => (await picture()) !== still, SLOW).toBe(true);
+  const moving = await picture();
+  await expect.poll(async () => (await picture()) !== moving, SLOW).toBe(true);
+  ignoreDriver();
+});
+
+test("still clouds don't move, but the rain does", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await showLiving(page, "cloudy", { cloud_motion: "still" });
+  const picture = async () => {
+    const points = Array.from({ length: 200 }, (_, i) => [8 + (i % 20) * 14, 60 + (i % 10) * 9]);
+    return (await colorsOf(page, points)).flatMap((color) => [...color].slice(0, 3));
+  };
+  const before = await picture();
+  await page.waitForTimeout(1500);
+  const after = await picture();
+  // A little noise hides the steps between the colors.
+  expect(Math.max(...before.map((value, i) => Math.abs(value - after[i])))).toBeLessThan(8);
+  await changeLiving(page, "pouring");
+  const rain = await picture();
+  await expect
+    .poll(async () => {
+      const now = await picture();
+      return Math.max(...rain.map((value, i) => Math.abs(value - now[i])));
+    }, SLOW)
+    .toBeGreaterThan(12);
+  ignoreDriver();
+});
+
+test("the drawings take over when the graphics card is lost for good", async ({ page }) => {
+  await showLiving(page, "rainy");
+  const { rainfall, canvases } = await page.evaluate(async () => {
+    const root = globalThis.card.shadowRoot;
+    globalThis.living = false;
+    const lost = root.querySelector("canvas");
+    const gone = new Promise((resolve) => lost.addEventListener("webglcontextlost", resolve));
+    globalThis.card._sky._renderer._gl.getExtension("WEBGL_lose_context").loseContext();
+    await gone;
+    return {
+      rainfall: root.querySelectorAll(".rainfall").length,
+      canvases: root.querySelectorAll("canvas").length,
+    };
+  });
+  expect([rainfall, canvases]).toEqual([1, 0]);
+  ignoreDriver();
 });

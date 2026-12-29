@@ -72,6 +72,7 @@ export function createHass({ stations = 0, language = "hu", platform = "idokep_h
     devices: {
       place: {
         name: "Időkép Budapest",
+        configuration_url: "https://www.idokep.hu/idojaras/Budapest",
         config_entries: ["entry"],
         primary_config_entry: "entry",
       },

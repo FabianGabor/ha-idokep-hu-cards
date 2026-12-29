@@ -45,11 +45,11 @@ jobs:
       - name: Az integráció letöltése
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: FabianGabor/HA-Idokep
+          repository: FabianGabor/ha-idokep-hu
           path: .cache/integration
 
       - name: Az entitáslista egyeztetése az integrációval
-        run: node scripts/check-entities.js .cache/integration/custom_components/idokep
+        run: node scripts/check-entities.js .cache/integration/custom_components/idokep_hu
 
   browsers:
     name: Browsers
@@ -111,7 +111,21 @@ jobs:
     name: HACS validation
     runs-on: ubuntu-latest
     steps:
+      # Now and then it can't download the files of the repository from GitHub and calls
+      # them invalid. So only a second failure counts; real problems fail both times.
       - name: HACS-ellenőrzés futtatása
+        id: hacs
+        continue-on-error: true
+        uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        with:
+          category: plugin
+
+      - name: Várakozás az új próba előtt
+        if: steps.hacs.outcome == 'failure'
+        run: sleep 60
+
+      - name: HACS-ellenőrzés futtatása újra
+        if: steps.hacs.outcome == 'failure'
         uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
         with:
           category: plugin

@@ -1,7 +1,7 @@
 /** Stands in for Home Assistant: its elements, and a place for the cards. */
 
 import * as data from "../hass.js";
-import "../../dist/ha-idokep-hu-cards.js";
+import "../../dist/ha-skyscape-cards.js";
 
 const define = (name, css) =>
   customElements.define(
@@ -53,9 +53,9 @@ addEventListener("hass-more-info", (event) => globalThis.opened.push(event.detai
 /** Show a card with its forecast. */
 globalThis.show = async (key, config = {}, options = {}) => {
   const hass = createHass(options);
-  const card = document.createElement(`idokep-${key}-card`);
+  const card = document.createElement(`skyscape-${key}-card`);
   const place = key === "locations" ? { entities: [data.WEATHER] } : { entity: data.WEATHER };
-  card.setConfig({ type: `custom:idokep-${key}-card`, ...place, ...config });
+  card.setConfig({ type: `custom:skyscape-${key}-card`, ...place, ...config });
   card.hass = hass;
   document.querySelector("main").append(card);
   await new Promise((resolve) => setTimeout(resolve));

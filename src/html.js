@@ -10,6 +10,9 @@ export const isNumber = (value) => typeof value === "number" && Number.isFinite(
 export const degrees = (value) =>
   `${Math.round(value) < 0 ? "−" : ""}${Math.abs(Math.round(value))}°`;
 
+/** The precipitation of a full bar is at least this much. */
+export const MIN_PRECIPITATION_SCALE = { mm: 4, in: 0.16 };
+
 export const icon = (name, classes = "") =>
   `<ha-icon${classes && ` class="${classes}"`} icon="mdi:${name}"></ha-icon>`;
 

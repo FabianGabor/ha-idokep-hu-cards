@@ -1,7 +1,7 @@
 /**
  * Checks that the integration still has every entity that docs/entitasok.md lists.
  *
- *   node scripts/check-entities.js <custom_components/idokep of the integration>
+ *   node scripts/check-entities.js <custom_components/idokep_hu of the integration>
  */
 
 import { readFileSync } from "node:fs";

@@ -3,12 +3,20 @@
 import {
   checkWholeNumber,
   configForm,
-  ENTITY_FIELD,
-  IdokepCard,
+  WEATHER_FIELD,
+  SkyscapeCard,
   TITLE_FIELDS,
   wholeNumberField,
 } from "./card.js";
-import { colorsAt, degrees, escapeHtml, icon, isNumber, weatherIcon } from "./html.js";
+import {
+  MIN_PRECIPITATION_SCALE,
+  colorsAt,
+  degrees,
+  escapeHtml,
+  icon,
+  isNumber,
+  weatherIcon,
+} from "./html.js";
 
 /** @import { CardConfig, Day, GridOptions } from "./types.js" */
 /** @import { Location } from "./location.js" */
@@ -30,11 +38,8 @@ const TEMPERATURE_COLORS = [
   [37, "#CF3B4E"],
 ];
 const MIN_TEMPERATURE_RANGE = 6;
-/** The precipitation of a full bar is at least this much. */
-const MIN_PRECIPITATION_SCALE = { mm: 4, in: 0.16 };
 
 const phenomenonIcon = (type) => icon(PHENOMENON_ICONS[type] ?? "alert-circle-outline");
-const dayOf = (item) => item.datetime.slice(0, 10);
 
 function phenomenaByDay(location) {
   const list = location.attribute(location.sensor("next_phenomenon"), "phenomena") ?? [];
@@ -59,11 +64,14 @@ function temperatureColor(value, fahrenheit) {
 export function renderDaily(location, forecast, config) {
   const days = (forecast ?? []).slice(0, config.days ?? MAX_DAYS);
   if (!days.length) {
-    return `<div class="empty">${escapeHtml(location.missingForecast(forecast))}</div>`;
+    return `<div class="empty">${escapeHtml(location.missingForecast(forecast, "daily"))}</div>`;
   }
   const fahrenheit = location.attribute(location.weather, "temperature_unit") === "°F";
   const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
-  const phenomena = config.hide_phenomena ? new Map() : phenomenaByDay(location);
+  // Other sources have no phenomena, and some of them no precipitation.
+  const hidePhenomena = config.hide_phenomena || !location.sensor("next_phenomenon");
+  const hideRain = config.hide_precipitation || !days.some((day) => isNumber(day.precipitation));
+  const phenomena = hidePhenomena ? new Map() : phenomenaByDay(location);
 
   const temperatures = days.flatMap((day) => [day.temperature, day.templow]).filter(isNumber);
   const low = Math.min(...temperatures);
@@ -89,10 +97,9 @@ export function renderDaily(location, forecast, config) {
   };
 
   const column = (day, index) => {
-    // Noon, so that no time zone moves the date.
-    const date = new Date(`${dayOf(day)}T12:00:00`);
+    const date = location.noonOf(day);
     const format = (options) => date.toLocaleDateString(location.language, options);
-    const events = phenomena.get(dayOf(day)) ?? [];
+    const events = phenomena.get(location.dayOf(day)) ?? [];
     const rain = day.precipitation || 0;
     const rainText = location.number(rain, { maximumFractionDigits: unit === "in" ? 2 : 1 });
     const weekend = date.getDay() % 6 === 0;
@@ -104,23 +111,23 @@ export function renderDaily(location, forecast, config) {
       rain && `${rainText} ${unit}`,
     ].filter(Boolean);
     return `<li class="day${weekend ? " weekend" : ""}" title="${escapeHtml(label.join(", "))}"><span class="hidden">${escapeHtml(label.join(", "))}</span><div aria-hidden="true">
-${config.hide_phenomena ? "" : `<div class="phenomenon">${events.length ? phenomenonIcon(events[0].type) : ""}</div>`}
+${hidePhenomena ? "" : `<div class="phenomenon">${events.length ? phenomenonIcon(events[0].type) : ""}</div>`}
 ${icon(weatherIcon(day.condition), "condition")}
 <div class="range">${range(day)}</div>
-${config.hide_precipitation ? "" : `<div class="rain">${rain ? `<i style="height:${((rain / wettest) * 100).toFixed(0)}%"></i><span>${rainText}</span>` : ""}</div>`}
+${hideRain ? "" : `<div class="rain">${rain ? `<i style="height:${((rain / wettest) * 100).toFixed(0)}%"></i><span>${rainText}</span>` : ""}</div>`}
 <div class="date">${date.getDate()}</div>
 <div class="weekday">${escapeHtml(index === 0 || date.getDate() === 1 ? format({ month: "short" }) : format({ weekday: "short" }))}</div></div></li>`;
   };
 
   const shown = new Map(
     days
-      .flatMap((day) => phenomena.get(dayOf(day)) ?? [])
+      .flatMap((day) => phenomena.get(location.dayOf(day)) ?? [])
       .map((event) => [`${event.type} ${event.description}`, event]),
   );
   const legend = [...shown.values()].map(
     (event) => `<span>${phenomenonIcon(event.type)}${escapeHtml(event.description)}</span>`,
   );
-  if (!config.hide_precipitation) {
+  if (!hideRain) {
     legend.push(
       `<span><i class="swatch"></i>${escapeHtml(location.t("precipitation.unit", { unit }))}</span>`,
     );
@@ -129,8 +136,9 @@ ${config.hide_precipitation ? "" : `<div class="rain">${rain ? `<i style="height
 <div class="scroll" tabindex="0"><ol class="days" style="--days:${days.length}">${days.map(column).join("")}</ol></div>`;
 }
 
-export class IdokepDailyCard extends IdokepCard {
+export class SkyscapeDailyCard extends SkyscapeCard {
   static key = "daily";
+  static anySource = true;
   static forecasts = ["daily"];
   static cardSize = 8;
   /** @type {GridOptions} */
@@ -143,7 +151,7 @@ export class IdokepDailyCard extends IdokepCard {
   static getConfigForm() {
     return configForm(
       [
-        ENTITY_FIELD,
+        WEATHER_FIELD,
         wholeNumberField("days", 1, MAX_DAYS),
         ...TITLE_FIELDS,
         { name: "hide_phenomena", selector: { boolean: {} } },

@@ -25,20 +25,34 @@ test("the bundle has the name HACS looks for and loads no other file", async () 
 });
 
 test("next to the cards of an older integration nothing is defined or listed twice", async () => {
-  // The integration loads the same cards from its own files.
+  // The integration brings the cards with their old names.
   class BuiltIn extends HTMLElement {}
   customElements.define("idokep-daily-card", BuiltIn);
   globalThis.customCards = [{ type: "idokep-daily-card" }, { type: "other-card" }];
   await import(OUTPUT);
+  const Daily = customElements.get("skyscape-daily-card");
   await import(`${OUTPUT}?hacstag=2`); // after an update without a page reload
   assert.equal(customElements.get("idokep-daily-card"), BuiltIn);
+  assert.equal(customElements.get("skyscape-daily-card"), Daily);
   assert.deepEqual(globalThis.customCards.map(({ type }) => type).sort(), [
-    "idokep-alerts-card",
     "idokep-daily-card",
-    "idokep-locations-card",
-    "idokep-panorama-card",
-    "idokep-stations-card",
-    "idokep-summary-card",
     "other-card",
+    "skyscape-alerts-card",
+    "skyscape-daily-card",
+    "skyscape-locations-card",
+    "skyscape-panorama-card",
+    "skyscape-stations-card",
+    "skyscape-summary-card",
   ]);
+});
+
+test("the old names of the cards still work, but are not offered", () => {
+  for (const key of ["panorama", "summary", "alerts", "stations", "locations"]) {
+    const Old = customElements.get(`idokep-${key}-card`);
+    const Card = customElements.get(`skyscape-${key}-card`);
+    assert.ok(new Old() instanceof Card, key);
+    assert.notEqual(Old, Card, "a class can have only one name");
+    assert.equal(Old.getConfigForm().schema.length, Card.getConfigForm().schema.length);
+    assert.ok(!globalThis.customCards.some(({ type }) => type === `idokep-${key}-card`));
+  }
 });
