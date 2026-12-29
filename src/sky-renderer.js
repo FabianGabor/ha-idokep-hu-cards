@@ -22,10 +22,13 @@ import {
   DETAIL_NOISE,
   FAIR_NOISE,
   FINAL,
+  STAR,
+  STAR_VERTEX,
   STORM,
   STORM_NOISE,
   VERTEX,
 } from "./sky-shaders.js";
+import { readStars, starView } from "./sky-stars.js";
 
 /** @import { Scene } from "./sky-scenes.js" */
 /** @typedef {{ program: WebGLProgram, places: Record<string, WebGLUniformLocation> }} Program */
@@ -39,12 +42,18 @@ const DETAIL_SIZE = 128;
 const SLICES = 8;
 /** What falls quickly starts again after so many seconds, or its numbers would be too large. */
 const QUICK_CYCLE = 600;
+/** The stars move less than a pixel in so many milliseconds. */
+const STAR_STEP = 2000;
 
 export class SkyRenderer {
   /** @type {Record<string, { clouds: Program, noise: WebGLTexture, detail?: WebGLTexture }>} */
   _kinds = {};
   /** @type {Program | undefined} */
   _final;
+  /** @type {Program | undefined} */
+  _starProgram;
+  /** @type {number | undefined} the time of the stars that are drawn */
+  _starStep;
   /** @type {WebGLTexture | undefined} */
   _moon;
   /** @type {number | undefined} the strike that is drawn */
@@ -75,6 +84,7 @@ export class SkyRenderer {
       second: null,
       rows: 0,
     }));
+    this._stars = this._starMap();
     this._strikeTexture = this._texture();
     this._strikeCanvas = document.createElement("canvas");
     this._moonImage = new Image();
@@ -92,13 +102,18 @@ export class SkyRenderer {
     while (!this._moonImage.complete) yield;
     this._moon ??= this._surface(this._moonImage);
     const [noiseSource, cloudSource] = storm ? [STORM_NOISE, STORM] : [FAIR_NOISE, CLOUDS];
-    const sources = [noiseSource, cloudSource, this._final ? "" : FINAL, storm ? "" : DETAIL_NOISE];
+    const [finalSource, starSource] = this._final ? ["", ""] : [FINAL, STAR];
+    const sources = [noiseSource, cloudSource, storm ? "" : DETAIL_NOISE, finalSource, starSource];
     // All of them start at once, because browsers can compile several at the same time.
-    const started = sources.map((source) => source && this._compile(source));
+    const started = sources.map(
+      (source) => source && this._compile(source, source === STAR ? STAR_VERTEX : VERTEX),
+    );
     yield;
     for (const program of started) while (program && !this._isCompiled(program)) yield;
-    const [noise, clouds, final, detail] = started.map((program) => program && this._link(program));
+    const programs = started.map((program) => program && this._link(program));
+    const [noise, clouds, detail, final, stars] = programs;
     this._final ??= final;
+    this._starProgram ??= stars;
     const parts = { clouds, noise: yield* this._noise(noise, NOISE_SIZE) };
     if (detail) parts.detail = yield* this._noise(detail, DETAIL_SIZE);
     this._kinds[kind] = parts;
@@ -123,6 +138,9 @@ export class SkyRenderer {
       });
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     }
+    gl.bindTexture(gl.TEXTURE_2D, this._stars.texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    this._starStep = undefined;
     this._strike = undefined;
     this.repaint();
   }
@@ -138,8 +156,9 @@ export class SkyRenderer {
    * @param {Scene} scene
    * @param {number} time in seconds
    * @param {{ index: number, since: number, distant: number }} strike
+   * @param {number} now the real time, for the stars
    */
-  render(scene, time, strike) {
+  render(scene, time, strike, now) {
     const gl = this._gl;
     const pictures = this._pictures;
     const view = this._view(scene);
@@ -152,6 +171,8 @@ export class SkyRenderer {
     this._paint(scene, view, pictures[0], second, 1);
     this._paint(scene, view, pictures[1], second + 1, 1);
     this._paint(scene, view, pictures[2], second + 2, part / 0.9);
+
+    if (scene.stars) this._drawStars(now);
 
     const { index, since, distant } = scene.flash ? strike : NO_STRIKE;
     if (scene.flash && index !== this._strike) {
@@ -174,6 +195,7 @@ export class SkyRenderer {
       D1: pictures[1].depth,
       BT: this._strikeTexture,
       MOON: this._moon,
+      STARS: this._stars.texture,
     };
     Object.entries(textures).forEach(([name, texture], unit) =>
       this._bind(this._final, name, unit, gl.TEXTURE_2D, texture),
@@ -249,6 +271,48 @@ export class SkyRenderer {
     picture.rows = rows;
   }
 
+  /** What is needed for a picture of all stars. */
+  _starMap() {
+    const gl = this._gl;
+    const stars = readStars();
+    const points = gl.createVertexArray();
+    gl.bindVertexArray(points);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, stars, gl.STATIC_DRAW);
+    for (const [index, size, offset] of [
+      [0, 3, 0],
+      [1, 2, 12],
+    ]) {
+      gl.enableVertexAttribArray(index);
+      gl.vertexAttribPointer(index, size, gl.FLOAT, false, 20, offset);
+    }
+    gl.bindVertexArray(null);
+    const texture = this._texture();
+    return { count: stars.length / 5, points, texture, target: gl.createFramebuffer() };
+  }
+
+  _drawStars(now) {
+    const step = Math.floor(now / STAR_STEP);
+    if (step === this._starStep) return;
+    this._starStep = step;
+    const gl = this._gl;
+    const { count, points, texture, target } = this._stars;
+    const { width, height } = this.canvas;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(this._starProgram.program);
+    this._set(this._starProgram, { ...starView(step * STAR_STEP), res: [width, height] });
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.bindVertexArray(points);
+    gl.drawArrays(gl.POINTS, 0, count);
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);
+  }
+
   /** The place of the distant lightning in the space of the clouds. */
   _distant({ width, height, horizon, focal }, time) {
     const unit = unitOf(width, height);
@@ -257,11 +321,11 @@ export class SkyRenderer {
     return [(((x - 0.5) * width) / unit / up) * 1.12, 1.12, (focal / up) * 1.12];
   }
 
-  _compile(source) {
+  _compile(source, vertex) {
     const gl = this._gl;
     const program = gl.createProgram();
     const shaders = [
-      [gl.VERTEX_SHADER, VERTEX],
+      [gl.VERTEX_SHADER, vertex],
       [gl.FRAGMENT_SHADER, source],
     ].map(([type, text]) => {
       const shader = gl.createShader(/** @type {number} */ (type));

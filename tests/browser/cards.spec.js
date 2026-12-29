@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { starView } from "../../src/sky-stars.js";
+
 const KEYS = ["panorama", "daily", "summary", "alerts", "stations", "locations"];
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const TYPES = { html: "text/html", js: "text/javascript" };
@@ -696,6 +698,28 @@ test("the moon has seas, and its size follows the configuration", async ({ page 
     globalThis.card.setConfig({ ...globalThis.card._config, moon_size: 200 });
   });
   await expect.poll(async () => width(await line()), SLOW).toBeGreaterThan(width(usual) * 1.5);
+  ignoreDriver();
+});
+
+test("Sirius is where it should be at midnight at the new year", async ({ page }) => {
+  const time = "2027-01-01T00:00:00+01:00";
+  await page.clock.setFixedTime(new Date(time));
+  await showLiving(page, "clear-night");
+  const { right, up, away } = starView(Date.parse(time));
+  const [a, d] = [101.29, -16.72].map((degrees) => (degrees * Math.PI) / 180);
+  const star = [Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d)];
+  const [x, y, z] = [right, up, away].map((axis) =>
+    axis.reduce((sum, value, index) => sum + value * star[index], 0),
+  );
+  const [width, height] = [300, 260];
+  const zoom = Math.min(width, height) * 1.8;
+  const place = [width / 2 + (x / (1 + z)) * zoom, height / 2 - (y / (1 + z)) * zoom];
+  const around = Array.from({ length: 49 }, (_, i) => [
+    Math.round(place[0]) - 3 + (i % 7),
+    Math.round(place[1]) - 3 + Math.floor(i / 7),
+  ]);
+  const light = (await colorsOf(page, around)).map(([r, g, b]) => (r + g + b) / 3);
+  expect(Math.max(...light)).toBeGreaterThan(130);
   ignoreDriver();
 });
 

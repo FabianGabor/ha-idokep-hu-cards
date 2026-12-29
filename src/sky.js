@@ -126,7 +126,7 @@ export class LivingSky {
     if (this._isStill) {
       this._resize();
       this._renderer.repaint();
-      this._renderer.render(this._scene, STILL_TIME, stillStrike(STILL_TIME));
+      this._renderer.render(this._scene, STILL_TIME, stillStrike(STILL_TIME), Date.now());
     } else {
       this.redraw();
       if (now - this._last < MIN_FRAME) return;
@@ -134,7 +134,7 @@ export class LivingSky {
       this._last = now;
       this._resize();
       const time = START + ((now / 1000) % CYCLE);
-      this._renderer.render(this._scene, time, stormAt(time));
+      this._renderer.render(this._scene, time, stormAt(time), Date.now());
     }
     this.canvas.classList.add("ready");
   }

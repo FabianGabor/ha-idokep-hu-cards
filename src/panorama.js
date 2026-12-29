@@ -900,13 +900,14 @@ export function presentSky(location, now) {
   // Shortly before the sunrise it is below the horizon on the left, not on the right.
   const isMorning = elapsed > (dayLength + DAY) / 2;
   const day = (isMorning ? elapsed - DAY : elapsed) / dayLength;
-  const night = (elapsed - dayLength) / (DAY - dayLength);
+  const night = clamp((elapsed - dayLength) / (DAY - dayLength), 0, 1);
+  const place = (part) => [0.1 + 0.8 * part, 0.45 + 0.35 * (1 - (2 * part - 1) ** 2)];
   return {
     ...present,
     warmth: clamp(1 - Math.abs(minutes) / 75, 0, 1),
-    sun: [0.1 + 0.8 * day, 0.45 + 0.35 * (1 - (2 * day - 1) ** 2)],
+    sun: place(day),
     sunlight: clamp((minutes + 8) / 16, 0, 1),
-    moon: [0.1 + 0.8 * clamp(night, 0, 1), 0.8, moonPhase(time)],
+    moon: [...place(night), moonPhase(time)],
   };
 }
 
