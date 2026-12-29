@@ -740,6 +740,29 @@ test("the living sky moves, but not with hide_animation", async ({ page }) => {
   ignoreDriver();
 });
 
+test("still clouds don't move, but the rain does", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await showLiving(page, "cloudy", { cloud_motion: "still" });
+  const picture = async () => {
+    const points = Array.from({ length: 200 }, (_, i) => [8 + (i % 20) * 14, 60 + (i % 10) * 9]);
+    return (await colorsOf(page, points)).flatMap((color) => [...color].slice(0, 3));
+  };
+  const before = await picture();
+  await page.waitForTimeout(1500);
+  const after = await picture();
+  // A little noise hides the steps between the colors.
+  expect(Math.max(...before.map((value, i) => Math.abs(value - after[i])))).toBeLessThan(8);
+  await changeLiving(page, "pouring");
+  const rain = await picture();
+  await expect
+    .poll(async () => {
+      const now = await picture();
+      return Math.max(...rain.map((value, i) => Math.abs(value - now[i])));
+    }, SLOW)
+    .toBeGreaterThan(12);
+  ignoreDriver();
+});
+
 test("the drawings take over when the graphics card is lost for good", async ({ page }) => {
   await showLiving(page, "rainy");
   const { rainfall, canvases } = await page.evaluate(async () => {

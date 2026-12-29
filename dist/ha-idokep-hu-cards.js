@@ -76,6 +76,7 @@ var HU = {
   "form.fade_end": "Az ég halványodásának vége (%)",
   "form.sun_size": "A Nap mérete (%)",
   "form.moon_size": "A Hold mérete (%)",
+  "form.cloud_motion": "Felhők mozgása",
   "form.hide_land": "Domb elrejtése",
   "form.hide_background": "Kártya hátterének és keretének elrejtése",
   "form.hide_source": "Időkép-link elrejtése",
@@ -117,6 +118,7 @@ var HU = {
   "helper.fade_end": "Mindegyik módban. Felülről mérve innentől teljesen átlátszó az ég; üresen 100, ha a kezdete meg van adva",
   "helper.sun_size": "Mindegyik módban. 50 és 200 között, üresen 100",
   "helper.moon_size": "Mindegyik módban. 50 és 200 között, üresen 100",
+  "helper.cloud_motion": "Csak a mostani ég módban. A lassú és az álló felhők kevésbé terhelik a készüléket, a villám és a csapadék marad; üresen élő",
   "helper.hide_land": "Mindegyik módban",
   "helper.hide_background": "Mindegyik módban",
   "helper.hide_source": "Mindegyik módban. Ha elrejted, máshol tüntesd fel a forrást",
@@ -127,6 +129,7 @@ var HU = {
   "error.number": "A(z) {name} értéke {min} és {max} közötti egész szám legyen",
   "error.items": "Ismeretlen adat: {value}",
   "error.forecast_type": "Ismeretlen előrejelzés: {value} (hourly, daily vagy current lehet)",
+  "error.cloud_motion": "Ismeretlen felhőmozgás: {value} (normal, slow vagy still lehet)",
   "error.fade": "A fade_start ({start}) legyen kisebb, mint a fade_end ({end})",
   "error.not_found": "Az entitás nem található: {entity}",
   "error.no_integration": "Az Időkép integráció nincs telepítve vagy beállítva, ezért a kártyának nincs mit mutatnia",
@@ -171,6 +174,9 @@ var HU = {
   "option.hourly": "Óránkénti",
   "option.daily": "Napi",
   "option.current": "Csak a mostani ég",
+  "option.normal": "Élő",
+  "option.slow": "Lassú, kisebb terheléssel",
+  "option.still": "Álló, a legkisebb terheléssel",
   "option.storm": "Vihar a következő órában",
   "observation.none": "nincs közeli észlelés",
   "observation.unavailable": "a legközelebbi észlelés most nem elérhető",
@@ -230,6 +236,7 @@ var EN = {
   "form.fade_end": "End of the sky's fade (%)",
   "form.sun_size": "Size of the sun (%)",
   "form.moon_size": "Size of the moon (%)",
+  "form.cloud_motion": "Motion of the clouds",
   "form.hide_land": "Hide land",
   "form.hide_background": "Hide background and border of the card",
   "form.hide_source": "Hide Időkép link",
@@ -271,6 +278,7 @@ var EN = {
   "helper.fade_end": "In every mode. The sky is transparent from this height, measured from the top; 100 if empty and the start is set",
   "helper.sun_size": "In every mode. Between 50 and 200, 100 if empty",
   "helper.moon_size": "In every mode. Between 50 and 200, 100 if empty",
+  "helper.cloud_motion": "Only for the present sky. Slow and still clouds are less work for the device, lightning and rain stay; live if empty",
   "helper.hide_land": "In every mode",
   "helper.hide_background": "In every mode",
   "helper.hide_source": "In every mode. If you hide it, credit the source somewhere else",
@@ -281,6 +289,7 @@ var EN = {
   "error.number": "{name} must be a whole number between {min} and {max}",
   "error.items": "Unknown item: {value}",
   "error.forecast_type": "Unknown forecast: {value} (use hourly, daily or current)",
+  "error.cloud_motion": "Unknown motion of the clouds: {value} (use normal, slow or still)",
   "error.fade": "fade_start ({start}) must be less than fade_end ({end})",
   "error.not_found": "Entity not found: {entity}",
   "error.no_integration": "The Időkép integration is not installed or set up, so the card has nothing to show",
@@ -325,6 +334,9 @@ var EN = {
   "option.hourly": "Hourly",
   "option.daily": "Daily",
   "option.current": "Only the present sky",
+  "option.normal": "Live",
+  "option.slow": "Slow, for less work",
+  "option.still": "Still, for the least work",
   "option.storm": "Storm in the next hour",
   "observation.none": "no observation nearby",
   "observation.unavailable": "the nearest observation is not available now",
@@ -1935,7 +1947,7 @@ void main() {
   o = vec4(light.rgb * a * step(d, 1.), 1.);
 }`;
 var FINAL = `${HEAD}${WIDER}uniform sampler2D C0, C1, D0, D1, BT;
-uniform float mixed, horizon, focal, boltAt;
+uniform float mixed, mixedLight, horizon, focal, boltAt;
 uniform vec2 moveC, moveD;
 uniform vec2 past;
 uniform vec2 res;
@@ -2113,7 +2125,7 @@ void main() {
   c0.rgb *= c0.rgb;
   d0.rgb *= d0.rgb;
   c0 = mix(c0, d0, mixed);
-  l = mix(l * l, l2 * l2, mixed) * 4.;
+  l = mix(l * l, l2 * l2, mixedLight) * 4.;
   vec3 sky = mix(skyLow, skyTop, smoothstep(0., .8, q.y));
   float sd = length((q - sun) * res / m), sc = sd / sunSize;
   sky += glow * (.020 / (.035 + sd * sd * 3.2) + .0032 / (.0022 + sc * sc * 1.6) +
@@ -2278,8 +2290,39 @@ var CLOUD_SCALE = 0.6;
 var NOISE_SIZE = 96;
 var DETAIL_SIZE = 128;
 var SLICES = 8;
+var SLOW_START = 16;
+var STILL_CLOUDS = 26;
+var STILL_EVERY = 60;
 var QUICK_CYCLE = 600;
 var STAR_STEP = 2e3;
+function cloudsAt(time, motion, flash) {
+  if (motion === "normal") {
+    const step2 = Math.floor(time);
+    const part = time - step2;
+    return {
+      step: step2,
+      part,
+      moved: 1,
+      mixedLight: part,
+      timeOf: Number,
+      strikeOf: strikeNear,
+      distantOf: distantNear
+    };
+  }
+  const isStill = motion === "still";
+  const every = isStill && !flash ? STILL_EVERY : STRIKE_EVERY;
+  const step = Math.floor(time / every);
+  return {
+    step,
+    part: time / every - step,
+    moved: isStill ? 0 : 1,
+    // The strike of these five seconds is only in the first picture.
+    mixedLight: 0,
+    timeOf: isStill ? () => STILL_CLOUDS : (index) => SLOW_START + index,
+    strikeOf: Number,
+    distantOf: Number
+  };
+}
 var SkyRenderer = class {
   /** @type {Record<string, { clouds: Program, noise: WebGLTexture, detail?: WebGLTexture }>} */
   _kinds = {};
@@ -2314,7 +2357,7 @@ var SkyRenderer = class {
       light: this._texture(),
       depth: this._texture(),
       target: gl.createFramebuffer(),
-      second: null,
+      step: null,
       rows: 0
     }));
     this._stars = this._starMap();
@@ -2376,7 +2419,7 @@ var SkyRenderer = class {
   }
   /** Paint all clouds again, for example for another weather. */
   repaint() {
-    for (const picture of this._pictures) picture.second = null;
+    for (const picture of this._pictures) picture.step = null;
   }
   /**
    * Draw the sky at a moment.
@@ -2385,20 +2428,21 @@ var SkyRenderer = class {
    * @param {number} time in seconds
    * @param {{ index: number, since: number, distant: number }} strike
    * @param {number} now the real time, for the stars
+   * @param {string} [motion] of the clouds: normal, slow or still
    */
-  render(scene, time, strike, now) {
+  render(scene, time, strike, now, motion = "normal") {
     const gl = this._gl;
     const pictures = this._pictures;
     const view = this._view(scene);
     const { width, height, horizon, focal } = view;
-    const second = Math.floor(time);
-    const part = time - second;
-    if (pictures[0].second !== second && pictures[1].second === second) {
+    const clouds = cloudsAt(time, motion, Boolean(scene.flash));
+    const { step, part, moved } = clouds;
+    if (pictures[0].step !== step && pictures[1].step === step) {
       pictures.push(pictures.shift());
     }
-    this._paint(scene, view, pictures[0], second, 1);
-    this._paint(scene, view, pictures[1], second + 1, 1);
-    this._paint(scene, view, pictures[2], second + 2, part / 0.9);
+    this._paint(scene, view, pictures[0], clouds, step, 1);
+    this._paint(scene, view, pictures[1], clouds, step + 1, 1);
+    this._paint(scene, view, pictures[2], clouds, step + 2, part / 0.9);
     if (scene.stars) this._drawStars(now);
     const { index, since, distant } = scene.flash ? strike : NO_STRIKE;
     if (scene.flash && index !== this._strike) {
@@ -2433,9 +2477,10 @@ var SkyRenderer = class {
       horizon,
       focal,
       mixed: part,
-      past: [part, part - 1],
-      moveC: this._drift(scene, view, part),
-      moveD: this._drift(scene, view, part - 1),
+      mixedLight: clouds.mixedLight,
+      past: [part * moved, (part - 1) * moved],
+      moveC: this._drift(scene, view, part * moved),
+      moveD: this._drift(scene, view, (part - 1) * moved),
       boltAt: channelOf(index, view).top[2],
       reveal: flash.reveal,
       fl: [flash.sky, distant, flash.main, flash.branches]
@@ -2463,12 +2508,12 @@ var SkyRenderer = class {
     const moved = seconds * Number(scene.speed) / 2.05 / 1.08;
     return [0.035 * moved * unit / width, -6e-3 * moved * unit / height];
   }
-  /** Paint the clouds of a second up to a part of the picture. */
-  _paint(scene, view, picture, second, part) {
+  /** Paint the clouds of a step up to a part of the picture. */
+  _paint(scene, view, picture, { timeOf, strikeOf, distantOf }, step, part) {
     const gl = this._gl;
     const { clouds, noise, detail } = this._kinds[scene.storm ? "storm" : "fair"];
-    if (picture.second !== second) {
-      picture.second = second;
+    if (picture.step !== step) {
+      picture.step = step;
       picture.rows = 0;
     }
     const [width, height] = [this._cloudWidth, this._cloudHeight];
@@ -2482,10 +2527,10 @@ var SkyRenderer = class {
     this._bind(clouds, "N", 0, gl.TEXTURE_3D, noise);
     if (detail) this._bind(clouds, "M", 1, gl.TEXTURE_3D, detail);
     const { horizon, focal } = view;
-    this._set(clouds, { ...scene, horizon, focal, res: [width, height], time: second });
+    this._set(clouds, { ...scene, horizon, focal, res: [width, height], time: timeOf(step) });
     if (scene.flash) {
-      const { top, base } = channelOf(strikeNear(second), view);
-      this._set(clouds, { L1: top, L3: base, L2: this._distant(view, second) });
+      const { top, base } = channelOf(strikeOf(step), view);
+      this._set(clouds, { L1: top, L3: base, L2: this._distant(view, distantOf(step)) });
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
@@ -2531,10 +2576,10 @@ var SkyRenderer = class {
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
   }
-  /** The place of the distant lightning in the space of the clouds. */
-  _distant({ width, height, horizon, focal }, time) {
+  /** The place of a distant lightning in the space of the clouds. */
+  _distant({ width, height, horizon, focal }, index) {
     const unit = unitOf(width, height);
-    const [x, y] = distantPlace(distantNear(time));
+    const [x, y] = distantPlace(index);
     const up = Math.max(0.12, (y - 0.5) * height / unit + horizon);
     return [(x - 0.5) * width / unit / up * 1.12, 1.12, focal / up * 1.12];
   }
@@ -2654,6 +2699,8 @@ var STILL_TIME = 26;
 var MAX_DENSITY = 1.5;
 var MAX_PIXELS = 18e5;
 var MIN_FRAME = 12;
+var CALM_FRAME = 48;
+var QUICK_THINGS = ["rain", "snow", "ice", "flash", "gust", "dust"];
 var MEASURED_FRAMES = 60;
 var SLOW_FRAME = 40;
 var TOO_SLOW_FRAME = 125;
@@ -2666,6 +2713,8 @@ var LivingSky = class {
   /** @type {number | undefined} */
   _frame;
   _still = false;
+  _motion = "normal";
+  _minFrame = MIN_FRAME;
   _tooSlow = false;
   _visible = true;
   _quality = 1;
@@ -2697,8 +2746,15 @@ var LivingSky = class {
    * @param {string} name of the weather; another one has other clouds
    * @param {Scene} scene
    * @param {boolean} still whether nothing should move
+   * @param {string} [motion] of the clouds: normal, slow or still
    */
-  show(name, scene, still) {
+  show(name, scene, still, motion = "normal") {
+    if (motion !== this._motion) {
+      this._motion = motion;
+      this._renderer.repaint();
+    }
+    const isCalm = motion !== "normal" && !QUICK_THINGS.some((thing) => scene[thing]);
+    this._minFrame = isCalm ? CALM_FRAME : MIN_FRAME;
     if (name !== this._name) {
       this._name = name;
       this._renderer.repaint();
@@ -2753,12 +2809,12 @@ var LivingSky = class {
       this._renderer.render(this._scene, STILL_TIME, stillStrike(STILL_TIME), Date.now());
     } else {
       this.redraw();
-      if (now - this._last < MIN_FRAME) return;
+      if (now - this._last < this._minFrame) return;
       this._measure(now - this._last);
       this._last = now;
       this._resize();
       const time = START + now / 1e3 % CYCLE;
-      this._renderer.render(this._scene, time, stormAt(time), Date.now());
+      this._renderer.render(this._scene, time, stormAt(time), Date.now(), this._motion);
     }
     this.canvas.classList.add("ready");
   }
@@ -2782,7 +2838,7 @@ var LivingSky = class {
     if (measured.frames < MEASURED_FRAMES) return;
     const average = measured.time / measured.frames;
     this._measured = { frames: 0, time: 0 };
-    if (average <= SLOW_FRAME) return;
+    if (average <= Math.max(SLOW_FRAME, this._minFrame * 1.5)) return;
     if (this._quality > MIN_QUALITY) this._quality = Math.max(MIN_QUALITY, this._quality * 0.8);
     else if (average > TOO_SLOW_FRAME) this._tooSlow = true;
   }
@@ -2888,6 +2944,7 @@ var SIZE_OPTIONS = ["sun_size", "moon_size"];
 var MIN_SIZE = 50;
 var MAX_SIZE = 200;
 var FORECAST_TYPES = ["hourly", "daily", "current"];
+var CLOUD_MOTIONS = ["normal", "slow", "still"];
 var CURRENT_OPTIONS = [
   "hide_name",
   "hide_current_temperature",
@@ -3596,14 +3653,14 @@ var IdokepPanoramaCard = class extends IdokepCard {
     return { ...super.getStubConfig(hass), forecast_type: "hourly", hours: MAX_HOURS };
   }
   static getConfigForm() {
-    const options = FORECAST_TYPES.map((value) => ({
-      value,
-      label: pageText(`option.${value}`)
-    }));
+    const selectField = (name, values) => {
+      const options = values.map((value) => ({ value, label: pageText(`option.${value}`) }));
+      return { name, selector: { select: { mode: "list", options } } };
+    };
     return configForm(
       [
         ENTITY_FIELD,
-        { name: "forecast_type", selector: { select: { mode: "list", options } } },
+        selectField("forecast_type", FORECAST_TYPES),
         wholeNumberField("hours", MIN_HOURS, MAX_HOURS),
         wholeNumberField("days", MIN_DAYS, MAX_DAYS2),
         switches("current_options", CURRENT_OPTIONS),
@@ -3612,7 +3669,8 @@ var IdokepPanoramaCard = class extends IdokepCard {
           wholeNumberField("min_height", 0, MAX_MIN_HEIGHT),
           wholeNumberField("fade_start", 0, 100),
           wholeNumberField("fade_end", 0, 100),
-          ...SIZE_OPTIONS.map((name) => wholeNumberField(name, MIN_SIZE, MAX_SIZE))
+          ...SIZE_OPTIONS.map((name) => wholeNumberField(name, MIN_SIZE, MAX_SIZE)),
+          selectField("cloud_motion", CLOUD_MOTIONS)
         ])
       ],
       [
@@ -3621,6 +3679,7 @@ var IdokepPanoramaCard = class extends IdokepCard {
         ...DAILY_OPTIONS,
         ...ANY_FORECAST_OPTIONS,
         ...SIZE_OPTIONS,
+        "cloud_motion",
         ...LOOK_OPTIONS
       ]
     );
@@ -3631,6 +3690,10 @@ var IdokepPanoramaCard = class extends IdokepCard {
     checkWholeNumber(config, "days", MIN_DAYS, MAX_DAYS2);
     if (!FORECAST_TYPES.includes(forecastType(config))) {
       throw new Error(pageText("error.forecast_type", { value: config.forecast_type }));
+    }
+    const { cloud_motion: motion = "normal" } = config;
+    if (!CLOUD_MOTIONS.includes(motion)) {
+      throw new Error(pageText("error.cloud_motion", { value: motion }));
     }
     checkWholeNumber(config, "min_height", 0, MAX_MIN_HEIGHT);
     checkWholeNumber(config, "fade_start", 0, 100);
@@ -3703,10 +3766,11 @@ var IdokepPanoramaCard = class extends IdokepCard {
     const {
       sun_size: sunSize = 100,
       moon_size: moonSize = 100,
-      hide_animation: still
+      hide_animation: still,
+      cloud_motion: motion
     } = this._config;
     const scene = sceneOf(present, { sunSize: sunSize / 100, moonSize: moonSize / 100 });
-    this._sky.show(present.condition, scene, Boolean(still));
+    this._sky.show(present.condition, scene, Boolean(still), motion);
   }
   _startSky() {
     if (this._sky || this._skyLosses >= MAX_SKY_LOSSES) return;
