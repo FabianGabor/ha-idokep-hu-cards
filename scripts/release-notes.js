@@ -9,13 +9,13 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const REPOSITORY = "FabianGabor/ha-idokep-hu-cards";
-const FILE = "ha-idokep-hu-cards.js";
+const REPOSITORY = "FabianGabor/ha-skyscape-cards";
+const FILE = "ha-skyscape-cards.js";
 const HACS_LINK =
-  "https://my.home-assistant.io/redirect/hacs_repository/?owner=FabianGabor&repository=ha-idokep-hu-cards&category=plugin";
+  "https://my.home-assistant.io/redirect/hacs_repository/?owner=FabianGabor&repository=ha-skyscape-cards&category=plugin";
 const NO_CHANGES = "- Nincs felhasználókat érintő változás.";
 const BETA_NOTICE =
-  "> Ez előzetes (béta) kiadás tesztelésre. A HACS csak akkor ajánlja fel, ha az Időkép kártyák HACS-eszközén engedélyezed és bekapcsolod a „Pre-release” diagnosztikai kapcsolót.";
+  "> Ez előzetes (béta) kiadás tesztelésre. A HACS csak akkor ajánlja fel, ha a Skyscape Weather Cards HACS-eszközén engedélyezed és bekapcsolod a „Pre-release” diagnosztikai kapcsolót.";
 
 /** Return the entries in the order of the commits, each of them once. */
 export const changelogEntries = (messages) => [

@@ -1,6 +1,6 @@
 /** Card with the alerts of Időkép: by level and by type. */
 
-import { configForm, ENTITY_FIELD, IdokepCard, TITLE_FIELDS } from "./card.js";
+import { configForm, ENTITY_FIELD, SkyscapeCard, TITLE_FIELDS } from "./card.js";
 import { escapeHtml, icon, opens } from "./html.js";
 
 /** @import { CardConfig } from "./types.js" */
@@ -91,7 +91,7 @@ export function renderAlerts(location, config) {
   return content || `<div class="empty">${escapeHtml(summary(location, levels, types))}</div>`;
 }
 
-export class IdokepAlertsCard extends IdokepCard {
+export class SkyscapeAlertsCard extends SkyscapeCard {
   static key = "alerts";
   static cardSize = 5;
 

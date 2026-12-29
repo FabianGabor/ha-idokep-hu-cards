@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Hibás vagy hiányzó időjárási adat
     url: https://github.com/FabianGabor/HA-Idokep/issues
-    about: Az adatokat az Időkép integráció adja. Ha az entitás értéke is rossz, ott jelezd.
+    about: Az Időkép adatait az Időkép integráció adja. Ha az entitás értéke is rossz, ott jelezd.

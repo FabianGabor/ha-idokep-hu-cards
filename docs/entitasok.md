@@ -13,6 +13,13 @@ A beállításban csak a helyszín `weather` entitása szerepel. A többit a ká
 - **Nevek:** az eszköz neve, az elejéről az „Időkép” szó, az állomásoknál a végéről a zárójeles felhasználónév nélkül.
 - **Link az Időképre:** a helyszín eszközének címe (`configuration_url`). Ha hiányzik, vagy nem a `https://www.idokep.hu/` oldalra mutat, a link a kezdőlapot nyitja meg.
 
+## Más integrációk
+
+A panoráma, a napi előrejelzés és a helyszínek kártya bármelyik `weather` entitással működik, akkor is, ha az nincs a nyilvántartásban (például YAML-ből jön). Ilyenkor csak ezeket használja:
+
+- a `weather` entitás szabványos állapotát, attribútumait és előrejelzését; hogy melyik előrejelzés van, azt a `supported_features` mondja meg,
+- a `sun.sun` entitás `next_rising` és `next_setting` attribútumát. Ez az Időkép helyszíneknél is beugrik, ha a `sunrise` vagy a `sunset` szenzor hiányzik.
+
 ## Időjárás (`weather`)
 
 | Adat | Kártya |
@@ -34,7 +41,7 @@ A `wind_description` és a `precipitation` attribútum nem része a Home Assista
 |---|---|---|---|
 | `condition_hu` | | panoráma | a Home Assistant szövege látszik |
 | `short_forecast` | | panoráma | kimarad |
-| `sunrise`, `sunset` | | panoráma | nincs éjszaka, nap és hold; a `current` mód `clear-night` állapotnál éjszakai eget mutat |
+| `sunrise`, `sunset` | | panoráma | a `sun.sun` entitás; ha az sincs, nincs éjszaka, nap és hold; a `current` mód `clear-night` állapotnál éjszakai eget mutat |
 | `next_phenomenon` | `phenomena`: `date`, `type`, `description` | napi előrejelzés | nincsenek jelenségek |
 | `phenomenon_today`, `phenomenon_tomorrow` | | mai áttekintés | üzenet |
 | `nearest_observation` | `place`, `distance`, `description`, `temperature` | mai áttekintés | üzenet |

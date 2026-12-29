@@ -13,7 +13,7 @@ const { LivingSky } = await import("../src/sky.js");
 const { Location } = await import("../src/location.js");
 const { presentSky, renderPanorama } = await import("../src/panorama.js");
 await import("../src/index.js");
-const Panorama = customElements.get("idokep-panorama-card");
+const Panorama = customElements.get("skyscape-panorama-card");
 
 const CONDITIONS = [
   ...["sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "hail"],

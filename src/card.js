@@ -2,7 +2,15 @@
 
 import { escapeHtml } from "./html.js";
 import { pageText } from "./i18n.js";
-import { DOMAINS, hasIdokep, HOME_PAGE, idokepWeatherEntities, Location } from "./location.js";
+import {
+  DOMAINS,
+  hasIdokep,
+  HOME_PAGE,
+  idokepWeatherEntities,
+  Location,
+  supportsForecast,
+  weatherEntities,
+} from "./location.js";
 import { BASE_STYLES } from "./styles.js";
 
 /** @import { CardConfig, Day, GridOptions, Hass, Hour } from "./types.js" */
@@ -27,6 +35,13 @@ export const ENTITY_FIELD = {
   name: "entity",
   required: true,
   selector: { entity: { filter: idokepFilter({ domain: "weather" }) } },
+};
+
+/** The entity of a card that works with every weather integration. */
+export const WEATHER_FIELD = {
+  name: "entity",
+  required: true,
+  selector: { entity: { filter: { domain: "weather" } } },
 };
 
 export const TITLE_FIELDS = [
@@ -57,10 +72,12 @@ async function end(stop) {
   }
 }
 
-export class IdokepCard extends HTMLElement {
+export class SkyscapeCard extends HTMLElement {
   /** Key of the card in the translations. */
   static key = "";
   static styles = "";
+  /** Whether the card works with every weather entity, not only with those of Időkép. */
+  static anySource = false;
   /** Forecasts that the card always needs. */
   static forecasts = /** @type {string[]} */ ([]);
   static cardSize = 4;
@@ -72,7 +89,8 @@ export class IdokepCard extends HTMLElement {
    * @returns {CardConfig}
    */
   static getStubConfig(hass) {
-    return { entity: idokepWeatherEntities(hass)[0] ?? "" };
+    const entities = this.anySource ? weatherEntities(hass) : idokepWeatherEntities(hass);
+    return { entity: entities[0] ?? "" };
   }
 
   /** @type {CardConfig} */
@@ -87,7 +105,7 @@ export class IdokepCard extends HTMLElement {
 
   /** The class of the card, for its static properties. */
   get _class() {
-    return /** @type {typeof IdokepCard} */ (this.constructor);
+    return /** @type {typeof SkyscapeCard} */ (this.constructor);
   }
 
   /** The content of the card, as HTML. */
@@ -97,7 +115,8 @@ export class IdokepCard extends HTMLElement {
 
   /** Throw an error for a configuration that can't be shown. */
   checkConfig(config) {
-    if (!isWeather(config.entity)) throw new Error(pageText("error.entity"));
+    if (isWeather(config.entity)) return;
+    throw new Error(pageText(this._class.anySource ? "error.weather" : "error.entity"));
   }
 
   /** Forecasts to subscribe to: "hourly" and/or "daily". */
@@ -177,8 +196,9 @@ export class IdokepCard extends HTMLElement {
         for (const id of this.weatherEntities()) {
           // Reloading the integration ends the subscription without a word, but the
           // entity is unavailable meanwhile. So subscribe again when it is back.
-          const state = this._hass.states[id]?.state;
-          if (state && state !== "unavailable") wanted.add(`${type} ${id}`);
+          const stateObj = this._hass.states[id];
+          const available = stateObj && stateObj.state !== "unavailable";
+          if (available && supportsForecast(stateObj, type)) wanted.add(`${type} ${id}`);
         }
       }
     }
@@ -226,26 +246,33 @@ export class IdokepCard extends HTMLElement {
     return `<h2>${escapeHtml(text)}</h2>`;
   }
 
-  /** A link to the source of the data: the page of the location, or the home page for several. */
+  /** A link to Időkép: the page of the location, or the home page for several. */
   _source() {
-    const [location, ...others] = this._locations;
+    const [location, ...others] = this._locations.filter(({ isIdokep }) => isIdokep);
+    if (!location) return "";
     const [page, text] = others.length
       ? [HOME_PAGE, location.t("source.home")]
       : [location.page, location.t("source.place", { name: location.name })];
     return `<a class="source" href="${escapeHtml(page)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(text)}" aria-label="${escapeHtml(text)}">Időkép</a>`;
   }
 
+  _warning(text) {
+    return `<ha-alert alert-type="warning">${escapeHtml(text)}</ha-alert>`;
+  }
+
   _html() {
     const missing = this.weatherEntities().filter((id) => !this._hass.states[id]);
     const texts =
-      missing.length && !hasIdokep(this._hass)
+      missing.length && !this._class.anySource && !hasIdokep(this._hass)
         ? [this.location.t("error.no_integration")]
         : missing.map((entity) => this.location.t("error.not_found", { entity }));
-    const warnings = texts.map(
-      (text) => `<ha-alert alert-type="warning">${escapeHtml(text)}</ha-alert>`,
-    );
+    // Before the registry arrives nobody knows whose entity it is.
+    const { entities } = this._hass;
+    if (entities && !missing.length && !this._class.anySource && !this.location.isIdokep) {
+      return this._warning(this.location.t("error.only_idokep"));
+    }
     const nothingLeft = missing.length === this.weatherEntities().length;
-    return warnings.join("") + (nothingLeft ? "" : this.content() + this._source());
+    return texts.map(this._warning).join("") + (nothingLeft ? "" : this.content() + this._source());
   }
 
   _render() {

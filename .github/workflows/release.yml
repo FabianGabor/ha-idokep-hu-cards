@@ -130,7 +130,7 @@ jobs:
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ steps.version.outputs.version }}
-          name: Időkép kártyák v${{ steps.version.outputs.version }}
+          name: Skyscape Weather Cards v${{ steps.version.outputs.version }}
           body_path: ${{ runner.temp }}/release-notes.md
-          files: dist/ha-idokep-hu-cards.js
+          files: dist/ha-skyscape-cards.js
           prerelease: ${{ steps.version.outputs.prerelease }}

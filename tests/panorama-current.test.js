@@ -10,7 +10,7 @@ const { Location } = await import("../src/location.js");
 const { renderPanorama } = await import("../src/panorama.js");
 await import("../src/index.js");
 
-const Panorama = customElements.get("idokep-panorama-card");
+const Panorama = customElements.get("skyscape-panorama-card");
 const CURRENT = { forecast_type: "current" };
 const TEXTS = Object.fromEntries(
   ["name", "current_temperature", "condition", "short_forecast", "alert"].map((name) => [

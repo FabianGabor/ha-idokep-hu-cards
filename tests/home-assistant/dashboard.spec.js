@@ -3,16 +3,16 @@ import { expect, test } from "@playwright/test";
 const KEYS = ["panorama", "daily", "summary", "alerts", "stations", "locations"];
 const WEATHER = "weather.idokep_budapest";
 const NAMES = {
-  panorama: "Időkép panoráma",
-  daily: "Időkép napi előrejelzés",
-  summary: "Időkép mai áttekintés",
-  alerts: "Időkép riasztások",
-  stations: "Időkép időjárás-állomások",
-  locations: "Időkép helyszínek",
+  panorama: "Skyscape panoráma",
+  daily: "Skyscape napi előrejelzés",
+  summary: "Skyscape mai áttekintés",
+  alerts: "Skyscape riasztások",
+  stations: "Skyscape időjárás-állomások",
+  locations: "Skyscape helyszínek",
 };
 
 const configOf = (key) => ({
-  type: `custom:idokep-${key}-card`,
+  type: `custom:skyscape-${key}-card`,
   ...(key === "locations" ? { entities: [WEATHER] } : { entity: WEATHER }),
 });
 
@@ -48,7 +48,7 @@ test("every card shows the data of the integration", async ({ page }) => {
     stations: "ezt mutatja",
     locations: "4,8 °C az állomáson mérve",
   })) {
-    const card = page.locator(`idokep-${key}-card`);
+    const card = page.locator(`skyscape-${key}-card`);
     await expect(card).toContainText(text);
     await expect(card.locator("ha-alert")).toHaveCount(0);
     await expect(card.locator("a.source")).toHaveAttribute(
@@ -60,9 +60,37 @@ test("every card shows the data of the integration", async ({ page }) => {
   await expect(page.locator("hui-error-card")).toHaveCount(0);
 });
 
+test("dashboards with the old names of the cards still work", async ({ page }) => {
+  const old = { ...configOf("daily"), type: "custom:idokep-daily-card" };
+  await open(page, "teszt-regi-nev", [old]);
+  await expect(page.locator("idokep-daily-card")).toContainText("A következő 30 nap");
+  await expect(page.locator("hui-error-card")).toHaveCount(0);
+});
+
+test("other weather integrations work too", async ({ page }) => {
+  const entity = "weather.otthoni";
+  await open(page, "teszt-mas-forras", [
+    { ...configOf("panorama"), entity },
+    { ...configOf("daily"), entity },
+    { ...configOf("locations"), entities: [entity] },
+    { ...configOf("alerts"), entity },
+  ]);
+  const panorama = page.locator("skyscape-panorama-card");
+  await expect(panorama).toContainText("Otthoni");
+  await expect(panorama.locator(".hour")).toHaveCount(12);
+  await expect(panorama.locator(".chance").first()).toContainText("1,2");
+  await expect(panorama.locator(".sun-label").first()).toBeVisible();
+  await expect(page.locator("skyscape-daily-card li.day")).toHaveCount(5);
+  const today = await page.evaluate(() => String(new Date().getDate()));
+  await expect(page.locator("skyscape-daily-card .date").first()).toHaveText(today);
+  await expect(page.locator("skyscape-locations-card")).toContainText("11°");
+  await expect(page.locator("skyscape-alerts-card ha-alert")).toContainText("csak az Időkép");
+  await expect(page.locator("a.source")).toHaveCount(0);
+});
+
 test("a click opens the details of the entity", async ({ page }) => {
   await open(page, "teszt-reszletek", [configOf("summary")]);
-  await page.locator("idokep-summary-card").getByText("Szeles nap").click();
+  await page.locator("skyscape-summary-card").getByText("Szeles nap").click();
   await expect(page.locator("ha-more-info-dialog")).toContainText("phenomenon_tomorrow");
 });
 
@@ -71,12 +99,12 @@ test("the card picker offers every card once and adds the chosen one", async ({ 
   await page.locator("hui-section .add, hui-grid-section .add").first().click();
   const dialog = page.locator("hui-dialog-create-card");
   await dialog.getByText("Kártya szerint").click();
-  await dialog.locator("hui-card-picker input").first().fill("Időkép");
+  await dialog.locator("hui-card-picker input").first().fill("Skyscape");
   for (const name of Object.values(NAMES)) {
     await expect(dialog.getByText(name, { exact: true })).toHaveCount(1);
   }
   // The previews show the first location, without any setting.
-  await expect(dialog.locator("idokep-summary-card")).toContainText("Szeles nap");
+  await expect(dialog.locator("skyscape-summary-card")).toContainText("Szeles nap");
   await dialog.locator(".card", { hasText: NAMES.summary }).first().click();
   await expect(page.locator("hui-dialog-edit-card")).toContainText("Megjelenített adatok");
 });
@@ -126,9 +154,9 @@ test("the living sky runs in a section, and comes back with its view", async ({ 
   });
   const config = { ...configOf("panorama"), forecast_type: "current", hide_animation: true };
   await open(page, "teszt-elo-eg", [{ ...config, grid_options: { columns: 12, rows: 5 } }]);
-  const canvas = page.locator("idokep-panorama-card canvas.ready");
+  const canvas = page.locator("skyscape-panorama-card canvas.ready");
   await expect(canvas).toHaveCSS("opacity", "1");
-  const box = await page.locator("idokep-panorama-card .sky").boundingBox();
+  const box = await page.locator("skyscape-panorama-card .sky").boundingBox();
   expect(await canvas.boundingBox()).toEqual(box);
   const path = new URL(page.url()).pathname;
   const go = (target) =>
@@ -153,7 +181,7 @@ test("the present sky fills a low section and can be set in the editor", async (
   const grid = { grid_options: { columns: 12, rows: 3 } };
   await open(page, "teszt-hatter", [{ ...config, ...grid }], "?edit=1");
   const card = page.locator(
-    "hui-section idokep-panorama-card, hui-grid-section idokep-panorama-card",
+    "hui-section skyscape-panorama-card, hui-grid-section skyscape-panorama-card",
   );
   await expect(card.locator(".panorama.current")).toBeVisible();
   // Three rows of 56 px with two gaps of 8 px.

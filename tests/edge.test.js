@@ -31,7 +31,8 @@ test("nothing fails before the registries of Home Assistant arrive", () => {
   assert.equal(weatherOf(hass, WEATHER), undefined);
   const location = new Location(hass, WEATHER);
   assert.equal(location.name, WEATHER);
-  assert.deepEqual(location.entityIds, [WEATHER]);
+  assert.deepEqual(location.entityIds, [WEATHER, "sun.sun"]);
+  assert.deepEqual(location.sunTimes(NOW), { rise: NaN, set: NaN });
 });
 
 test("a frontend without translations and formatting shows the plain values", () => {
@@ -67,7 +68,7 @@ test("an unknown condition has a neutral icon", () => {
 });
 
 test("cards wait for their configuration and for hass, in any order", () => {
-  const Card = customElements.get("idokep-summary-card");
+  const Card = customElements.get("skyscape-summary-card");
   const card = new Card();
   connect(card);
   card.hass = createHass();
@@ -85,7 +86,7 @@ test("cards wait for their configuration and for hass, in any order", () => {
 
 test("a forecast that arrives after the card is gone is dropped", async () => {
   const hass = createHass();
-  const card = new (customElements.get("idokep-daily-card"))();
+  const card = new (customElements.get("skyscape-daily-card"))();
   card.setConfig({ entity: WEATHER });
   card.hass = hass;
   connect(card);
@@ -368,7 +369,7 @@ test("the compass has its letters and a tick every 15 degrees", () => {
 });
 
 test("the stations card starts with a location that has a station", () => {
-  const card = customElements.get("idokep-stations-card");
+  const card = customElements.get("skyscape-stations-card");
   const hass = createHass({ stations: 1 });
   hass.states["weather.aaa"] = hass.states[WEATHER];
   hass.entities["weather.aaa"] = { entity_id: "weather.aaa", platform: "idokep_hu" };

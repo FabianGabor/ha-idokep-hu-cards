@@ -1,6 +1,6 @@
 /** Card with the measurements of the weather stations of a location. */
 
-import { configForm, ENTITY_FIELD, IdokepCard, idokepFilter, TITLE_FIELDS } from "./card.js";
+import { configForm, ENTITY_FIELD, SkyscapeCard, idokepFilter, TITLE_FIELDS } from "./card.js";
 import { escapeHtml, opens } from "./html.js";
 import { isIdokep, weatherOf } from "./location.js";
 
@@ -93,7 +93,7 @@ export function renderStations(location, config, now = Date.now()) {
 <div>${measure("precipitation_intensity")}${measure("precipitation_24h")}</div></div>${list}`;
 }
 
-export class IdokepStationsCard extends IdokepCard {
+export class SkyscapeStationsCard extends SkyscapeCard {
   static key = "stations";
   static cardSize = 5;
 

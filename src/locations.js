@@ -1,9 +1,9 @@
 /** Card with the current weather of several locations. */
 
-import { configForm, IdokepCard, idokepFilter, TITLE_FIELDS } from "./card.js";
+import { configForm, SkyscapeCard, TITLE_FIELDS } from "./card.js";
 import { degrees, escapeHtml, icon, isNumber, opens, weatherIcon } from "./html.js";
 import { pageText } from "./i18n.js";
-import { idokepWeatherEntities } from "./location.js";
+import { weatherEntities } from "./location.js";
 
 export function renderPlace(location) {
   const { weather } = location;
@@ -17,12 +17,13 @@ export function renderPlace(location) {
 <div><strong>${escapeHtml(location.name)}</strong><span${alert?.active ? ` class="alert ${alert.level ?? ""}"` : ""}>${escapeHtml(text)}</span>${measured === null ? "" : `<span>${escapeHtml(location.t("station.at", { value: measured }))}</span>`}</div></div>`;
 }
 
-export class IdokepLocationsCard extends IdokepCard {
+export class SkyscapeLocationsCard extends SkyscapeCard {
   static key = "locations";
+  static anySource = true;
   static cardSize = 3;
 
   static getStubConfig(hass) {
-    return { entities: idokepWeatherEntities(hass) };
+    return { entities: weatherEntities(hass) };
   }
 
   static getConfigForm() {
@@ -35,7 +36,7 @@ export class IdokepLocationsCard extends IdokepCard {
             entity: {
               multiple: true,
               reorder: true,
-              filter: idokepFilter({ domain: "weather" }),
+              filter: { domain: "weather" },
             },
           },
         },

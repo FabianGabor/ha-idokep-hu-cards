@@ -1,24 +1,24 @@
 /** Texts of the cards. States and entity names come translated from Home Assistant. */
 
 const HU = {
-  "panorama.name": "Időkép panoráma",
+  "panorama.name": "Skyscape panoráma",
   "panorama.description":
     "A következő órák vagy napok egyetlen égbolt-panorámán: hőmérséklet, felhőzet, csapadék, szél, napkelte és napnyugta.",
-  "daily.name": "Időkép napi előrejelzés",
+  "daily.name": "Skyscape napi előrejelzés",
   "daily.description": "Legfeljebb 30 nap hőmérséklete, csapadéka és időjárási jelenségei.",
   "daily.title": "A következő {count} nap",
-  "summary.name": "Időkép mai áttekintés",
+  "summary.name": "Skyscape mai áttekintés",
   "summary.description":
     "Várható csapadék, időjárási jelenségek, a legközelebbi észlelés és a vihar esélye.",
   "summary.title": "Mai áttekintés",
-  "alerts.name": "Időkép riasztások",
+  "alerts.name": "Skyscape riasztások",
   "alerts.description":
     "Sárga, narancs és piros figyelmeztetések, valamint a riasztások típusonként.",
   "alerts.title": "Riasztások",
-  "stations.name": "Időkép időjárás-állomások",
+  "stations.name": "Skyscape időjárás-állomások",
   "stations.description": "Az Időkép-állomások mérései iránytűvel.",
   "stations.title": "Időjárás-állomások mérései",
-  "locations.name": "Időkép helyszínek",
+  "locations.name": "Skyscape helyszínek",
   "locations.description": "Több település időjárása egymás mellett.",
   "locations.title": "Több helyszín egyszerre",
 
@@ -62,7 +62,7 @@ const HU = {
   "form.only_active": "Csak az érvényben lévők",
   "form.station": "Állomás",
   "form.hide_stations": "Állomások listájának elrejtése",
-  "helper.entity": "Az Időkép helyszín időjárás entitása",
+  "helper.entity": "A helyszín időjárás entitása",
   "helper.title": "Üresen hagyva az alapértelmezett cím látszik",
   "helper.items": "Ha egyet sem választasz, mindegyik látszik",
   "helper.forecast_type": "Üresen hagyva óránkénti",
@@ -88,13 +88,16 @@ const HU = {
     "Csak a mostani ég módban. A lassú és az álló felhők kevésbé terhelik a készüléket, a villám és a csapadék marad; üresen élő",
   "helper.hide_land": "Mindegyik módban",
   "helper.hide_background": "Mindegyik módban",
-  "helper.hide_source": "Mindegyik módban. Ha elrejted, máshol tüntesd fel a forrást",
+  "helper.hide_source":
+    "Mindegyik módban, csak Időkép helyszínnél. Ha elrejted, máshol tüntesd fel a forrást",
   "helper.hide_animation": "Mindegyik módban. Az ég állóképként látszik, ez kevesebbet fogyaszt",
   "helper.station": "Üresen hagyva mindig az az állomás látszik, amelyiknek friss adata van",
 
   "error.entity": "Adj meg egy Időkép helyszínt (az Időkép integráció weather entitását)",
-  "error.entities":
-    "Adj meg legalább egy Időkép helyszínt (az Időkép integráció weather entitását)",
+  "error.weather": "Adj meg egy időjárás entitást (weather)",
+  "error.entities": "Adj meg legalább egy időjárás entitást (weather)",
+  "error.only_idokep":
+    "Ez a kártya csak az Időkép integráció helyszíneivel működik, mert más forrás nem ad ilyen adatokat",
   "error.number": "A(z) {name} értéke {min} és {max} közötti egész szám legyen",
   "error.items": "Ismeretlen adat: {value}",
   "error.forecast_type": "Ismeretlen előrejelzés: {value} (hourly, daily vagy current lehet)",
@@ -116,6 +119,8 @@ const HU = {
   "precipitation.unit": "Csapadék, {unit}",
   "forecast.loading": "Az előrejelzés betöltése…",
   "forecast.missing": "Az előrejelzés most nem elérhető",
+  "forecast.no_hourly": "Ez a forrás nem ad óránkénti előrejelzést",
+  "forecast.no_daily": "Ez a forrás nem ad napi előrejelzést",
   "alert.unknown": "A figyelmeztetések most nem elérhetők",
   "alert.none": "Nincs figyelmeztetés érvényben",
   "alert.no_entity": "Ehhez a helyszínhez nincs riasztásszenzor, vagy mindegyik le van tiltva",
@@ -175,23 +180,23 @@ const HU = {
 };
 
 const EN = {
-  "panorama.name": "Időkép panorama",
+  "panorama.name": "Skyscape panorama",
   "panorama.description":
     "The next hours or days as one panorama of the sky: temperature, clouds, precipitation, wind, sunrise and sunset.",
-  "daily.name": "Időkép daily forecast",
+  "daily.name": "Skyscape daily forecast",
   "daily.description": "Temperature, precipitation and weather phenomena for up to 30 days.",
   "daily.title": "The next {count} days",
-  "summary.name": "Időkép today",
+  "summary.name": "Skyscape today",
   "summary.description":
     "Expected precipitation, weather phenomena, the nearest observation and the chance of a storm.",
   "summary.title": "Today",
-  "alerts.name": "Időkép alerts",
+  "alerts.name": "Skyscape alerts",
   "alerts.description": "Yellow, orange and red alerts, and the level of each type.",
   "alerts.title": "Alerts",
-  "stations.name": "Időkép weather stations",
+  "stations.name": "Skyscape weather stations",
   "stations.description": "Measurements of Időkép stations with a compass.",
   "stations.title": "Weather station measurements",
-  "locations.name": "Időkép locations",
+  "locations.name": "Skyscape locations",
   "locations.description": "The weather of several places side by side.",
   "locations.title": "Several locations at once",
 
@@ -235,7 +240,7 @@ const EN = {
   "form.only_active": "Only active ones",
   "form.station": "Station",
   "form.hide_stations": "Hide list of stations",
-  "helper.entity": "The weather entity of the Időkép location",
+  "helper.entity": "The weather entity of the location",
   "helper.title": "Leave empty for the default title",
   "helper.items": "Everything is shown if you select nothing",
   "helper.forecast_type": "Hourly if empty",
@@ -261,12 +266,16 @@ const EN = {
     "Only for the present sky. Slow and still clouds are less work for the device, lightning and rain stay; live if empty",
   "helper.hide_land": "In every mode",
   "helper.hide_background": "In every mode",
-  "helper.hide_source": "In every mode. If you hide it, credit the source somewhere else",
+  "helper.hide_source":
+    "In every mode, only for locations of Időkép. If you hide it, credit the source somewhere else",
   "helper.hide_animation": "In every mode. The sky is a still picture, which uses less power",
   "helper.station": "Leave empty to always show a station that has fresh data",
 
   "error.entity": "Set an Időkép location (a weather entity of the Időkép integration)",
-  "error.entities": "Set at least one Időkép location (a weather entity of the Időkép integration)",
+  "error.weather": "Set a weather entity",
+  "error.entities": "Set at least one weather entity",
+  "error.only_idokep":
+    "This card works only with locations of the Időkép integration, because other sources have no such data",
   "error.number": "{name} must be a whole number between {min} and {max}",
   "error.items": "Unknown item: {value}",
   "error.forecast_type": "Unknown forecast: {value} (use hourly, daily or current)",
@@ -288,6 +297,8 @@ const EN = {
   "precipitation.unit": "Precipitation, {unit}",
   "forecast.loading": "Loading the forecast…",
   "forecast.missing": "The forecast is not available now",
+  "forecast.no_hourly": "This source has no hourly forecast",
+  "forecast.no_daily": "This source has no daily forecast",
   "alert.unknown": "Alerts are not available now",
   "alert.none": "No alerts in effect",
   "alert.no_entity": "This location has no alert sensors, or all of them are disabled",
