@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, beta]
   pull_request:
   schedule:
     # New versions of Home Assistant and changes of the integration can break the cards.
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The rulesets of dev and main require these checks by their names; keep them in sync.
+  # The rulesets of dev, beta and main require these checks by their names; keep them in sync.
   tests:
     name: Tests
     runs-on: ubuntu-latest
@@ -130,7 +130,7 @@ jobs:
         with:
           category: plugin
 
-  # Every merge is released: dev as a beta, main as a stable version.
+  # Every merge into these branches is released: beta as a beta, main as a stable version.
   release:
     name: Kiadás
     if: github.event_name == 'push'

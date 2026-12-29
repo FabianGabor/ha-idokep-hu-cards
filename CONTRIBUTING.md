@@ -37,7 +37,8 @@ A Home Assistant verzióját a `HA_VERSION` változó adja meg, például `HA_VE
 
 A kiadások automatikusan készülnek, miután a CI minden ellenőrzése sikeres volt:
 
-- **Béta:** minden összevonás után, amely a `dev` ágra kerül.
-- **Stabil:** amikor a karbantartó a `dev` ágat összevonja a `main` ággal. Ez merge commit, nem squash, különben a két ág története elválna. A `main` ágra máshonnan nem kerülhet változás, a sürgős javítás is a `dev` ágon át megy.
+- A `dev` ágra kerülő összevonásokból önmagukban nem lesz kiadás.
+- **Béta:** amikor a karbantartó a `dev` ágon összegyűlt változásokat összevonja a `beta` ággal, merge committal.
+- **Stabil:** amikor a karbantartó a `beta` ágat összevonja a `main` ággal. Ez is merge commit, nem squash, különben az ágak története elválna. A `main` ágra máshonnan nem kerülhet változás, a sürgős javítás is a `dev` és a `beta` ágon át megy.
 
 A **Kiadás** workflow kézzel is elindítható, ha egy másik ágból kell béta, vagy egy sikertelen kiadást kell megismételni. A verzió `ÉÉÉÉ.H.N`, ahogy az integrációnál; a `package.json` verzióját kézzel ne módosítsd. A workflow kézzel indítva is csak olyan commitból ad ki, amelyen a CI sikeres volt.
