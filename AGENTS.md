@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Skyscape Weather Cards: dashboard cards for the Időkép integration of Home Assistant ([HA-Idokep](https://github.com/FabianGabor/HA-Idokep)) and for other weather integrations, installed with HACS as a dashboard (plugin) repository.
+Skyscape Weather Cards: dashboard cards for the Időkép integration of Home Assistant ([ha-idokep-hu](https://github.com/FabianGabor/ha-idokep-hu)) and for other weather integrations, installed with HACS as a dashboard (plugin) repository.
 
 ## Layout
 
