@@ -2,7 +2,7 @@
 
 # Időkép kártyák
 
-Hat irányítópult-kártya az [Időkép integrációhoz](https://github.com/FabianGabor/HA-Idokep). Mindegyik grafikus felületen állítható be, követi a Home Assistant témáját világos és sötét módban, és telefonon is használható.
+Hat irányítópult-kártya az [Időkép integrációhoz](https://github.com/FabianGabor/HA-Idokep), közülük három [más időjárás-forrásokkal](#más-időjárás-források) is működik. Mindegyik grafikus felületen állítható be, követi a Home Assistant témáját világos és sötét módban, és telefonon is használható.
 
 > [!NOTE]
 > Az Időkép integráció 2026.12.1-es verziója még maga is tartalmazza ezeknek a kártyáknak egy régebbi változatát. Ha mindkettő jelen van, az nem okoz hibát, de általában az integrációval érkezett változat működik. Az nem ismeri az újabb beállításokat, például a napi előrejelzést és a `current` módot, és csak az `idokep` azonosítójú integráció szenzorait látja; a készülő `idokep_hu` integrációhoz a régit frissíteni vagy törölni kell majd.
@@ -10,7 +10,7 @@ Hat irányítópult-kártya az [Időkép integrációhoz](https://github.com/Fab
 ## Követelmények
 
 - Home Assistant **2026.10.0** vagy újabb
-- Az [Időkép integráció](https://github.com/FabianGabor/HA-Idokep) legalább egy beállított helyszínnel; a kártyák ennek az adatait mutatják
+- Az [Időkép integráció](https://github.com/FabianGabor/HA-Idokep) legalább egy beállított helyszínnel, vagy bármilyen más integráció `weather` entitása
 
 ## Telepítés HACS-on keresztül
 
@@ -55,6 +55,18 @@ hours: 24
 A legtöbb adatra kattintva megnyílnak az entitás részletei. A panorámán kívül mindegyik kártyának saját címet adhatsz (`title`), vagy elrejtheted a címét (`hide_title: true`).
 
 A kártyák sarkában az „Időkép” felirat a helyszín oldalát nyitja meg az idokep.hu-n. Ha a helyszínek kártyán több település van, vagy a helyszín oldala nem ismert, a kezdőlapot.
+
+### Más időjárás-források
+
+A panoráma, a napi előrejelzés és a helyszínek kártya bármelyik integráció `weather` entitásával működik, például a Met.no, az OpenWeatherMap vagy egy saját sablon adataival. A mai áttekintés, a riasztások és az állomások kártyához az Időkép integráció szenzorai kellenek.
+
+Amit egy forrás nem ad, az kimarad a kártyáról:
+
+- **Előrejelzés:** ha a forrásnak nincs óránkénti vagy napi előrejelzése, a kártya ezt kiírja; válaszd a másikat, vagy a `current` módot. A fél napokra bontott (`twice_daily`) előrejelzést a kártyák még nem ismerik.
+- **Lépésköz:** ha az „óránkénti” előrejelzés valójában például háromóránkénti, az oszlopok szélesebbek, és a `hours` továbbra is órákat jelent.
+- **Csapadék:** ha a forrás nem ad esélyt, az óránkénti oszlopok a várható mennyiséget mutatják.
+- **Napkelte és napnyugta:** a Home Assistant saját `sun.sun` entitásából jön, ezért az otthonodra érvényes. Távoli helyszínnél az ég napszaka eltérhet.
+- **Rövid előrejelzés, a szél leírása, riasztás, időjárási jelenségek és az „Időkép” link:** csak Időkép helyszínnél látszik.
 
 ### Időkép panoráma
 
@@ -109,7 +121,7 @@ Ezek a beállítások a `cloud_motion` kivételével mindegyik módban működne
 | `cloud_motion` | A felhők mozgása a `current` mód élő egén: `normal` (élő), `slow` (ötször lassabb) vagy `still` (álló). A `slow` és a `still` kevésbé terheli a készüléket | `normal` |
 | `hide_land` | A domb elrejtése | `false` |
 | `hide_background` | A kártya hátterének, keretének, árnyékának és lekerekítésének elrejtése | `false` |
-| `hide_source` | Az „Időkép” link elrejtése. Ha elrejted, kérjük, máshol tüntesd fel, hogy az adatok az Időképről származnak | `false` |
+| `hide_source` | Az „Időkép” link elrejtése; más forrásnál nincs is ilyen link. Ha elrejted, kérjük, máshol tüntesd fel, hogy az adatok az Időképről származnak | `false` |
 | `hide_animation` | Az ég mozgásának kikapcsolása. Az ég ilyenkor állókép, ez kevesebb energiát fogyaszt | `false` |
 
 A `forecast_type: current` módban az ég a kártya teljes szélességében a mostani napszakot és időjárást mutatja, és magától követi a hajnalt és az alkonyatot. Szekciós nézetben alacsonyabbra is állítható, mint az előrejelzések. Így lehet belőle például egy másik kártya háttere, amelynek az alja beleolvad a mögötte lévő színbe:
@@ -139,7 +151,7 @@ A `current` módban az ég él: gomolyognak a felhők, hull az eső, a hó vagy 
 - Ha a készülék ezt nem tudja, a kártya egyszerűbb, rajzolt eget mutat.
 - Ha a készüléken be van kapcsolva a mozgás csökkentése, vagy a `hide_animation` értéke `true`, az ég állókép.
 
-Az óránkénti és a napi előrejelzés rajzolt eget használ, mert ott egyszerre többféle időjárás látszik. Viharban sötét gomolyfelhők tornyosulnak, zivatarban villámlik, jégesőben kis jégkockák hullanak, felhőszakadásban sűrűbb az eső. A porvihar homokszínűre festi az eget; ezt a Home Assistant „rendkívüli” állapotnak nevezi.
+Az óránkénti és a napi előrejelzés rajzolt eget használ, mert ott egyszerre többféle időjárás látszik. Viharban sötét gomolyfelhők tornyosulnak, zivatarban villámlik, jégesőben kis jégkockák hullanak, felhőszakadásban sűrűbb az eső. A porvihar homokszínűre festi az eget; ezt a Home Assistant „rendkívüli” állapotnak nevezi. Más forrásnál a „rendkívüli” bármi lehet, ezért ott csak felhős ég látszik.
 
 A csillagok is valódiak: déli irányba nézve a magyarországi eget látod, az éjszaka és az évszakok szerint fordulva, a csillagok valódi fényességével és színével. Télen este például az Orion látszik. A hold helye a csillagok között nem valódi, mert a kártyán egész éjjel fent van.
 
@@ -225,6 +237,8 @@ Ezekhez a Home Assistant saját **Kép entitás** és **Térkép** kártyája va
 
 - **A kártyák nem jelennek meg a kártyaválasztóban, vagy „Custom element doesn't exist” hiba látszik:** töltsd újra az oldalt a gyorsítótár törlésével (Ctrl+F5). Ha nem segít, nézd meg a **Beállítások > Irányítópultok > ⋮ > Erőforrások** oldalon, hogy szerepel-e a `ha-idokep-hu-cards.js`. A Home Assistant csökkentett módjában az egyéni kártyák nem töltődnek be.
 - **„Az Időkép integráció nincs telepítve vagy beállítva”:** telepítsd az [integrációt](https://github.com/FabianGabor/HA-Idokep), és vegyél fel benne egy helyszínt.
+- **„Ez a kártya csak az Időkép integráció helyszíneivel működik”:** más forrás nem ad ilyen adatokat, lásd a [más időjárás-forrásokat](#más-időjárás-források).
+- **„Ez a forrás nem ad óránkénti előrejelzést”:** állítsd a `forecast_type` értékét `daily` vagy `current` módra.
 - **„Az entitás nem található”:** a beállított helyszínt törölték vagy átnevezték. A kártya szerkesztőjében válaszd ki újra.
 - **„a szenzor hiányzik vagy le van tiltva”:** a kártyának olyan szenzor kellene, amelyet az integráció telepített verziója nem ad, vagy amelyet letiltottál. Hogy melyik kártya mit használ, az [entitások listájában](docs/entitasok.md) látod.
 - **Rossz vagy hiányzó érték:** nézd meg magát az entitást. Ha ott is rossz, a hibát az [integrációnál](https://github.com/FabianGabor/HA-Idokep/issues) jelezd, ha ott jó, [itt](https://github.com/FabianGabor/ha-idokep-hu-cards/issues).

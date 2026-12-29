@@ -31,7 +31,8 @@ test("nothing fails before the registries of Home Assistant arrive", () => {
   assert.equal(weatherOf(hass, WEATHER), undefined);
   const location = new Location(hass, WEATHER);
   assert.equal(location.name, WEATHER);
-  assert.deepEqual(location.entityIds, [WEATHER]);
+  assert.deepEqual(location.entityIds, [WEATHER, "sun.sun"]);
+  assert.deepEqual(location.sunTimes(NOW), { rise: NaN, set: NaN });
 });
 
 test("a frontend without translations and formatting shows the plain values", () => {

@@ -1,0 +1,9 @@
+{
+  "domain": "other_weather",
+  "name": "Other weather",
+  "codeowners": [],
+  "documentation": "https://github.com/FabianGabor/ha-idokep-hu-cards",
+  "iot_class": "calculated",
+  "requirements": [],
+  "version": "0.0.0"
+}

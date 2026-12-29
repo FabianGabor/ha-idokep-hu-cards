@@ -14,5 +14,8 @@ lovelace:
     - url: /local/ha-idokep-hu-cards.js
       type: module
 idokep_hu:
+sun:
+weather:
+  - platform: other_weather
 logger:
   default: warning

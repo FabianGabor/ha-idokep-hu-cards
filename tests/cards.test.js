@@ -532,10 +532,11 @@ for (const type of TYPES) {
 
   test(`${type}: rejects a configuration without a location`, () => {
     const Card = customElements.get(type);
-    assert.throws(() => new Card().setConfig({}), /Időkép helyszín/);
-    assert.throws(() => new Card().setConfig(Card.getStubConfig({})), /Időkép helyszín/);
+    const message = Card.anySource ? /időjárás entitást/ : /Időkép helyszín/;
+    assert.throws(() => new Card().setConfig({}), message);
+    assert.throws(() => new Card().setConfig(Card.getStubConfig({})), message);
     const wrong = { entity: "light.a", entities: ["light.a"] };
-    assert.throws(() => new Card().setConfig(wrong), /Időkép helyszín/);
+    assert.throws(() => new Card().setConfig(wrong), message);
   });
 }
 
@@ -806,11 +807,15 @@ test("the old and the new domain of the integration work the same", () => {
   assert.equal(render("idokep").stub.entity, WEATHER);
 });
 
-test("editors offer the locations and stations of both domains", () => {
+test("editors offer every weather entity, or the locations and stations of both domains", () => {
   for (const type of TYPES) {
     for (const { selector } of customElements.get(type).getConfigForm().schema) {
       const filter = (selector?.entity ?? selector?.device)?.filter;
       if (!filter) continue;
+      if (customElements.get(type).anySource) {
+        assert.deepEqual(filter, { domain: "weather" });
+        continue;
+      }
       assert.deepEqual(
         filter.map(({ integration }) => integration),
         ["idokep_hu", "idokep"],
@@ -827,7 +832,7 @@ test("locations of the new integration come first while both are installed", () 
   assert.deepEqual(entities, ["weather.uj", WEATHER]);
 });
 
-test("without the integration every card says so, once", () => {
+test("without the integration the cards that need it say so, the others miss the entity", () => {
   const hass = createHass();
   hass.entities = { "light.a": hass.entities["light.a"] };
   delete hass.states[WEATHER];
@@ -836,7 +841,12 @@ test("without the integration every card says so, once", () => {
       ? { entities: [WEATHER, "weather.b"] }
       : { entity: WEATHER };
     const html = markup(create(type, config, hass));
-    assert.match(html, /^<ha-alert[^>]*>Az Időkép integráció nincs telepítve[^<]*<\/ha-alert>$/);
+    assert.match(
+      html,
+      customElements.get(type).anySource
+        ? /^(<ha-alert[^>]*>Az entitás nem található: weather\.\w+<\/ha-alert>)+$/
+        : /^<ha-alert[^>]*>Az Időkép integráció nincs telepítve[^<]*<\/ha-alert>$/,
+    );
   }
 });
 

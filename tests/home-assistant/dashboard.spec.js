@@ -60,6 +60,27 @@ test("every card shows the data of the integration", async ({ page }) => {
   await expect(page.locator("hui-error-card")).toHaveCount(0);
 });
 
+test("other weather integrations work too", async ({ page }) => {
+  const entity = "weather.otthoni";
+  await open(page, "teszt-mas-forras", [
+    { ...configOf("panorama"), entity },
+    { ...configOf("daily"), entity },
+    { ...configOf("locations"), entities: [entity] },
+    { ...configOf("alerts"), entity },
+  ]);
+  const panorama = page.locator("idokep-panorama-card");
+  await expect(panorama).toContainText("Otthoni");
+  await expect(panorama.locator(".hour")).toHaveCount(12);
+  await expect(panorama.locator(".chance").first()).toContainText("1,2");
+  await expect(panorama.locator(".sun-label").first()).toBeVisible();
+  await expect(page.locator("idokep-daily-card li.day")).toHaveCount(5);
+  const today = await page.evaluate(() => String(new Date().getDate()));
+  await expect(page.locator("idokep-daily-card .date").first()).toHaveText(today);
+  await expect(page.locator("idokep-locations-card")).toContainText("11°");
+  await expect(page.locator("idokep-alerts-card ha-alert")).toContainText("csak az Időkép");
+  await expect(page.locator("a.source")).toHaveCount(0);
+});
+
 test("a click opens the details of the entity", async ({ page }) => {
   await open(page, "teszt-reszletek", [configOf("summary")]);
   await page.locator("idokep-summary-card").getByText("Szeles nap").click();

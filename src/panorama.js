@@ -10,8 +10,8 @@
 import {
   checkWholeNumber,
   configForm,
-  ENTITY_FIELD,
   IdokepCard,
+  WEATHER_FIELD,
   wholeNumberField,
 } from "./card.js";
 import {
@@ -22,16 +22,16 @@ import {
   isNumber,
   MIN_PRECIPITATION_SCALE,
   mix,
-  noonOf,
   opens,
   weatherIcon,
 } from "./html.js";
 import { pageText } from "./i18n.js";
+import { supportsForecast } from "./location.js";
 import { hasScene, sceneOf } from "./sky-scenes.js";
 import { LivingSky } from "./sky.js";
 import { bolt, gusts, iceCube, WEATHER_STYLES } from "./weather.js";
 
-/** @import { CardConfig, Day, GridOptions, Hour } from "./types.js" */
+/** @import { CardConfig, Day, Entity, GridOptions, Hour } from "./types.js" */
 /** @import { Location } from "./location.js" */
 /** @import { PresentSky } from "./sky-scenes.js" */
 
@@ -141,7 +141,7 @@ const RAIN = ["rainy", "snowy-rainy", "lightning-rainy"];
 const DOWNPOUR = ["pouring"];
 const HAIL = ["hail"];
 const WIND = ["windy", "windy-variant"];
-/** Időkép has a dust storm in place of what Home Assistant calls exceptional. */
+/** Időkép has a dust storm in place of what Home Assistant calls exceptional; see `drawn`. */
 const DUST = ["exceptional"];
 const SNOW = ["snowy", "snowy-rainy"];
 const LIGHTNING = ["lightning", "lightning-rainy"];
@@ -196,28 +196,46 @@ class Timeline {
   }
 }
 
-/** A timeline of hours, on which every time has its position. */
+/**
+ * A timeline of hours, on which every time has its position.
+ *
+ * Some sources have a forecast only for every third hour or so, and the steps can change.
+ */
 class HourTimeline extends Timeline {
   constructor(hours, nowWidth) {
-    super(hours, HOUR_WIDTH, nowWidth);
-    this.first = Date.parse(hours[0].datetime);
-    this.start = this.first - HOUR / 2;
-    this.end = this.first + (this.count - 0.5) * HOUR;
+    const times = hours.map((hour) => Date.parse(hour.datetime));
+    super(hours, HOUR_WIDTH * ((times[1] - times[0]) / HOUR), nowWidth);
+    this.times = times;
+    this.start = this.timeAt(-0.5);
+    this.end = this.timeAt(this.count - 0.5);
+  }
+
+  /** The time at an index, also between two items and beyond the first and the last one. */
+  timeAt(index) {
+    const from = clamp(Math.floor(index), 0, this.count - 2);
+    return this.times[from] + (index - from) * (this.times[from + 1] - this.times[from]);
+  }
+
+  /** The index of a time, the inverse of `timeAt`. */
+  indexOf(time) {
+    const next = this.times.findIndex((item) => item > time);
+    const from = clamp((next < 0 ? this.count : next) - 1, 0, this.count - 2);
+    return from + (time - this.times[from]) / (this.times[from + 1] - this.times[from]);
   }
 
   position(time) {
-    return this.column((time - this.first) / HOUR + 0.5);
+    return this.column(this.indexOf(time) + 0.5);
   }
 
   /** How much of the sky the clouds cover at the hour nearest to a time. */
   cloudsAtTime(time) {
-    const index = clamp(Math.round((time - this.first) / HOUR), 0, this.count - 1);
+    const index = clamp(Math.round(this.indexOf(time)), 0, this.count - 1);
     return cloudiness(this.items[index].condition);
   }
 
   /** Minutes since sunrise or until sunset at a position. */
   sunMinutes(position, sun) {
-    return sun.minutes(this.start + Math.max(0, this.offset(position)) * HOUR);
+    return sun.minutes(this.timeAt(Math.max(0, this.offset(position)) - 0.5));
   }
 }
 
@@ -259,8 +277,8 @@ class Present extends Timeline {
 /** Sunrise and sunset of the first day, repeated for the days after it. */
 class Sun {
   constructor(sunrise, sunset) {
-    this.rise = Date.parse(sunrise);
-    this.set = Date.parse(sunset);
+    this.rise = sunrise;
+    this.set = sunset;
     this.known = !Number.isNaN(this.rise) && !Number.isNaN(this.set);
   }
 
@@ -636,6 +654,31 @@ function column(timeline, index, { height, labelled, temperature, heading, detai
 <div class="axis">${axis}</div></div>`;
 }
 
+/** The precipitation bars of hours: the chance, or the amount if the source has no chance. */
+function rainOf(location, hours, config) {
+  const byChance = hours.some((hour) => isNumber(hour.precipitation_probability));
+  const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
+  const wettest = Math.max(
+    MIN_PRECIPITATION_SCALE[unit] ?? MIN_PRECIPITATION_SCALE.mm,
+    ...hours.map((hour) => hour.precipitation ?? 0),
+  );
+  /** @param {Hour} hour */
+  const ratio = ({ precipitation_probability: chance, precipitation: amount }) => {
+    if (config.hide_precipitation) return 0;
+    if (byChance) return chance >= 5 ? chance / 100 : 0;
+    return amount > 0 ? amount / wettest : 0;
+  };
+  return {
+    ratio,
+    label: (hour) =>
+      byChance
+        ? `${hour.precipitation_probability}%`
+        : location.number(hour.precipitation, { maximumFractionDigits: unit === "in" ? 2 : 1 }),
+    /** The unit has to be written out if the bars are amounts. */
+    unit: !byChance && hours.some((hour) => ratio(hour) > 0) ? unit : null,
+  };
+}
+
 /**
  * @param {Location} location
  * @param {HourTimeline} timeline
@@ -643,10 +686,12 @@ function column(timeline, index, { height, labelled, temperature, heading, detai
  * @param {Hour} hour
  * @param {number} index
  * @param {CardConfig} config
+ * @param {ReturnType<typeof rainOf>} rain
  */
-function hourColumn(location, timeline, height, hour, index, config) {
+function hourColumn(location, timeline, height, hour, index, config, rain) {
   const { datetime, precipitation_probability: chance, wind_speed: wind } = hour;
-  const labelled = location.hour(datetime) % 3 === 0;
+  // Longer steps have wide columns, and their hours may never be divisible by three.
+  const labelled = location.hour(datetime) % 3 === 0 || timeline.columnWidth > 1.5 * HOUR_WIDTH;
   const unit = (name) => location.attribute(location.weather, name) ?? "";
   const temperature = isNumber(hour.temperature) ? degrees(hour.temperature) : "";
   const title = [location.date(datetime, { weekday: "long" }), location.time(datetime)].join(" ");
@@ -667,8 +712,8 @@ function hourColumn(location, timeline, height, hour, index, config) {
       hour.precipitation && `${location.number(hour.precipitation)} ${unit("precipitation_unit")}`,
     ],
     chart:
-      chance >= 5 && !config.hide_precipitation
-        ? bar(`height:${barHeight(chance / 100)}px`, labelled && `${chance}%`)
+      rain.ratio(hour) > 0
+        ? bar(`height:${barHeight(rain.ratio(hour))}px`, labelled && rain.label(hour))
         : "",
     axis:
       row(config.hide_wind, "arrow", arrow) +
@@ -681,39 +726,49 @@ function hourColumn(location, timeline, height, hour, index, config) {
   });
 }
 
+/** The items with the weather that is drawn in the sky; the texts keep the original. */
+const drawnItems = (location, items) =>
+  items.map((item) => ({ ...item, condition: location.drawn(item.condition) }));
+
 /** The parts of the panorama that only hours have. */
 function hourly(location, hours, config, nowWidth, sun) {
-  const timeline = new HourTimeline(hours, nowWidth);
+  const timeline = new HourTimeline(drawnItems(location, hours), nowWidth);
+  const rain = rainOf(location, hours, config);
   const heights = curveHeights(hours);
   const windUnit = location.attribute(location.weather, "wind_speed_unit") ?? "km/h";
   const hasWind = !config.hide_wind && hours.some((hour) => isNumber(hour.wind_speed));
   const timesHeight = config.hide_times ? 0 : 20;
   const axisHeight = timesHeight + (config.hide_wind ? 0 : 35);
-  const windTextHeight = config.hide_wind_description ? 0 : 24;
+  const hasWindText = !config.hide_wind_description && hours.some((hour) => hour.wind_description);
+  const windTextHeight = hasWindText ? 24 : 0;
+  const base = axisHeight + windTextHeight + 16;
   return {
     timeline,
     heights,
-    base: axisHeight + windTextHeight + 16,
+    base,
     glow: twilight(timeline, sun),
     lights: sunAndMoon(timeline, sun),
     overlay:
       (config.hide_sun ? "" : sunLabels(location, timeline, sun)) +
-      (config.hide_wind_description
-        ? ""
-        : `<div class="winds" style="bottom:${axisHeight + 16}px">${windTexts(timeline)}</div>`) +
+      (hasWindText
+        ? `<div class="winds" style="bottom:${axisHeight + 16}px">${windTexts(timeline)}</div>`
+        : "") +
+      (rain.unit
+        ? rowName(timeline, base, location.t("precipitation.unit", { unit: rain.unit }), " over")
+        : "") +
       (hasWind
         ? rowName(timeline, timesHeight + 7, location.t("wind.unit", { unit: windUnit }))
         : "") +
-      (config.hide_day_names ? "" : dayLabels(location, timeline, config)),
+      (config.hide_day_names ? "" : dayLabels(location, timeline, rain)),
     columns: hours.map((hour, index) =>
-      hourColumn(location, timeline, heights[index], hour, index, config),
+      hourColumn(location, timeline, heights[index], hour, index, config, rain),
     ),
   };
 }
 
 /** The parts of the panorama that only days have. */
 function daily(location, days, config, nowWidth, now) {
-  const timeline = new DayTimeline(days, nowWidth, now);
+  const timeline = new DayTimeline(drawnItems(location, days), nowWidth, now);
   // Higher than the hours, because more rows and bars are under it.
   const heights = curveHeights(days).map((height) => height - 8);
   const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
@@ -727,7 +782,7 @@ function daily(location, days, config, nowWidth, now) {
   const lowHeight = hasLow ? 22 : 0;
   const base = datesHeight + lowHeight + (config.hide_icons ? 0 : 28) + 16;
   const columns = days.map((day, index) => {
-    const date = noonOf(day);
+    const date = location.noonOf(day);
     const format = (options) => date.toLocaleDateString(location.language, options);
     const temperature = isNumber(day.temperature) ? degrees(day.temperature) : "";
     const low = isNumber(day.templow) ? degrees(day.templow) : "";
@@ -777,19 +832,15 @@ const rowName = (timeline, bottom, text, className = "") =>
   `<div class="row-name${className}" style="right:${(100 - timeline.column(-0.3)).toFixed(2)}%;bottom:${bottom}px">${escapeHtml(text)}</div>`;
 
 /** The name of the day at every midnight, above the precipitation bars, if there is room for it. */
-function dayLabels(location, timeline, config) {
+function dayLabels(location, timeline, rain) {
   const hours = timeline.items;
   const day = (hour) =>
     location.date(hour.datetime, { year: "numeric", month: "numeric", day: "numeric" });
   return hours
     .map((hour, index) => {
       if (!index || index > hours.length - 4 || day(hour) === day(hours[index - 1])) return "";
-      const chance = config.hide_precipitation
-        ? 0
-        : Math.max(
-            ...hours.slice(index, index + 3).map((item) => item.precipitation_probability ?? 0),
-          );
-      const above = chance >= 5 ? barHeight(chance / 100) + 26 : 2;
+      const ratio = Math.max(...hours.slice(index, index + 3).map(rain.ratio));
+      const above = ratio > 0 ? barHeight(ratio) + 26 : 2;
       return `<div class="day" style="left:${timeline.column(index).toFixed(2)}%;bottom:calc(var(--base) + ${above}px)">${escapeHtml(location.date(hour.datetime, { weekday: "long" }))}</div>`;
     })
     .join("");
@@ -828,6 +879,12 @@ function currentWeather(location, config) {
 }
 
 const forecastType = (config) => config.forecast_type ?? "hourly";
+
+/** The most detailed forecast that a weather entity has; without any only its present sky.
+ * @param {Entity | undefined} stateObj
+ */
+export const bestForecast = (stateObj) =>
+  ["hourly", "daily"].find((type) => supportsForecast(stateObj, type)) ?? "current";
 
 /** Heights (in %) between which the sky becomes transparent, or null if it doesn't. */
 function fadeOf({ fade_start: start, fade_end: end }) {
@@ -876,8 +933,30 @@ function weatherLayers(timeline, sun, condition, windStripes) {
 
 const FOG = "<i></i><i></i><i></i>";
 
-const sunOf = (location) =>
-  new Sun(location.state(location.sensor("sunrise")), location.state(location.sensor("sunset")));
+function sunOf(location, now) {
+  const { rise, set } = location.sunTimes(now);
+  return new Sun(rise, set);
+}
+
+/**
+ * The coming hours. Steps shorter than an hour are left out, and the item of the present is
+ * the one that the next one has not replaced yet.
+ *
+ * @param {Hour[]} forecast
+ * @param {number} count number of hours
+ * @param {number} now
+ */
+function comingHours(forecast, count, now) {
+  /** @type {{ hour: Hour, time: number }[]} */
+  const kept = [];
+  for (const hour of forecast) {
+    const time = Date.parse(hour.datetime);
+    const last = kept.at(-1)?.time ?? -Infinity;
+    if (time - last >= HOUR) kept.push({ hour, time });
+  }
+  const coming = kept.filter(({ time }, index) => (kept[index + 1]?.time ?? time + HOUR) > now);
+  return coming.filter(({ time }) => time < coming[0].time + count * HOUR).map(({ hour }) => hour);
+}
 
 const skyTime = (now) => Math.floor(now / SKY_STEP) * SKY_STEP;
 
@@ -889,10 +968,10 @@ const skyTime = (now) => Math.floor(now / SKY_STEP) * SKY_STEP;
  * @returns {PresentSky | null}
  */
 export function presentSky(location, now) {
-  const condition = location.state(location.weather);
+  const condition = location.drawn(location.state(location.weather));
   if (!hasScene(condition)) return null;
   const time = skyTime(now);
-  const sun = sunOf(location).around(time);
+  const sun = sunOf(location, time).around(time);
   const minutes = new Present(condition, time).sunMinutes(0, sun);
   const present = { condition, darkness: darkness(minutes), warmth: 0, sun: [0, 0], sunlight: 0 };
   // Nobody knows where the sun and the moon are without the times of the sunrise and sunset.
@@ -923,8 +1002,8 @@ export function presentSky(location, now) {
  */
 function renderPresent(location, config, now, living) {
   const time = skyTime(now);
-  const sun = sunOf(location).around(time);
-  const condition = location.state(location.weather);
+  const sun = sunOf(location, time).around(time);
+  const condition = location.drawn(location.state(location.weather));
   const present = new Present(condition, time);
   const random = randomNumbers();
   const layer = (...args) => weatherLayer(present, condition, ...args);
@@ -963,19 +1042,20 @@ ${currentWeather(location, config)}</div>`;
 export function renderPanorama(location, forecasts, config, now = Date.now(), living = false) {
   if (forecastType(config) === "current") return renderPresent(location, config, now, living);
   const isDaily = forecastType(config) === "daily";
-  const hours = (forecasts.hourly ?? [])
-    .filter((hour) => Date.parse(hour.datetime) > now - HOUR)
-    .slice(0, config.hours ?? MAX_HOURS);
+  const hours = comingHours(forecasts.hourly ?? [], config.hours ?? MAX_HOURS, now);
   const days = (forecasts.daily ?? []).slice(0, config.days ?? DEFAULT_DAYS);
   const current = currentWeather(location, config);
   if ((isDaily ? days : hours).length < 2) {
-    // Without the current weather an empty sky would look like an error.
-    const text = CURRENT_OPTIONS.every((name) => config[name])
-      ? `<div class="now"><div class="condition">${escapeHtml(location.missingForecast(isDaily ? forecasts.daily : forecasts.hourly))}</div></div>`
-      : current;
+    // Without the current weather an empty sky would look like an error, and a forecast
+    // that the source doesn't have will never come.
+    const never = !location.supportsForecast(forecastType(config));
+    const text =
+      never || CURRENT_OPTIONS.every((name) => config[name])
+        ? `<div class="now"><div class="condition">${escapeHtml(location.missingForecast(isDaily ? forecasts.daily : forecasts.hourly, forecastType(config)))}</div></div>`
+        : current;
     return `<div class="panorama waiting${landClass(config)}"><div class="sky"${fadeStyle(config)}></div>${text}</div>`;
   }
-  const sun = sunOf(location);
+  const sun = sunOf(location, now);
   const nowWidth = CURRENT_OPTIONS.every((name) => config[name])
     ? NO_NOW_WIDTH[forecastType(config)]
     : NOW_WIDTH;
@@ -983,7 +1063,7 @@ export function renderPanorama(location, forecasts, config, now = Date.now(), li
     ? daily(location, days, config, nowWidth, now)
     : hourly(location, hours, config, nowWidth, sun);
   const random = randomNumbers();
-  const condition = location.state(location.weather);
+  const condition = location.drawn(location.state(location.weather));
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
   const showLine =
     !config.hide_temperature && timeline.items.some((item) => isNumber(item.temperature));
@@ -1015,12 +1095,15 @@ export class IdokepPanoramaCard extends IdokepCard {
   _skyLosses = 0;
 
   static key = "panorama";
+  static anySource = true;
   static cardSize = 11;
   /** @type {GridOptions} */
   static gridOptions = { columns: "full", rows: 9, min_rows: 7, min_columns: 6 };
 
   static getStubConfig(hass) {
-    return { ...super.getStubConfig(hass), forecast_type: "hourly", hours: MAX_HOURS };
+    const config = super.getStubConfig(hass);
+    const type = bestForecast(hass.states?.[config.entity]);
+    return { ...config, forecast_type: type, hours: MAX_HOURS };
   }
 
   static getConfigForm() {
@@ -1030,7 +1113,7 @@ export class IdokepPanoramaCard extends IdokepCard {
     };
     return configForm(
       [
-        ENTITY_FIELD,
+        WEATHER_FIELD,
         selectField("forecast_type", FORECAST_TYPES),
         wholeNumberField("hours", MIN_HOURS, MAX_HOURS),
         wholeNumberField("days", MIN_DAYS, MAX_DAYS),
