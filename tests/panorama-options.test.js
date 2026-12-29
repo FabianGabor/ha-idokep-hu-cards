@@ -141,7 +141,7 @@ test("the editor has a switch for every part", () => {
   const names = groups.map((group) => group.schema.map(({ name }) => name));
   assert.deepEqual(names.slice(0, 2).flat(), Object.keys(PARTS));
   assert.deepEqual(names[2], [
-    ...["min_height", "fade_start", "fade_end", "sun_size", "moon_size"],
+    ...["min_height", "fade_start", "fade_end", "sun_size", "moon_size", "cloud_motion"],
     ...["hide_land", "hide_background", "hide_source", "hide_animation"],
   ]);
 });

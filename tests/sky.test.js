@@ -404,6 +404,56 @@ test("the first picture waits for the surface of the moon, but a broken one does
   sky.destroy();
 });
 
+/** The seconds of the clouds that are painted in a minute, and the number of pictures of the sky. */
+function minuteOf(condition, motion) {
+  const sky = new LivingSky(() => {});
+  sky.show(condition, sceneOf(present(condition)), false, motion);
+  frames(100);
+  const before = browser.context.calls.times.length;
+  frames(3750);
+  const times = browser.context.calls.times.slice(before);
+  const width = sky.canvas.width;
+  sky.destroy();
+  // Only the clouds are painted for whole seconds.
+  const clouds = new Set(times.filter(Number.isInteger));
+  return { clouds, pictures: times.filter((time) => !Number.isInteger(time)).length, width };
+}
+
+test("slow and still clouds are painted much less often", () => {
+  browser.now = 5001.3;
+  for (const condition of ["partlycloudy", "rainy", "lightning-rainy"]) {
+    assert.ok(minuteOf(condition, "normal").clouds.size >= 59, condition);
+    const slow = minuteOf(condition, "slow").clouds.size;
+    assert.ok(slow >= 11 && slow <= 14, `${condition} ${slow}`);
+    assert.deepEqual([...minuteOf(condition, "still").clouds], [26], condition);
+  }
+});
+
+test("fewer pictures are enough when nothing is quick, and that is not a slow device", () => {
+  browser.now = 5001.3;
+  const usual = minuteOf("sunny", "normal");
+  for (const motion of ["slow", "still"]) {
+    const calm = minuteOf("sunny", motion);
+    assert.ok(Math.abs(calm.pictures * 3 - usual.pictures) < 60, `${calm.pictures}`);
+    assert.equal(calm.width, usual.width);
+    for (const condition of ["pouring", "snowy", "hail", "lightning", "windy", "exceptional"]) {
+      const { pictures } = minuteOf(condition, motion);
+      assert.ok(Math.abs(pictures - usual.pictures) < 20, `${condition} ${pictures}`);
+    }
+  }
+});
+
+test("the clouds change at once when their motion is set", () => {
+  const sky = start("cloudy");
+  frames(100);
+  const { times } = browser.context.calls;
+  sky.show("cloudy", sceneOf(present("cloudy")), false, "still");
+  const before = times.length;
+  frames(4);
+  assert.ok(times.slice(before).includes(26));
+  sky.destroy();
+});
+
 test("a display with more frames a second doesn't get more pictures", () => {
   const sky = start();
   frames(100);

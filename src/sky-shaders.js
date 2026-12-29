@@ -384,7 +384,7 @@ void main() {
 
 /** Everything put together: sky, sun, moon, stars, clouds, lightning and what falls or blows. */
 export const FINAL = `${HEAD}${WIDER}uniform sampler2D C0, C1, D0, D1, BT;
-uniform float mixed, horizon, focal, boltAt;
+uniform float mixed, mixedLight, horizon, focal, boltAt;
 uniform vec2 moveC, moveD;
 uniform vec2 past;
 uniform vec2 res;
@@ -562,7 +562,7 @@ void main() {
   c0.rgb *= c0.rgb;
   d0.rgb *= d0.rgb;
   c0 = mix(c0, d0, mixed);
-  l = mix(l * l, l2 * l2, mixed) * 4.;
+  l = mix(l * l, l2 * l2, mixedLight) * 4.;
   vec3 sky = mix(skyLow, skyTop, smoothstep(0., .8, q.y));
   float sd = length((q - sun) * res / m), sc = sd / sunSize;
   sky += glow * (.020 / (.035 + sd * sd * 3.2) + .0032 / (.0022 + sc * sc * 1.6) +

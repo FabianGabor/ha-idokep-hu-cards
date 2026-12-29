@@ -276,6 +276,15 @@ test("the sizes of the sun and the moon are percents of the usual ones", () => {
   }
 });
 
+test("only known motions of the clouds are accepted", () => {
+  for (const cloud_motion of ["normal", "slow", "still", undefined]) {
+    assert.doesNotThrow(() => create({ ...CURRENT, cloud_motion }));
+  }
+  for (const cloud_motion of ["", "fast", 0, true, null]) {
+    assert.throws(() => create({ ...CURRENT, cloud_motion }), /Ismeretlen felhőmozgás/);
+  }
+});
+
 test("the link to Időkép stays unless it is hidden", () => {
   for (const type of ["hourly", "daily", "current"]) {
     assert.ok(markup(create({ forecast_type: type })).includes('class="source"'));
@@ -327,7 +336,10 @@ test("every field of the editor has a label, the new ones say where they work", 
   for (const field of schema.flatMap((item) => item.schema ?? [])) {
     assert.ok(!computeLabel(field).startsWith("form."), field.name);
   }
-  for (const field of schema.at(-1).schema) assert.match(computeHelper(field), /^Mindegyik módban/);
+  for (const field of schema.at(-1).schema) {
+    const place = field.name === "cloud_motion" ? /^Csak a mostani ég módban/ : /^Mindegyik módban/;
+    assert.match(computeHelper(field), place);
+  }
   assert.match(computeHelper({ name: "hide_times" }), /óránkénti és napi/);
 });
 

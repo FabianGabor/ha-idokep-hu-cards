@@ -12,6 +12,7 @@ import {
   distantPlace,
   drawStrike,
   NO_STRIKE,
+  STRIKE_EVERY,
   strikeLight,
   strikeNear,
   unitOf,
@@ -40,10 +41,53 @@ const NOISE_SIZE = 96;
 const DETAIL_SIZE = 128;
 /** Slices of noise worked out in one frame. */
 const SLICES = 8;
+/** Cloud time of the first picture of slow clouds, and the one that clouds without motion show. */
+const SLOW_START = 16;
+const STILL_CLOUDS = 26;
+/** Seconds between two pictures of clouds without motion: only their colors change. */
+const STILL_EVERY = 60;
 /** What falls quickly starts again after so many seconds, or its numbers would be too large. */
 const QUICK_CYCLE = 600;
 /** The stars move less than a pixel in so many milliseconds. */
 const STAR_STEP = 2000;
+
+/**
+ * Which pictures of the clouds are blended at a moment. The clouds are the most work, so slow and
+ * still ones get a new picture only every five seconds or every minute. Lightning needs one for
+ * each strike, because its light is painted together with the clouds.
+ *
+ * @param {number} time in seconds
+ * @param {string} motion normal, slow or still
+ * @param {boolean} flash
+ */
+function cloudsAt(time, motion, flash) {
+  if (motion === "normal") {
+    const step = Math.floor(time);
+    const part = time - step;
+    return {
+      step,
+      part,
+      moved: 1,
+      mixedLight: part,
+      timeOf: Number,
+      strikeOf: strikeNear,
+      distantOf: distantNear,
+    };
+  }
+  const isStill = motion === "still";
+  const every = isStill && !flash ? STILL_EVERY : STRIKE_EVERY;
+  const step = Math.floor(time / every);
+  return {
+    step,
+    part: time / every - step,
+    moved: isStill ? 0 : 1,
+    // The strike of these five seconds is only in the first picture.
+    mixedLight: 0,
+    timeOf: isStill ? () => STILL_CLOUDS : (index) => SLOW_START + index,
+    strikeOf: Number,
+    distantOf: Number,
+  };
+}
 
 export class SkyRenderer {
   /** @type {Record<string, { clouds: Program, noise: WebGLTexture, detail?: WebGLTexture }>} */
@@ -81,7 +125,7 @@ export class SkyRenderer {
       light: this._texture(),
       depth: this._texture(),
       target: gl.createFramebuffer(),
-      second: null,
+      step: null,
       rows: 0,
     }));
     this._stars = this._starMap();
@@ -147,7 +191,7 @@ export class SkyRenderer {
 
   /** Paint all clouds again, for example for another weather. */
   repaint() {
-    for (const picture of this._pictures) picture.second = null;
+    for (const picture of this._pictures) picture.step = null;
   }
 
   /**
@@ -157,20 +201,21 @@ export class SkyRenderer {
    * @param {number} time in seconds
    * @param {{ index: number, since: number, distant: number }} strike
    * @param {number} now the real time, for the stars
+   * @param {string} [motion] of the clouds: normal, slow or still
    */
-  render(scene, time, strike, now) {
+  render(scene, time, strike, now, motion = "normal") {
     const gl = this._gl;
     const pictures = this._pictures;
     const view = this._view(scene);
     const { width, height, horizon, focal } = view;
-    const second = Math.floor(time);
-    const part = time - second;
-    if (pictures[0].second !== second && pictures[1].second === second) {
+    const clouds = cloudsAt(time, motion, Boolean(scene.flash));
+    const { step, part, moved } = clouds;
+    if (pictures[0].step !== step && pictures[1].step === step) {
       pictures.push(pictures.shift());
     }
-    this._paint(scene, view, pictures[0], second, 1);
-    this._paint(scene, view, pictures[1], second + 1, 1);
-    this._paint(scene, view, pictures[2], second + 2, part / 0.9);
+    this._paint(scene, view, pictures[0], clouds, step, 1);
+    this._paint(scene, view, pictures[1], clouds, step + 1, 1);
+    this._paint(scene, view, pictures[2], clouds, step + 2, part / 0.9);
 
     if (scene.stars) this._drawStars(now);
 
@@ -208,9 +253,10 @@ export class SkyRenderer {
       horizon,
       focal,
       mixed: part,
-      past: [part, part - 1],
-      moveC: this._drift(scene, view, part),
-      moveD: this._drift(scene, view, part - 1),
+      mixedLight: clouds.mixedLight,
+      past: [part * moved, (part - 1) * moved],
+      moveC: this._drift(scene, view, part * moved),
+      moveD: this._drift(scene, view, (part - 1) * moved),
       boltAt: channelOf(index, view).top[2],
       reveal: flash.reveal,
       fl: [flash.sky, distant, flash.main, flash.branches],
@@ -242,12 +288,12 @@ export class SkyRenderer {
     return [(0.035 * moved * unit) / width, (-0.006 * moved * unit) / height];
   }
 
-  /** Paint the clouds of a second up to a part of the picture. */
-  _paint(scene, view, picture, second, part) {
+  /** Paint the clouds of a step up to a part of the picture. */
+  _paint(scene, view, picture, { timeOf, strikeOf, distantOf }, step, part) {
     const gl = this._gl;
     const { clouds, noise, detail } = this._kinds[scene.storm ? "storm" : "fair"];
-    if (picture.second !== second) {
-      picture.second = second;
+    if (picture.step !== step) {
+      picture.step = step;
       picture.rows = 0;
     }
     const [width, height] = [this._cloudWidth, this._cloudHeight];
@@ -261,10 +307,10 @@ export class SkyRenderer {
     this._bind(clouds, "N", 0, gl.TEXTURE_3D, noise);
     if (detail) this._bind(clouds, "M", 1, gl.TEXTURE_3D, detail);
     const { horizon, focal } = view;
-    this._set(clouds, { ...scene, horizon, focal, res: [width, height], time: second });
+    this._set(clouds, { ...scene, horizon, focal, res: [width, height], time: timeOf(step) });
     if (scene.flash) {
-      const { top, base } = channelOf(strikeNear(second), view);
-      this._set(clouds, { L1: top, L3: base, L2: this._distant(view, second) });
+      const { top, base } = channelOf(strikeOf(step), view);
+      this._set(clouds, { L1: top, L3: base, L2: this._distant(view, distantOf(step)) });
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
@@ -313,10 +359,10 @@ export class SkyRenderer {
     gl.disable(gl.BLEND);
   }
 
-  /** The place of the distant lightning in the space of the clouds. */
-  _distant({ width, height, horizon, focal }, time) {
+  /** The place of a distant lightning in the space of the clouds. */
+  _distant({ width, height, horizon, focal }, index) {
     const unit = unitOf(width, height);
-    const [x, y] = distantPlace(distantNear(time));
+    const [x, y] = distantPlace(index);
     const up = Math.max(0.12, ((y - 0.5) * height) / unit + horizon);
     return [(((x - 0.5) * width) / unit / up) * 1.12, 1.12, (focal / up) * 1.12];
   }

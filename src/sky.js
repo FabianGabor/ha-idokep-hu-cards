@@ -19,6 +19,9 @@ const MAX_DENSITY = 1.5;
 const MAX_PIXELS = 1.8e6;
 /** Milliseconds between two frames at least: not more than 60 pictures a second. */
 const MIN_FRAME = 12;
+/** With slow clouds and nothing that falls or blows, 20 pictures a second look the same. */
+const CALM_FRAME = 48;
+const QUICK_THINGS = ["rain", "snow", "ice", "flash", "gust", "dust"];
 /** The speed is measured over so many frames. */
 const MEASURED_FRAMES = 60;
 /** Slower than this (in milliseconds), the picture gets coarser, and then it stands still. */
@@ -34,6 +37,8 @@ export class LivingSky {
   /** @type {number | undefined} */
   _frame;
   _still = false;
+  _motion = "normal";
+  _minFrame = MIN_FRAME;
   _tooSlow = false;
   _visible = true;
   _quality = 1;
@@ -67,8 +72,15 @@ export class LivingSky {
    * @param {string} name of the weather; another one has other clouds
    * @param {Scene} scene
    * @param {boolean} still whether nothing should move
+   * @param {string} [motion] of the clouds: normal, slow or still
    */
-  show(name, scene, still) {
+  show(name, scene, still, motion = "normal") {
+    if (motion !== this._motion) {
+      this._motion = motion;
+      this._renderer.repaint();
+    }
+    const isCalm = motion !== "normal" && !QUICK_THINGS.some((thing) => scene[thing]);
+    this._minFrame = isCalm ? CALM_FRAME : MIN_FRAME;
     if (name !== this._name) {
       this._name = name;
       this._renderer.repaint();
@@ -129,12 +141,12 @@ export class LivingSky {
       this._renderer.render(this._scene, STILL_TIME, stillStrike(STILL_TIME), Date.now());
     } else {
       this.redraw();
-      if (now - this._last < MIN_FRAME) return;
+      if (now - this._last < this._minFrame) return;
       this._measure(now - this._last);
       this._last = now;
       this._resize();
       const time = START + ((now / 1000) % CYCLE);
-      this._renderer.render(this._scene, time, stormAt(time), Date.now());
+      this._renderer.render(this._scene, time, stormAt(time), Date.now(), this._motion);
     }
     this.canvas.classList.add("ready");
   }
@@ -160,7 +172,7 @@ export class LivingSky {
     if (measured.frames < MEASURED_FRAMES) return;
     const average = measured.time / measured.frames;
     this._measured = { frames: 0, time: 0 };
-    if (average <= SLOW_FRAME) return;
+    if (average <= Math.max(SLOW_FRAME, this._minFrame * 1.5)) return;
     if (this._quality > MIN_QUALITY) this._quality = Math.max(MIN_QUALITY, this._quality * 0.8);
     else if (average > TOO_SLOW_FRAME) this._tooSlow = true;
   }

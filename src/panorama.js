@@ -47,6 +47,8 @@ const MIN_SIZE = 50;
 const MAX_SIZE = 200;
 /** "current" is not a forecast: it shows only the present sky. */
 const FORECAST_TYPES = ["hourly", "daily", "current"];
+/** How the clouds of the living sky move. */
+const CLOUD_MOTIONS = ["normal", "slow", "still"];
 /** Options that hide a part of the current weather. */
 const CURRENT_OPTIONS = [
   "hide_name",
@@ -1022,14 +1024,14 @@ export class IdokepPanoramaCard extends IdokepCard {
   }
 
   static getConfigForm() {
-    const options = FORECAST_TYPES.map((value) => ({
-      value,
-      label: pageText(`option.${value}`),
-    }));
+    const selectField = (name, values) => {
+      const options = values.map((value) => ({ value, label: pageText(`option.${value}`) }));
+      return { name, selector: { select: { mode: "list", options } } };
+    };
     return configForm(
       [
         ENTITY_FIELD,
-        { name: "forecast_type", selector: { select: { mode: "list", options } } },
+        selectField("forecast_type", FORECAST_TYPES),
         wholeNumberField("hours", MIN_HOURS, MAX_HOURS),
         wholeNumberField("days", MIN_DAYS, MAX_DAYS),
         switches("current_options", CURRENT_OPTIONS),
@@ -1039,6 +1041,7 @@ export class IdokepPanoramaCard extends IdokepCard {
           wholeNumberField("fade_start", 0, 100),
           wholeNumberField("fade_end", 0, 100),
           ...SIZE_OPTIONS.map((name) => wholeNumberField(name, MIN_SIZE, MAX_SIZE)),
+          selectField("cloud_motion", CLOUD_MOTIONS),
         ]),
       ],
       [
@@ -1047,6 +1050,7 @@ export class IdokepPanoramaCard extends IdokepCard {
         ...DAILY_OPTIONS,
         ...ANY_FORECAST_OPTIONS,
         ...SIZE_OPTIONS,
+        "cloud_motion",
         ...LOOK_OPTIONS,
       ],
     );
@@ -1058,6 +1062,10 @@ export class IdokepPanoramaCard extends IdokepCard {
     checkWholeNumber(config, "days", MIN_DAYS, MAX_DAYS);
     if (!FORECAST_TYPES.includes(forecastType(config))) {
       throw new Error(pageText("error.forecast_type", { value: config.forecast_type }));
+    }
+    const { cloud_motion: motion = "normal" } = config;
+    if (!CLOUD_MOTIONS.includes(motion)) {
+      throw new Error(pageText("error.cloud_motion", { value: motion }));
     }
     checkWholeNumber(config, "min_height", 0, MAX_MIN_HEIGHT);
     checkWholeNumber(config, "fade_start", 0, 100);
@@ -1145,9 +1153,10 @@ export class IdokepPanoramaCard extends IdokepCard {
       sun_size: sunSize = 100,
       moon_size: moonSize = 100,
       hide_animation: still,
+      cloud_motion: motion,
     } = this._config;
     const scene = sceneOf(present, { sunSize: sunSize / 100, moonSize: moonSize / 100 });
-    this._sky.show(present.condition, scene, Boolean(still));
+    this._sky.show(present.condition, scene, Boolean(still), motion);
   }
 
   _startSky() {
