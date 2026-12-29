@@ -2,7 +2,7 @@
 
 # Skyscape Weather Cards
 
-Időjárás-kártyák élő, mozgó égbolttal a Home Assistant irányítópultjára. A hatból három [bármelyik időjárás-forrással](#más-időjárás-források) működik, mind a hat az [Időkép integrációval](https://github.com/FabianGabor/HA-Idokep). Mindegyik grafikus felületen állítható be, követi a Home Assistant témáját világos és sötét módban, és telefonon is használható.
+Időjárás-kártyák élő, mozgó égbolttal a Home Assistant irányítópultjára. A hatból három [bármelyik időjárás-forrással](#más-időjárás-források) működik, mind a hat az [Időkép integrációval](https://github.com/FabianGabor/ha-idokep-hu). Mindegyik grafikus felületen állítható be, követi a Home Assistant témáját világos és sötét módban, és telefonon is használható.
 
 > [!NOTE]
 > A kártyák neve korábban „Időkép kártyák” volt. Ha így telepítetted őket, vagy az Időkép integráció 2026.12.1-es verziójával érkezett kártyákat használod, lásd: [Átállás a régi nevekről](#átállás-a-régi-nevekről).
@@ -10,7 +10,7 @@ Időjárás-kártyák élő, mozgó égbolttal a Home Assistant irányítópultj
 ## Követelmények
 
 - Home Assistant **2026.10.0** vagy újabb
-- Az [Időkép integráció](https://github.com/FabianGabor/HA-Idokep) legalább egy beállított helyszínnel, vagy bármilyen más integráció `weather` entitása
+- Az [Időkép integráció](https://github.com/FabianGabor/ha-idokep-hu) legalább egy beállított helyszínnel, vagy bármilyen más integráció `weather` entitása
 
 ## Telepítés HACS-on keresztül
 
@@ -78,7 +78,7 @@ Amit egy forrás nem ad, az kimarad a kártyáról:
 
 `custom:skyscape-panorama-card`: a következő órák vagy napok egyetlen égbolton, az aktuális idővel és figyelmeztetéssel. Egy órára vagy napra mutatva vagy koppintva annak minden adata látszik. Keskeny helyen oldalra görgethető. A lap tetején az óránkénti előrejelzés látható, itt a napi:
 
-<img alt="A következő két hét Budapesten egyetlen égbolt-panorámán: napi legmagasabb és legalacsonyabb hőmérséklet, csapadék és időjárás" src="https://raw.githubusercontent.com/FabianGabor/ha-skyscape-cards/dev/docs/images/panorama-napi.webp">
+<img alt="A következő két hét Budapesten egyetlen égbolt-panorámán: napi legmagasabb és legalacsonyabb hőmérséklet, csapadék és időjárás" src="https://raw.githubusercontent.com/FabianGabor/ha-skyscape-cards/main/docs/images/panorama-napi.webp">
 
 | Beállítás | Leírás | Alapérték |
 |---|---|---|
@@ -239,17 +239,17 @@ A régi, `idokep-` kezdetű változók is érvényesek maradnak.
 
 ### Radar és térkép
 
-Ezekhez a Home Assistant saját **Kép entitás** és **Térkép** kártyája való. A beállításukat az integráció leírása mutatja: [Radar](https://github.com/FabianGabor/HA-Idokep#radar-kamera), [Észlelések](https://github.com/FabianGabor/HA-Idokep#észlelések-térkép).
+Ezekhez a Home Assistant saját **Kép entitás** és **Térkép** kártyája való. A beállításukat az integráció leírása mutatja: [Radar](https://github.com/FabianGabor/ha-idokep-hu#radar-kamera), [Észlelések](https://github.com/FabianGabor/ha-idokep-hu#észlelések-térkép).
 
 ## Hibaelhárítás
 
 - **A kártyák nem jelennek meg a kártyaválasztóban, vagy „Custom element doesn't exist” hiba látszik:** töltsd újra az oldalt a gyorsítótár törlésével (Ctrl+F5). Ha nem segít, nézd meg a **Beállítások > Irányítópultok > ⋮ > Erőforrások** oldalon, hogy szerepel-e a `ha-skyscape-cards.js`. A Home Assistant csökkentett módjában az egyéni kártyák nem töltődnek be.
-- **„Az Időkép integráció nincs telepítve vagy beállítva”:** telepítsd az [integrációt](https://github.com/FabianGabor/HA-Idokep), és vegyél fel benne egy helyszínt.
+- **„Az Időkép integráció nincs telepítve vagy beállítva”:** telepítsd az [integrációt](https://github.com/FabianGabor/ha-idokep-hu), és vegyél fel benne egy helyszínt.
 - **„Ez a kártya csak az Időkép integráció helyszíneivel működik”:** más forrás nem ad ilyen adatokat, lásd a [más időjárás-forrásokat](#más-időjárás-források).
 - **„Ez a forrás nem ad óránkénti előrejelzést”:** állítsd a `forecast_type` értékét `daily` vagy `current` módra.
 - **„Az entitás nem található”:** a beállított helyszínt törölték vagy átnevezték. A kártya szerkesztőjében válaszd ki újra.
 - **„a szenzor hiányzik vagy le van tiltva”:** a kártyának olyan szenzor kellene, amelyet az integráció telepített verziója nem ad, vagy amelyet letiltottál. Hogy melyik kártya mit használ, az [entitások listájában](docs/entitasok.md) látod.
-- **Rossz vagy hiányzó érték:** nézd meg magát az entitást. Ha ott is rossz, a hibát az [integrációnál](https://github.com/FabianGabor/HA-Idokep/issues) jelezd, ha ott jó, [itt](https://github.com/FabianGabor/ha-skyscape-cards/issues).
+- **Rossz vagy hiányzó érték:** nézd meg magát az entitást. Ha ott is rossz, a hibát az [integrációnál](https://github.com/FabianGabor/ha-idokep-hu/issues) jelezd, ha ott jó, [itt](https://github.com/FabianGabor/ha-skyscape-cards/issues).
 
 ## Fejlesztés
 
