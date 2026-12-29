@@ -57,7 +57,7 @@ const panorama = (hours, config = {}, hass = createOther(), now = NOW) =>
   renderPanorama(at(hass), { hourly: hours }, config, now);
 
 function create(key, config, hass) {
-  const card = new (customElements.get(`idokep-${key}-card`))();
+  const card = new (customElements.get(`skyscape-${key}-card`))();
   card.setConfig(config);
   card.hass = hass;
   connect(card);
@@ -68,7 +68,7 @@ test("the cards that work with every source start with it, with or without a reg
   for (const registry of [true, false]) {
     const hass = createOther({ registry });
     for (const key of ["panorama", "daily", "locations"]) {
-      const config = customElements.get(`idokep-${key}-card`).getStubConfig(hass);
+      const config = customElements.get(`skyscape-${key}-card`).getStubConfig(hass);
       assert.deepEqual(config.entities ?? [config.entity], [MET]);
       const html = markup(create(key, config, hass));
       assert.ok(!html.includes("ha-alert"), html);
@@ -82,7 +82,7 @@ test("the locations of Időkép are preferred while there are any", () => {
   const hass = createHass();
   Object.assign(hass.states, createOther().states);
   Object.assign(hass.entities, createOther().entities);
-  const { entities } = customElements.get("idokep-locations-card").getStubConfig(hass);
+  const { entities } = customElements.get("skyscape-locations-card").getStubConfig(hass);
   assert.deepEqual(entities, [WEATHER]);
   const both = markup(create("locations", { entities: [MET, WEATHER] }, hass));
   assert.ok(both.includes("Forecast Otthon") && both.includes("Budapest"));
@@ -91,11 +91,18 @@ test("the locations of Időkép are preferred while there are any", () => {
 
 test("the cards with data of Időkép only say so", () => {
   for (const key of ["summary", "alerts", "stations"]) {
-    const Card = customElements.get(`idokep-${key}-card`);
+    const Card = customElements.get(`skyscape-${key}-card`);
     assert.equal(Card.getStubConfig(createOther()).entity, "");
     const html = markup(create(key, { entity: MET }, createOther()));
     assert.match(html, /^<ha-alert[^>]*>Ez a kártya csak az Időkép[^<]*<\/ha-alert>$/);
   }
+});
+
+test("before the registry arrives no card says that it needs Időkép", () => {
+  const hass = createHass();
+  hass.entities = undefined;
+  const html = markup(create("alerts", { entity: WEATHER }, hass));
+  assert.ok(!html.includes("csak az Időkép"));
 });
 
 test("only the fitting cards are suggested, with a forecast that the source has", () => {
@@ -104,22 +111,22 @@ test("only the fitting cards are suggested, with a forecast that the source has"
       .map((card) => card.getEntitySuggestion(hass, id)?.config)
       .filter(Boolean);
   assert.deepEqual(suggested(createOther()), [
-    { type: "custom:idokep-panorama-card", entity: MET },
-    { type: "custom:idokep-daily-card", entity: MET },
+    { type: "custom:skyscape-panorama-card", entity: MET },
+    { type: "custom:skyscape-daily-card", entity: MET },
   ]);
   assert.equal(suggested(createOther({ registry: false })).length, 2);
   const [{ forecast_type: onlyDaily }] = suggested(createOther({ features: FEATURES.daily }));
   assert.equal(onlyDaily, "daily");
   const none = suggested(createOther({ features: 0 }));
   assert.deepEqual(none, [
-    { type: "custom:idokep-panorama-card", entity: MET, forecast_type: "current" },
+    { type: "custom:skyscape-panorama-card", entity: MET, forecast_type: "current" },
   ]);
   assert.deepEqual(suggested(createOther(), "weather.nincs"), []);
   assert.deepEqual(suggested(createOther(), "sun.sun"), []);
 });
 
 test("the panorama starts with a forecast that the source has", () => {
-  const Panorama = customElements.get("idokep-panorama-card");
+  const Panorama = customElements.get("skyscape-panorama-card");
   const type = (features) => Panorama.getStubConfig(createOther({ features })).forecast_type;
   assert.deepEqual([3, 2, 1, 0, 4].map(type), ["hourly", "hourly", "daily", "current", "current"]);
 });
@@ -221,6 +228,28 @@ test("steps can get longer, and those shorter than an hour are thinned out", () 
   assert.equal(count(past, 'role="img"'), 5);
 });
 
+test("a missing hour or an odd first step doesn't widen every column", () => {
+  const all = hoursFrom("2026-12-18T16:00:00Z", 1, 36);
+  assert.match(panorama(all.filter((_, index) => index < 1 || index > 4)), /min-width:1128px/);
+  const now = { ...all[0], datetime: "2026-12-18T16:20:00Z" };
+  assert.match(panorama([now, ...all.slice(1)]), /min-width:1210px/);
+});
+
+test("two steps are shown even if they are longer than the wanted hours", () => {
+  const html = panorama(hoursFrom("2026-12-18T12:00:00Z", 6, 8), { hours: 6 });
+  assert.equal(count(html, 'role="img"'), 2);
+});
+
+test("the room of the sunrise and sunset labels is measured in columns, not in time", () => {
+  const mixed = [
+    ...hoursFrom("2026-12-18T16:00:00Z", 1, 8),
+    ...hoursFrom("2026-12-19T00:00:00Z", 6, 5),
+  ];
+  const labels = [...panorama(mixed).matchAll(/class="(sun-label[^"]*)"/g)].map(([, name]) => name);
+  // Near the right edge the text goes to the left.
+  assert.ok(labels.length && labels.at(-1).includes("before"), String(labels));
+});
+
 test("without a chance the bars show the amount of the precipitation", () => {
   const wet = hoursFrom("2026-12-18T16:00:00Z", 1, 12, (index) => ({ precipitation: index % 3 }));
   const html = panorama(wet);
@@ -233,6 +262,8 @@ test("without a chance the bars show the amount of the precipitation", () => {
   inches.states[MET].attributes.precipitation_unit = "in";
   const small = hoursFrom("2026-12-18T17:00:00Z", 1, 12, () => ({ precipitation: 0.081 }));
   assert.match(panorama(small, {}, inches), /<span>0,08<\/span>/);
+  const traces = hoursFrom("2026-12-18T16:00:00Z", 1, 12, () => ({ precipitation: 0.04 }));
+  assert.ok(!/class="chance"|Csapadék/.test(panorama(traces)), "it would be written as 0");
   // A known chance of zero is not replaced with an amount.
   const dry = wet.map((hour) => ({ ...hour, precipitation_probability: 0 }));
   assert.ok(!panorama(dry).includes('class="chance"'));

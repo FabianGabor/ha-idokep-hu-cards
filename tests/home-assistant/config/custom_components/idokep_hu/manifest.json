@@ -3,7 +3,7 @@
   "name": "Időkép (próbaadatok)",
   "codeowners": [],
   "config_flow": true,
-  "documentation": "https://github.com/FabianGabor/ha-idokep-hu-cards",
+  "documentation": "https://github.com/FabianGabor/ha-skyscape-cards",
   "integration_type": "service",
   "iot_class": "calculated",
   "requirements": [],

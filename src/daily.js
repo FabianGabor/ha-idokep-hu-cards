@@ -4,7 +4,7 @@ import {
   checkWholeNumber,
   configForm,
   WEATHER_FIELD,
-  IdokepCard,
+  SkyscapeCard,
   TITLE_FIELDS,
   wholeNumberField,
 } from "./card.js";
@@ -136,7 +136,7 @@ ${hideRain ? "" : `<div class="rain">${rain ? `<i style="height:${((rain / wette
 <div class="scroll" tabindex="0"><ol class="days" style="--days:${days.length}">${days.map(column).join("")}</ol></div>`;
 }
 
-export class IdokepDailyCard extends IdokepCard {
+export class SkyscapeDailyCard extends SkyscapeCard {
   static key = "daily";
   static anySource = true;
   static forecasts = ["daily"];

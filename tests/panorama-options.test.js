@@ -93,7 +93,7 @@ test("without days the current weather is still there", () => {
 });
 
 test("the card subscribes to the forecast it shows and changes over", async () => {
-  const card = new (customElements.get("idokep-panorama-card"))();
+  const card = new (customElements.get("skyscape-panorama-card"))();
   const hass = createHass();
   const types = () => hass.connection.active.map(({ message }) => message.forecast_type);
   const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -132,7 +132,7 @@ const PARTS = {
 const SUNSET = withState(createHass(), "sensor.a2", "2026-12-19T14:55:00Z");
 
 test("the editor has a switch for every part", () => {
-  const { schema } = customElements.get("idokep-panorama-card").getConfigForm();
+  const { schema } = customElements.get("skyscape-panorama-card").getConfigForm();
   const groups = schema.filter((item) => item.type === "expandable");
   assert.ok(
     groups.every((group) => group.flatten),

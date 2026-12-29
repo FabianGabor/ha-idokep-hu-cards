@@ -16,7 +16,7 @@ const { renderSummary } = await import(`${SRC}/summary.js`);
 await import(`${SRC}/index.js`);
 
 const TYPES = ["panorama", "daily", "summary", "alerts", "stations", "locations"].map(
-  (key) => `idokep-${key}-card`,
+  (key) => `skyscape-${key}-card`,
 );
 const entryOf = (type) => globalThis.customCards.find((card) => card.type === type);
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -507,13 +507,13 @@ test("every card is offered in the card picker, in the language of the page", ()
     globalThis.customCards.map(({ type }) => type),
     TYPES,
   );
-  assert.equal(entryOf(TYPES[0]).name, "Időkép panoráma");
+  assert.equal(entryOf(TYPES[0]).name, "Skyscape panoráma");
   for (const { name, description, documentationURL } of globalThis.customCards) {
     assert.ok(!/^\w+\.\w+$/.test(name) && description.includes(" "), name);
-    assert.match(documentationURL, /ha-idokep-hu-cards#kártyák$/);
+    assert.match(documentationURL, /ha-skyscape-cards#kártyák$/);
   }
   document.documentElement.lang = "en";
-  assert.equal(entryOf(TYPES[0]).name, "Időkép panorama");
+  assert.equal(entryOf(TYPES[0]).name, "Skyscape panorama");
 });
 
 for (const type of TYPES) {
@@ -574,10 +574,10 @@ test("cards are suggested only for the entities they show", () => {
   assert.deepEqual(types("sensor.type_fog"), ["alerts"]);
   assert.deepEqual(types("binary_sensor.b1"), ["summary"]);
   assert.deepEqual(suggested("sensor.s2_t"), [
-    { type: "custom:idokep-stations-card", entity: WEATHER, station: "station2" },
+    { type: "custom:skyscape-stations-card", entity: WEATHER, station: "station2" },
   ]);
   assert.deepEqual(suggested("sensor.m1"), [
-    { type: "custom:idokep-stations-card", entity: WEATHER },
+    { type: "custom:skyscape-stations-card", entity: WEATHER },
   ]);
   assert.deepEqual(suggested("light.a"), []);
   assert.deepEqual(suggested("sun.sun"), []);
@@ -587,7 +587,7 @@ test("cards are suggested only for the entities they show", () => {
 
 test("the forecast is subscribed once and stopped with the card", async () => {
   const hass = createHass();
-  const card = create("idokep-panorama-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-panorama-card", { entity: WEATHER }, hass);
   await settle();
   assert.deepEqual(
     hass.connection.active.map(({ message }) => message),
@@ -611,7 +611,7 @@ test("the forecast is subscribed once and stopped with the card", async () => {
 
 test("a subscription that is gone already can be stopped", async () => {
   const hass = createHass();
-  const card = create("idokep-daily-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-daily-card", { entity: WEATHER }, hass);
   await settle();
   hass.connection.refuseStop = true;
   disconnect(card); // an unhandled rejection would fail the test
@@ -621,7 +621,7 @@ test("a subscription that is gone already can be stopped", async () => {
 
 test("a subscription that answers after the card is gone is stopped", async () => {
   const hass = createHass();
-  const card = create("idokep-daily-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-daily-card", { entity: WEATHER }, hass);
   disconnect(card);
   await settle();
   assert.equal(hass.connection.stopped, 1);
@@ -631,7 +631,7 @@ test("a subscription that answers after the card is gone is stopped", async () =
 test("changing the location drops the old forecast", async () => {
   const hass = createHass();
   hass.states["weather.b"] = { state: "sunny", attributes: {} };
-  const card = create("idokep-daily-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-daily-card", { entity: WEATHER }, hass);
   await settle();
   hass.connection.send("daily", daily(4));
   assert.ok(markup(card).includes("A következő 4 nap"));
@@ -647,7 +647,7 @@ test("changing the location drops the old forecast", async () => {
 test("a refused subscription is tried again only when the entity changes", async () => {
   const hass = createHass();
   hass.connection.refuse = true;
-  const card = create("idokep-daily-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-daily-card", { entity: WEATHER }, hass);
   await settle();
   hass.connection.refuse = false;
   const unrelated = withState(hass, "sensor.a3", "x");
@@ -661,7 +661,7 @@ test("a refused subscription is tried again only when the entity changes", async
 
 test("the forecast is subscribed again after a reload of the integration", async () => {
   const hass = createHass();
-  const card = create("idokep-daily-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-daily-card", { entity: WEATHER }, hass);
   assert.ok(markup(card).includes("Az előrejelzés betöltése"));
   await settle();
   hass.connection.send("daily", daily(4));
@@ -678,7 +678,7 @@ test("the forecast is subscribed again after a reload of the integration", async
 
 test("the forecast stays while the card is moved or its tab is hidden", async () => {
   const hass = createHass();
-  const card = create("idokep-daily-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-daily-card", { entity: WEATHER }, hass);
   await settle();
   hass.connection.send("daily", daily(4));
   disconnect(card);
@@ -688,7 +688,7 @@ test("the forecast stays while the card is moved or its tab is hidden", async ()
 
 test("a card renders only when something it shows has changed", () => {
   const hass = createHass();
-  const card = create("idokep-summary-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-summary-card", { entity: WEATHER }, hass);
   const root = card.shadowRoot.querySelector("ha-card");
   const { writes } = root;
   const other = withState(hass, "light.a", "off");
@@ -701,7 +701,7 @@ test("a card renders only when something it shows has changed", () => {
 
 test("a change of the registry finds new entities", () => {
   const hass = createHass();
-  const card = create("idokep-stations-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-stations-card", { entity: WEATHER }, hass);
   assert.ok(markup(card).includes("nincs időjárás-állomás"));
   card.hass = { ...createHass({ stations: 1 }), connection: hass.connection };
   assert.ok(markup(card).includes("1,5<sup>°</sup>"));
@@ -709,7 +709,7 @@ test("a change of the registry finds new entities", () => {
 
 test("scroll position and focus survive an update", () => {
   const hass = createHass();
-  const card = create("idokep-panorama-card", { entity: WEATHER }, hass);
+  const card = create("skyscape-panorama-card", { entity: WEATHER }, hass);
   const forecast = hourly(12).map((hour, index) => ({
     ...hour,
     datetime: new Date(Date.now() + index * 36e5).toISOString(),
@@ -725,14 +725,14 @@ test("scroll position and focus survive an update", () => {
 });
 
 test("a missing entity gives a warning, the other locations stay", () => {
-  const single = create("idokep-panorama-card", { entity: "weather.nincs" });
+  const single = create("skyscape-panorama-card", { entity: "weather.nincs" });
   assert.match(markup(single), /^<ha-alert.*weather\.nincs<\/ha-alert>$/);
-  const several = create("idokep-locations-card", { entities: ["weather.nincs", WEATHER] });
+  const several = create("skyscape-locations-card", { entities: ["weather.nincs", WEATHER] });
   assert.match(markup(several), /ha-alert.*weather\.nincs.*Budapest/s);
 });
 
 test("titles can be replaced and hidden", () => {
-  const title = (config) => markup(create("idokep-alerts-card", { entity: WEATHER, ...config }));
+  const title = (config) => markup(create("skyscape-alerts-card", { entity: WEATHER, ...config }));
   assert.ok(title({}).includes("<h2>Riasztások</h2>"));
   assert.ok(title({ title: "<Saját>" }).includes("<h2>&lt;Saját&gt;</h2>"));
   assert.ok(!title({ title: "Saját", hide_title: true }).includes("<h2>"));
@@ -741,15 +741,17 @@ test("titles can be replaced and hidden", () => {
 test("several locations show their alert or their weather", () => {
   let hass = createHass({ stations: 2 });
   const config = { entities: [WEATHER] };
-  assert.ok(markup(create("idokep-locations-card", config, hass)).includes("Felhős"));
-  assert.ok(markup(create("idokep-locations-card", config, hass)).includes("2,5 °C az állomáson"));
+  assert.ok(markup(create("skyscape-locations-card", config, hass)).includes("Felhős"));
+  assert.ok(
+    markup(create("skyscape-locations-card", config, hass)).includes("2,5 °C az állomáson"),
+  );
   hass = withState(hass, "binary_sensor.b2", "on", { alerts: [{ level: "orange" }] });
-  const html = markup(create("idokep-locations-card", config, hass));
+  const html = markup(create("skyscape-locations-card", config, hass));
   assert.match(html, /class="alert orange">Narancs figyelmeztetés/);
 });
 
 test("a click, Enter and Space open the details, other keys do nothing", () => {
-  const card = create("idokep-summary-card", { entity: WEATHER });
+  const card = create("skyscape-summary-card", { entity: WEATHER });
   const opened = [];
   card.addEventListener("hass-more-info", (event) => opened.push(event.detail.entityId));
   const target = { dataset: { entity: "sensor.a4" } };
@@ -763,7 +765,7 @@ test("a click, Enter and Space open the details, other keys do nothing", () => {
 });
 
 test("arrow keys move between the hours of the panorama", () => {
-  const card = create("idokep-panorama-card", { entity: WEATHER });
+  const card = create("skyscape-panorama-card", { entity: WEATHER });
   let focused = "";
   const neighbour = (name) => ({ focus: () => (focused = name) });
   const hour = {
@@ -782,7 +784,7 @@ test("arrow keys move between the hours of the panorama", () => {
 });
 
 test("the panorama fills the rows of a section", () => {
-  const card = create("idokep-panorama-card", { entity: WEATHER });
+  const card = create("skyscape-panorama-card", { entity: WEATHER });
   card.layout = "grid";
   assert.ok(card.attributes.has("in-grid"));
   card.layout = "masonry";
@@ -797,9 +799,9 @@ test("the old and the new domain of the integration work the same", () => {
     const suggestions = globalThis.customCards.map((card) =>
       card.getEntitySuggestion(hass, "sensor.s2_t"),
     );
-    const stub = customElements.get("idokep-stations-card").getStubConfig(hass);
+    const stub = customElements.get("skyscape-stations-card").getStubConfig(hass);
     const html = ["summary", "alerts", "stations"].map((key) =>
-      markup(create(`idokep-${key}-card`, { entity: WEATHER }, hass)),
+      markup(create(`skyscape-${key}-card`, { entity: WEATHER }, hass)),
     );
     return { suggestions, stub, html };
   };
@@ -828,7 +830,7 @@ test("locations of the new integration come first while both are installed", () 
   const hass = createHass({ platform: "idokep" });
   hass.entities["weather.uj"] = { entity_id: "weather.uj", platform: "idokep_hu" };
   hass.entities["weather.mas"] = { entity_id: "weather.mas", platform: "met" };
-  const { entities } = customElements.get("idokep-locations-card").getStubConfig(hass);
+  const { entities } = customElements.get("skyscape-locations-card").getStubConfig(hass);
   assert.deepEqual(entities, ["weather.uj", WEATHER]);
 });
 
@@ -893,21 +895,21 @@ test("a location with only a weather entity works on every card", () => {
 
 test("every card links to the page of its location", () => {
   for (const key of ["panorama", "daily", "summary", "alerts", "stations"]) {
-    const html = markup(create(`idokep-${key}-card`, { entity: WEATHER }));
+    const html = markup(create(`skyscape-${key}-card`, { entity: WEATHER }));
     assert.equal(count(html, 'class="source"'), 1, key);
     assert.match(html, /href="https:\/\/www\.idokep\.hu\/idojaras\/Budapest"/, key);
     assert.match(html, /target="_blank" rel="noopener noreferrer"/, key);
     assert.match(html, /aria-label="Időkép: Budapest, új lapon nyílik meg"/, key);
   }
   assert.match(
-    markup(create("idokep-locations-card", { entities: [WEATHER] })),
+    markup(create("skyscape-locations-card", { entities: [WEATHER] })),
     /idojaras\/Budapest"/,
   );
 });
 
 test("a card without a single known page links to the home page", () => {
   const home = /href="https:\/\/www\.idokep\.hu\/" /;
-  const several = markup(create("idokep-locations-card", { entities: [WEATHER, WEATHER] }));
+  const several = markup(create("skyscape-locations-card", { entities: [WEATHER, WEATHER] }));
   assert.match(several, home);
   assert.match(several, /aria-label="Időkép, új lapon nyílik meg"/);
   for (const url of [
@@ -921,26 +923,28 @@ test("a card without a single known page links to the home page", () => {
     const hass = createHass();
     hass.devices.place.configuration_url = url;
     assert.match(
-      markup(create("idokep-summary-card", { entity: WEATHER }, hass)),
+      markup(create("skyscape-summary-card", { entity: WEATHER }, hass)),
       home,
       String(url),
     );
   }
   const hass = createHass();
   hass.devices = undefined;
-  assert.match(markup(create("idokep-summary-card", { entity: WEATHER }, hass)), home);
+  assert.match(markup(create("skyscape-summary-card", { entity: WEATHER }, hass)), home);
 });
 
 test("the link is escaped and is left out when there is nothing to show", () => {
   const hass = createHass();
   hass.devices.place.configuration_url = 'https://www.idokep.hu/"><img src=x>';
   hass.devices.place.name_by_user = '"><img src=x>';
-  assert.ok(!markup(create("idokep-summary-card", { entity: WEATHER }, hass)).includes("<img"));
-  assert.ok(!markup(create("idokep-summary-card", { entity: "weather.nincs" })).includes("source"));
+  assert.ok(!markup(create("skyscape-summary-card", { entity: WEATHER }, hass)).includes("<img"));
+  assert.ok(
+    !markup(create("skyscape-summary-card", { entity: "weather.nincs" })).includes("source"),
+  );
 });
 
 test("the link gets the focus back, not the element that took its place", () => {
-  const card = create("idokep-panorama-card", { entity: WEATHER });
+  const card = create("skyscape-panorama-card", { entity: WEATHER });
   const root = card.shadowRoot.querySelector("ha-card");
   const link = new HTMLElement();
   link.selector = ".source";

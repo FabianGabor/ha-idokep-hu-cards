@@ -1,24 +1,24 @@
 /** Texts of the cards. States and entity names come translated from Home Assistant. */
 
 const HU = {
-  "panorama.name": "Időkép panoráma",
+  "panorama.name": "Skyscape panoráma",
   "panorama.description":
     "A következő órák vagy napok egyetlen égbolt-panorámán: hőmérséklet, felhőzet, csapadék, szél, napkelte és napnyugta.",
-  "daily.name": "Időkép napi előrejelzés",
+  "daily.name": "Skyscape napi előrejelzés",
   "daily.description": "Legfeljebb 30 nap hőmérséklete, csapadéka és időjárási jelenségei.",
   "daily.title": "A következő {count} nap",
-  "summary.name": "Időkép mai áttekintés",
+  "summary.name": "Skyscape mai áttekintés",
   "summary.description":
     "Várható csapadék, időjárási jelenségek, a legközelebbi észlelés és a vihar esélye.",
   "summary.title": "Mai áttekintés",
-  "alerts.name": "Időkép riasztások",
+  "alerts.name": "Skyscape riasztások",
   "alerts.description":
     "Sárga, narancs és piros figyelmeztetések, valamint a riasztások típusonként.",
   "alerts.title": "Riasztások",
-  "stations.name": "Időkép időjárás-állomások",
+  "stations.name": "Skyscape időjárás-állomások",
   "stations.description": "Az Időkép-állomások mérései iránytűvel.",
   "stations.title": "Időjárás-állomások mérései",
-  "locations.name": "Időkép helyszínek",
+  "locations.name": "Skyscape helyszínek",
   "locations.description": "Több település időjárása egymás mellett.",
   "locations.title": "Több helyszín egyszerre",
 
@@ -180,23 +180,23 @@ const HU = {
 };
 
 const EN = {
-  "panorama.name": "Időkép panorama",
+  "panorama.name": "Skyscape panorama",
   "panorama.description":
     "The next hours or days as one panorama of the sky: temperature, clouds, precipitation, wind, sunrise and sunset.",
-  "daily.name": "Időkép daily forecast",
+  "daily.name": "Skyscape daily forecast",
   "daily.description": "Temperature, precipitation and weather phenomena for up to 30 days.",
   "daily.title": "The next {count} days",
-  "summary.name": "Időkép today",
+  "summary.name": "Skyscape today",
   "summary.description":
     "Expected precipitation, weather phenomena, the nearest observation and the chance of a storm.",
   "summary.title": "Today",
-  "alerts.name": "Időkép alerts",
+  "alerts.name": "Skyscape alerts",
   "alerts.description": "Yellow, orange and red alerts, and the level of each type.",
   "alerts.title": "Alerts",
-  "stations.name": "Időkép weather stations",
+  "stations.name": "Skyscape weather stations",
   "stations.description": "Measurements of Időkép stations with a compass.",
   "stations.title": "Weather station measurements",
-  "locations.name": "Időkép locations",
+  "locations.name": "Skyscape locations",
   "locations.description": "The weather of several places side by side.",
   "locations.title": "Several locations at once",
 

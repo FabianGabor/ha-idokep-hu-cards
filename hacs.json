@@ -1,7 +1,6 @@
 {
-  "name": "Időkép kártyák",
-  "filename": "ha-idokep-hu-cards.js",
-  "country": "HU",
+  "name": "Skyscape Weather Cards",
+  "filename": "ha-skyscape-cards.js",
   "homeassistant": "2026.10.0",
   "hacs": "2.0.1"
 }

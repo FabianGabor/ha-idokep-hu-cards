@@ -1,18 +1,18 @@
 /** Entry point of the bundle that Home Assistant loads as a dashboard resource. */
 
-import { IdokepAlertsCard } from "./alerts.js";
-import { IdokepDailyCard } from "./daily.js";
+import { SkyscapeAlertsCard } from "./alerts.js";
+import { SkyscapeDailyCard } from "./daily.js";
 import { pageText } from "./i18n.js";
-import { IdokepLocationsCard } from "./locations.js";
+import { SkyscapeLocationsCard } from "./locations.js";
 import { isIdokep, supportsForecast, weatherOf } from "./location.js";
-import { bestForecast, IdokepPanoramaCard } from "./panorama.js";
-import { IdokepStationsCard } from "./stations.js";
-import { IdokepSummaryCard } from "./summary.js";
+import { bestForecast, SkyscapePanoramaCard } from "./panorama.js";
+import { SkyscapeStationsCard } from "./stations.js";
+import { SkyscapeSummaryCard } from "./summary.js";
 
-/** @import { IdokepCard } from "./card.js" */
+/** @import { SkyscapeCard } from "./card.js" */
 /** @import { Suggest } from "./types.js" */
 
-const DOCUMENTATION = "https://github.com/FabianGabor/ha-idokep-hu-cards#kártyák";
+const DOCUMENTATION = "https://github.com/FabianGabor/ha-skyscape-cards#kártyák";
 
 const isWeather = (entry) => entry.entity_id.startsWith("weather.");
 const hasKey = (pattern) => (entry) => pattern.test(entry.translation_key ?? "");
@@ -44,22 +44,25 @@ function stationConfig(hass, entry, entity) {
 
 /**
  * Every card with the configuration that the card picker suggests for an entity.
- * @type {[typeof IdokepCard, Suggest][]}
+ * @type {[typeof SkyscapeCard, Suggest][]}
  */
 const CARDS = [
-  [IdokepPanoramaCard, panoramaConfig],
-  [IdokepDailyCard, dailyConfig],
-  [IdokepSummaryCard, locationOf((entry) => isWeather(entry) || isSummary(entry))],
-  [IdokepAlertsCard, locationOf(hasKey(/^(alert_.*|weather_alert)$/))],
-  [IdokepStationsCard, stationConfig],
-  [IdokepLocationsCard, () => null],
+  [SkyscapePanoramaCard, panoramaConfig],
+  [SkyscapeDailyCard, dailyConfig],
+  [SkyscapeSummaryCard, locationOf((entry) => isWeather(entry) || isSummary(entry))],
+  [SkyscapeAlertsCard, locationOf(hasKey(/^(alert_.*|weather_alert)$/))],
+  [SkyscapeStationsCard, stationConfig],
+  [SkyscapeLocationsCard, () => null],
 ];
 
 globalThis.customCards ??= [];
 for (const [card, suggest] of CARDS) {
-  const type = `idokep-${card.key}-card`;
-  // Older versions of the integration bring the same cards, and the module can be
-  // loaded twice, e.g. after an update without a page reload. The first one stays.
+  const type = `skyscape-${card.key}-card`;
+  // Dashboards from before the cards were renamed. Older versions of the integration
+  // bring cards with these names too, and whichever loads first stays.
+  const oldType = `idokep-${card.key}-card`;
+  if (!customElements.get(oldType)) customElements.define(oldType, class extends card {});
+  // The module can be loaded twice, e.g. after an update without a page reload.
   if (customElements.get(type)) continue;
   customElements.define(type, card);
   globalThis.customCards.push({

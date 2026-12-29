@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Dashboard cards for the Időkép integration of Home Assistant ([HA-Idokep](https://github.com/FabianGabor/HA-Idokep)) and for other weather integrations, installed with HACS as a dashboard (plugin) repository.
+Skyscape Weather Cards: dashboard cards for the Időkép integration of Home Assistant ([HA-Idokep](https://github.com/FabianGabor/HA-Idokep)) and for other weather integrations, installed with HACS as a dashboard (plugin) repository.
 
 ## Layout
 
 - `src/`: plain ES modules without runtime dependencies. `card.js` is the base class, the other modules hold one card each, `index.js` registers them. `location.js` finds entities by device and `translation_key`, never by entity ID. The living sky of the panorama is in `sky.js` (when it runs), `sky-renderer.js` and `sky-shaders.js` (WebGL 2), `sky-scenes.js` (colors of every weather), `sky-lightning.js`, `sky-moon.js` (a map of the moon) and `sky-stars.js` (the real stars and where they are); `weather.js` has the drawings for forecasts and for devices without WebGL 2. In the shaders keep `precision highp int` and random numbers from integers: phones calculate wrongly without them. Texts are in `i18n.js`, in Hungarian and English with the same keys.
-- `dist/ha-idokep-hu-cards.js`: the build of `src/`, committed because HACS installs from it. Never edit it by hand. It has to stay a single file: HACS puts a version only in the URL of the main file and browsers cache `/hacsfiles/` for a month, so separate modules would stay old after an update.
+- `dist/ha-skyscape-cards.js`: the build of `src/`, committed because HACS installs from it. Never edit it by hand. It has to stay a single file: HACS puts a version only in the URL of the main file and browsers cache `/hacsfiles/` for a month, so separate modules would stay old after an update.
 - `tests/*.test.js`: Node's own runner on a small stand-in for the browser (`dom.js`), no network. `tests/browser/`: the bundle in Chromium, Firefox and WebKit, with layout and accessibility checks. `tests/home-assistant/`: the bundle in a real Home Assistant with a stand-in integration.
 - `docs/entitasok.md`: the entities and attributes that the cards need from the integration. Update it with the code.
 
@@ -15,8 +15,8 @@ Node.js 22.8+. `npm install`, then `npm run check` before every commit (format, 
 
 ## Rules
 
-- Never change a card type (`custom:idokep-…-card`) or the meaning of an option: existing dashboards depend on them.
-- The cards work with both domains of the integration, `idokep_hu` and `idokep` (`DOMAINS` in `location.js`). Older versions of the integration bring the same cards; whichever loads first stays, and loading both must not fail. The built-in ones usually win and know only `idokep`, so locations of `idokep_hu` need an old integration without cards, or none.
+- Never change a card type (`custom:skyscape-…-card`) or the meaning of an option: existing dashboards depend on them.
+- The cards work with both domains of the integration, `idokep_hu` and `idokep` (`DOMAINS` in `location.js`). The cards were called `custom:idokep-…-card` until the end of 2026: `index.js` still defines these names for old dashboards, but the card picker doesn't list them. Older versions of the integration bring cards with the old names too; whichever loads first stays, and loading both must not fail. The built-in ones usually win and know only `idokep`. The theme variables `idokep-…-color` stay valid too.
 - Cards with `anySource` (panorama, daily, locations) work with the `weather` entity of every integration, with standard fields only. The others need the sensors of Időkép and say so.
 - Missing entities must give a readable message or be left out; never show a guess, and never report "no alert" when it is unknown. Show the wording of Időkép unchanged; don't turn it into numbers.
 - Everything that goes into the markup passes `escapeHtml`.

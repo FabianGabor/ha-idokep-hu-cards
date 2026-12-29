@@ -1,6 +1,6 @@
 # Közreműködés
 
-Hibát és ötletet az [issue-k](https://github.com/FabianGabor/ha-idokep-hu-cards/issues) között jelezhetsz.
+Hibát és ötletet az [issue-k](https://github.com/FabianGabor/ha-skyscape-cards/issues) között jelezhetsz.
 
 ## Fejlesztés
 
@@ -22,9 +22,9 @@ npm run test:ha          # a kártyák valódi Home Assistantban (uv kell hozzá
 
 A Home Assistant verzióját a `HA_VERSION` változó adja meg, például `HA_VERSION=2026.10.0 npm run test:ha`. Nélküle a legújabb stabil verzió indul el, próbaadatokkal, a 8123-as porton.
 
-- A forrás a `src/` mappában van. A `dist/ha-idokep-hu-cards.js` ebből készül az `npm run build` paranccsal; kézzel ne szerkeszd, de a módosítással együtt commitold.
+- A forrás a `src/` mappában van. A `dist/ha-skyscape-cards.js` ebből készül az `npm run build` paranccsal; kézzel ne szerkeszd, de a módosítással együtt commitold.
 - Új működéshez teszt is kell, a szélső esetekre is. Ami a böngészőtől függ (fókusz, görgetés, méret, akadálymentesség), annak a `tests/browser/` mappában a helye, ami a Home Assistanttól (kártyaválasztó, szerkesztő), annak a `tests/home-assistant/` mappában.
-- A kinézet változását valódi Home Assistantban is nézd meg: világos és sötét módban, széles és keskeny kártyán. Ehhez másold a `dist/ha-idokep-hu-cards.js` fájlt a konfigurációs könyvtár `www` mappájába, és vedd fel erőforrásnak.
+- A kinézet változását valódi Home Assistantban is nézd meg: világos és sötét módban, széles és keskeny kártyán. Ehhez másold a `dist/ha-skyscape-cards.js` fájlt a konfigurációs könyvtár `www` mappájába, és vedd fel erőforrásnak.
 - Ha a kártyák új entitást vagy attribútumot használnak, írd be a [docs/entitasok.md](docs/entitasok.md) fájlba.
 
 ## Pull requestek

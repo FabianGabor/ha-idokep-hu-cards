@@ -371,7 +371,9 @@ test("theme variables change the colors", async ({ page }) => {
   await show(page, "daily");
   const bar = page.locator(".rain i").first();
   await expect(bar).toHaveCSS("background-color", "rgb(61, 143, 201)");
-  await page.evaluate(() => document.body.style.setProperty("--idokep-rain-color", "rgb(1, 2, 3)"));
+  await page.evaluate(() =>
+    document.body.style.setProperty("--skyscape-rain-color", "rgb(1, 2, 3)"),
+  );
   await expect(bar).toHaveCSS("background-color", "rgb(1, 2, 3)");
 });
 

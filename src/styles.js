@@ -1,16 +1,17 @@
-/** Styles shared by the cards. The colors follow the theme of Home Assistant. */
+/** Styles shared by the cards. The colors follow the theme of Home Assistant.
+ * Themes can still have the variables from before the cards were renamed. */
 
 export const BASE_STYLES = `
 :host {
   display: block;
   height: 100%;
-  --ground: var(--idokep-ground-color, var(--card-background-color, #fff));
+  --ground: var(--skyscape-ground-color, var(--idokep-ground-color, var(--card-background-color, #fff)));
   --ink: var(--primary-text-color, #212121);
   --soft: var(--secondary-text-color, #727272);
   --line: var(--divider-color, #e0e0e0);
-  --rain: var(--idokep-rain-color, #3d8fc9);
-  --accent: var(--idokep-accent-color, #3a8fa8);
-  --flag: var(--idokep-phenomenon-color, #d9752b);
+  --rain: var(--skyscape-rain-color, var(--idokep-rain-color, #3d8fc9));
+  --accent: var(--skyscape-accent-color, var(--idokep-accent-color, #3a8fa8));
+  --flag: var(--skyscape-phenomenon-color, var(--idokep-phenomenon-color, #d9752b));
 }
 ha-card {
   position: relative;

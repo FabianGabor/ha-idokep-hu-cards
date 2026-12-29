@@ -10,7 +10,7 @@
 import {
   checkWholeNumber,
   configForm,
-  IdokepCard,
+  SkyscapeCard,
   WEATHER_FIELD,
   wholeNumberField,
 } from "./card.js";
@@ -204,7 +204,10 @@ class Timeline {
 class HourTimeline extends Timeline {
   constructor(hours, nowWidth) {
     const times = hours.map((hour) => Date.parse(hour.datetime));
-    super(hours, HOUR_WIDTH * ((times[1] - times[0]) / HOUR), nowWidth);
+    // The usual step, because some hours can be missing.
+    const steps = times.slice(1).map((time, index) => time - times[index]);
+    const step = steps.sort((one, other) => one - other)[Math.floor(steps.length / 2)];
+    super(hours, HOUR_WIDTH * (step / HOUR), nowWidth);
     this.times = times;
     this.start = this.timeAt(-0.5);
     this.end = this.timeAt(this.count - 0.5);
@@ -513,7 +516,7 @@ function twilight(timeline, sun) {
     .join("");
 }
 
-/** Columns that the text next to the line of the sunset needs in one line and in two. */
+/** Hour-wide columns that the text next to the line of the sunset needs in one line and in two. */
 const SUN_LABEL_COLUMNS = 4.5;
 const NARROW_SUN_LABEL_COLUMNS = 2.8;
 
@@ -526,7 +529,9 @@ function sunLabels(location, timeline, sun) {
     .filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR)
     .map(([key, time]) => {
       // The text must not reach over the edge of the card or the current weather.
-      const [left, right] = [time - timeline.start, timeline.end - time].map((room) => room / HOUR);
+      const width = timeline.columnWidth / HOUR_WIDTH;
+      const left = (timeline.indexOf(time) + 0.5) * width;
+      const right = timeline.count * width - left;
       const room = right >= SUN_LABEL_COLUMNS ? right : Math.max(left, right);
       if (room < NARROW_SUN_LABEL_COLUMNS) return "";
       const side = room === right ? "" : " before";
@@ -654,10 +659,14 @@ function column(timeline, index, { height, labelled, temperature, heading, detai
 <div class="axis">${axis}</div></div>`;
 }
 
-/** The precipitation bars of hours: the chance, or the amount if the source has no chance. */
+/**
+ * The precipitation bars of hours: the chance, or the amount if the source has no chance.
+ * An amount that would be written as zero has no bar.
+ */
 function rainOf(location, hours, config) {
   const byChance = hours.some((hour) => isNumber(hour.precipitation_probability));
   const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
+  const digits = unit === "in" ? 2 : 1;
   const wettest = Math.max(
     MIN_PRECIPITATION_SCALE[unit] ?? MIN_PRECIPITATION_SCALE.mm,
     ...hours.map((hour) => hour.precipitation ?? 0),
@@ -666,14 +675,14 @@ function rainOf(location, hours, config) {
   const ratio = ({ precipitation_probability: chance, precipitation: amount }) => {
     if (config.hide_precipitation) return 0;
     if (byChance) return chance >= 5 ? chance / 100 : 0;
-    return amount > 0 ? amount / wettest : 0;
+    return Number(amount?.toFixed(digits)) > 0 ? amount / wettest : 0;
   };
   return {
     ratio,
     label: (hour) =>
       byChance
         ? `${hour.precipitation_probability}%`
-        : location.number(hour.precipitation, { maximumFractionDigits: unit === "in" ? 2 : 1 }),
+        : location.number(hour.precipitation, { maximumFractionDigits: digits }),
     /** The unit has to be written out if the bars are amounts. */
     unit: !byChance && hours.some((hour) => ratio(hour) > 0) ? unit : null,
   };
@@ -955,7 +964,9 @@ function comingHours(forecast, count, now) {
     if (time - last >= HOUR) kept.push({ hour, time });
   }
   const coming = kept.filter(({ time }, index) => (kept[index + 1]?.time ?? time + HOUR) > now);
-  return coming.filter(({ time }) => time < coming[0].time + count * HOUR).map(({ hour }) => hour);
+  return coming
+    .filter(({ time }, index) => index < 2 || time < coming[0].time + count * HOUR)
+    .map(({ hour }) => hour);
 }
 
 const skyTime = (now) => Math.floor(now / SKY_STEP) * SKY_STEP;
@@ -1087,7 +1098,7 @@ const switches = (name, options, fields = []) => ({
   schema: [...fields, ...options.map((option) => ({ name: option, selector: { boolean: {} } }))],
 });
 
-export class IdokepPanoramaCard extends IdokepCard {
+export class SkyscapePanoramaCard extends SkyscapeCard {
   /** @type {ReturnType<typeof setInterval> | undefined} */
   _clock;
   /** @type {LivingSky | undefined} */

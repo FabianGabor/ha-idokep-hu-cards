@@ -1,4 +1,4 @@
-/*! Időkép kártyák 0.0.0 | MIT | https://github.com/FabianGabor/ha-idokep-hu-cards */
+/*! Skyscape Weather Cards 0.0.0 | MIT | https://github.com/FabianGabor/ha-skyscape-cards */
 
 // src/html.js
 var ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -41,21 +41,21 @@ function colorsAt(stops, position) {
 
 // src/i18n.js
 var HU = {
-  "panorama.name": "Időkép panoráma",
+  "panorama.name": "Skyscape panoráma",
   "panorama.description": "A következő órák vagy napok egyetlen égbolt-panorámán: hőmérséklet, felhőzet, csapadék, szél, napkelte és napnyugta.",
-  "daily.name": "Időkép napi előrejelzés",
+  "daily.name": "Skyscape napi előrejelzés",
   "daily.description": "Legfeljebb 30 nap hőmérséklete, csapadéka és időjárási jelenségei.",
   "daily.title": "A következő {count} nap",
-  "summary.name": "Időkép mai áttekintés",
+  "summary.name": "Skyscape mai áttekintés",
   "summary.description": "Várható csapadék, időjárási jelenségek, a legközelebbi észlelés és a vihar esélye.",
   "summary.title": "Mai áttekintés",
-  "alerts.name": "Időkép riasztások",
+  "alerts.name": "Skyscape riasztások",
   "alerts.description": "Sárga, narancs és piros figyelmeztetések, valamint a riasztások típusonként.",
   "alerts.title": "Riasztások",
-  "stations.name": "Időkép időjárás-állomások",
+  "stations.name": "Skyscape időjárás-állomások",
   "stations.description": "Az Időkép-állomások mérései iránytűvel.",
   "stations.title": "Időjárás-állomások mérései",
-  "locations.name": "Időkép helyszínek",
+  "locations.name": "Skyscape helyszínek",
   "locations.description": "Több település időjárása egymás mellett.",
   "locations.title": "Több helyszín egyszerre",
   "form.entity": "Helyszín",
@@ -205,21 +205,21 @@ var HU = {
   "compass.w": "Ny"
 };
 var EN = {
-  "panorama.name": "Időkép panorama",
+  "panorama.name": "Skyscape panorama",
   "panorama.description": "The next hours or days as one panorama of the sky: temperature, clouds, precipitation, wind, sunrise and sunset.",
-  "daily.name": "Időkép daily forecast",
+  "daily.name": "Skyscape daily forecast",
   "daily.description": "Temperature, precipitation and weather phenomena for up to 30 days.",
   "daily.title": "The next {count} days",
-  "summary.name": "Időkép today",
+  "summary.name": "Skyscape today",
   "summary.description": "Expected precipitation, weather phenomena, the nearest observation and the chance of a storm.",
   "summary.title": "Today",
-  "alerts.name": "Időkép alerts",
+  "alerts.name": "Skyscape alerts",
   "alerts.description": "Yellow, orange and red alerts, and the level of each type.",
   "alerts.title": "Alerts",
-  "stations.name": "Időkép weather stations",
+  "stations.name": "Skyscape weather stations",
   "stations.description": "Measurements of Időkép stations with a compass.",
   "stations.title": "Weather station measurements",
-  "locations.name": "Időkép locations",
+  "locations.name": "Skyscape locations",
   "locations.description": "The weather of several places side by side.",
   "locations.title": "Several locations at once",
   "form.entity": "Location",
@@ -642,13 +642,13 @@ var BASE_STYLES = `
 :host {
   display: block;
   height: 100%;
-  --ground: var(--idokep-ground-color, var(--card-background-color, #fff));
+  --ground: var(--skyscape-ground-color, var(--idokep-ground-color, var(--card-background-color, #fff)));
   --ink: var(--primary-text-color, #212121);
   --soft: var(--secondary-text-color, #727272);
   --line: var(--divider-color, #e0e0e0);
-  --rain: var(--idokep-rain-color, #3d8fc9);
-  --accent: var(--idokep-accent-color, #3a8fa8);
-  --flag: var(--idokep-phenomenon-color, #d9752b);
+  --rain: var(--skyscape-rain-color, var(--idokep-rain-color, #3d8fc9));
+  --accent: var(--skyscape-accent-color, var(--idokep-accent-color, #3a8fa8));
+  --flag: var(--skyscape-phenomenon-color, var(--idokep-phenomenon-color, #d9752b));
 }
 ha-card {
   position: relative;
@@ -716,7 +716,7 @@ async function end(stop) {
   } catch {
   }
 }
-var IdokepCard = class extends HTMLElement {
+var SkyscapeCard = class extends HTMLElement {
   /** Key of the card in the translations. */
   static key = "";
   static styles = "";
@@ -750,7 +750,7 @@ var IdokepCard = class extends HTMLElement {
   /** The class of the card, for its static properties. */
   get _class() {
     return (
-      /** @type {typeof IdokepCard} */
+      /** @type {typeof SkyscapeCard} */
       this.constructor
     );
   }
@@ -884,7 +884,8 @@ var IdokepCard = class extends HTMLElement {
   _html() {
     const missing = this.weatherEntities().filter((id) => !this._hass.states[id]);
     const texts = missing.length && !this._class.anySource && !hasIdokep(this._hass) ? [this.location.t("error.no_integration")] : missing.map((entity) => this.location.t("error.not_found", { entity }));
-    if (!missing.length && !this._class.anySource && !this.location.isIdokep) {
+    const { entities } = this._hass;
+    if (entities && !missing.length && !this._class.anySource && !this.location.isIdokep) {
       return this._warning(this.location.t("error.only_idokep"));
     }
     const nothingLeft = missing.length === this.weatherEntities().length;
@@ -1012,7 +1013,7 @@ function renderAlerts(location, config) {
   const content = group(levels, config.hide_levels, "levels") + group(types, config.hide_types, "types");
   return content || `<div class="empty">${escapeHtml(summary(location, levels, types))}</div>`;
 }
-var IdokepAlertsCard = class extends IdokepCard {
+var SkyscapeAlertsCard = class extends SkyscapeCard {
   static key = "alerts";
   static cardSize = 5;
   static getConfigForm() {
@@ -1138,7 +1139,7 @@ ${hideRain ? "" : `<div class="rain">${rain ? `<i style="height:${(rain / wettes
   return `${legend.length ? `<div class="legend">${legend.join("")}</div>` : ""}
 <div class="scroll" tabindex="0"><ol class="days" style="--days:${days.length}">${days.map(column2).join("")}</ol></div>`;
 }
-var IdokepDailyCard = class extends IdokepCard {
+var SkyscapeDailyCard = class extends SkyscapeCard {
   static key = "daily";
   static anySource = true;
   static forecasts = ["daily"];
@@ -1207,7 +1208,7 @@ function renderPlace(location) {
 <b>${isNumber(temperature) ? degrees(temperature) : "–"}</b>
 <div><strong>${escapeHtml(location.name)}</strong><span${alert?.active ? ` class="alert ${alert.level ?? ""}"` : ""}>${escapeHtml(text)}</span>${measured === null ? "" : `<span>${escapeHtml(location.t("station.at", { value: measured }))}</span>`}</div></div>`;
 }
-var IdokepLocationsCard = class extends IdokepCard {
+var SkyscapeLocationsCard = class extends SkyscapeCard {
   static key = "locations";
   static anySource = true;
   static cardSize = 3;
@@ -3155,7 +3156,9 @@ var Timeline = class {
 var HourTimeline = class extends Timeline {
   constructor(hours, nowWidth) {
     const times = hours.map((hour) => Date.parse(hour.datetime));
-    super(hours, HOUR_WIDTH * ((times[1] - times[0]) / HOUR), nowWidth);
+    const steps = times.slice(1).map((time, index) => time - times[index]);
+    const step = steps.sort((one, other) => one - other)[Math.floor(steps.length / 2)];
+    super(hours, HOUR_WIDTH * (step / HOUR), nowWidth);
     this.times = times;
     this.start = this.timeAt(-0.5);
     this.end = this.timeAt(this.count - 0.5);
@@ -3406,7 +3409,9 @@ function sunLabels(location, timeline, sun) {
     ["sunrise", sun.rise],
     ["sunset", sun.set]
   ].filter(([, time]) => time > timeline.start + HOUR && time < timeline.end - HOUR).map(([key, time]) => {
-    const [left, right] = [time - timeline.start, timeline.end - time].map((room2) => room2 / HOUR);
+    const width = timeline.columnWidth / HOUR_WIDTH;
+    const left = (timeline.indexOf(time) + 0.5) * width;
+    const right = timeline.count * width - left;
     const room = right >= SUN_LABEL_COLUMNS ? right : Math.max(left, right);
     if (room < NARROW_SUN_LABEL_COLUMNS) return "";
     const side = room === right ? "" : " before";
@@ -3496,6 +3501,7 @@ function column(timeline, index, { height, labelled, temperature, heading, detai
 function rainOf(location, hours, config) {
   const byChance = hours.some((hour) => isNumber(hour.precipitation_probability));
   const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
+  const digits = unit === "in" ? 2 : 1;
   const wettest = Math.max(
     MIN_PRECIPITATION_SCALE[unit] ?? MIN_PRECIPITATION_SCALE.mm,
     ...hours.map((hour) => hour.precipitation ?? 0)
@@ -3503,11 +3509,11 @@ function rainOf(location, hours, config) {
   const ratio = ({ precipitation_probability: chance, precipitation: amount }) => {
     if (config.hide_precipitation) return 0;
     if (byChance) return chance >= 5 ? chance / 100 : 0;
-    return amount > 0 ? amount / wettest : 0;
+    return Number(amount?.toFixed(digits)) > 0 ? amount / wettest : 0;
   };
   return {
     ratio,
-    label: (hour) => byChance ? `${hour.precipitation_probability}%` : location.number(hour.precipitation, { maximumFractionDigits: unit === "in" ? 2 : 1 }),
+    label: (hour) => byChance ? `${hour.precipitation_probability}%` : location.number(hour.precipitation, { maximumFractionDigits: digits }),
     /** The unit has to be written out if the bars are amounts. */
     unit: !byChance && hours.some((hour) => ratio(hour) > 0) ? unit : null
   };
@@ -3685,7 +3691,7 @@ function comingHours(forecast, count, now) {
     if (time - last >= HOUR) kept.push({ hour, time });
   }
   const coming = kept.filter(({ time }, index) => (kept[index + 1]?.time ?? time + HOUR) > now);
-  return coming.filter(({ time }) => time < coming[0].time + count * HOUR).map(({ hour }) => hour);
+  return coming.filter(({ time }, index) => index < 2 || time < coming[0].time + count * HOUR).map(({ hour }) => hour);
 }
 var skyTime = (now) => Math.floor(now / SKY_STEP) * SKY_STEP;
 function presentSky(location, now) {
@@ -3776,7 +3782,7 @@ var switches = (name, options, fields = []) => ({
   flatten: true,
   schema: [...fields, ...options.map((option) => ({ name: option, selector: { boolean: {} } }))]
 });
-var IdokepPanoramaCard = class extends IdokepCard {
+var SkyscapePanoramaCard = class extends SkyscapeCard {
   /** @type {ReturnType<typeof setInterval> | undefined} */
   _clock;
   /** @type {LivingSky | undefined} */
@@ -4130,7 +4136,7 @@ function renderStations(location, config, now = Date.now()) {
 <div class="wind">${compass(location, entityOf("wind_bearing"))}<div>${measure("wind_speed")}${measure("wind_gust")}</div></div>
 <div>${measure("precipitation_intensity")}${measure("precipitation_24h")}</div></div>${list}`;
 }
-var IdokepStationsCard = class extends IdokepCard {
+var SkyscapeStationsCard = class extends SkyscapeCard {
   static key = "stations";
   static cardSize = 5;
   static getStubConfig(hass) {
@@ -4243,7 +4249,7 @@ function renderSummary(location, config) {
   });
   return `<div class="facts">${items.join("")}</div>`;
 }
-var IdokepSummaryCard = class extends IdokepCard {
+var SkyscapeSummaryCard = class extends SkyscapeCard {
   static key = "summary";
   static cardSize = 3;
   static getStubConfig(hass) {
@@ -4285,7 +4291,7 @@ var IdokepSummaryCard = class extends IdokepCard {
 };
 
 // src/index.js
-var DOCUMENTATION = "https://github.com/FabianGabor/ha-idokep-hu-cards#kártyák";
+var DOCUMENTATION = "https://github.com/FabianGabor/ha-skyscape-cards#kártyák";
 var isWeather2 = (entry) => entry.entity_id.startsWith("weather.");
 var hasKey = (pattern) => (entry) => pattern.test(entry.translation_key ?? "");
 var isForecast = hasKey(/^(short_forecast|(next_)?phenomenon.*)$/);
@@ -4304,16 +4310,19 @@ function stationConfig(hass, entry, entity) {
   return hasKey(/^measured_/)(entry) ? { entity } : null;
 }
 var CARDS = [
-  [IdokepPanoramaCard, panoramaConfig],
-  [IdokepDailyCard, dailyConfig],
-  [IdokepSummaryCard, locationOf((entry) => isWeather2(entry) || isSummary(entry))],
-  [IdokepAlertsCard, locationOf(hasKey(/^(alert_.*|weather_alert)$/))],
-  [IdokepStationsCard, stationConfig],
-  [IdokepLocationsCard, () => null]
+  [SkyscapePanoramaCard, panoramaConfig],
+  [SkyscapeDailyCard, dailyConfig],
+  [SkyscapeSummaryCard, locationOf((entry) => isWeather2(entry) || isSummary(entry))],
+  [SkyscapeAlertsCard, locationOf(hasKey(/^(alert_.*|weather_alert)$/))],
+  [SkyscapeStationsCard, stationConfig],
+  [SkyscapeLocationsCard, () => null]
 ];
 globalThis.customCards ??= [];
 for (const [card, suggest] of CARDS) {
-  const type2 = `idokep-${card.key}-card`;
+  const type2 = `skyscape-${card.key}-card`;
+  const oldType = `idokep-${card.key}-card`;
+  if (!customElements.get(oldType)) customElements.define(oldType, class extends card {
+  });
   if (customElements.get(type2)) continue;
   customElements.define(type2, card);
   globalThis.customCards.push({

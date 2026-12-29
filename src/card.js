@@ -72,7 +72,7 @@ async function end(stop) {
   }
 }
 
-export class IdokepCard extends HTMLElement {
+export class SkyscapeCard extends HTMLElement {
   /** Key of the card in the translations. */
   static key = "";
   static styles = "";
@@ -105,7 +105,7 @@ export class IdokepCard extends HTMLElement {
 
   /** The class of the card, for its static properties. */
   get _class() {
-    return /** @type {typeof IdokepCard} */ (this.constructor);
+    return /** @type {typeof SkyscapeCard} */ (this.constructor);
   }
 
   /** The content of the card, as HTML. */
@@ -266,7 +266,9 @@ export class IdokepCard extends HTMLElement {
       missing.length && !this._class.anySource && !hasIdokep(this._hass)
         ? [this.location.t("error.no_integration")]
         : missing.map((entity) => this.location.t("error.not_found", { entity }));
-    if (!missing.length && !this._class.anySource && !this.location.isIdokep) {
+    // Before the registry arrives nobody knows whose entity it is.
+    const { entities } = this._hass;
+    if (entities && !missing.length && !this._class.anySource && !this.location.isIdokep) {
       return this._warning(this.location.t("error.only_idokep"));
     }
     const nothingLeft = missing.length === this.weatherEntities().length;

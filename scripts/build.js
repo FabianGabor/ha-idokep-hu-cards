@@ -12,7 +12,7 @@ import { build } from "esbuild";
 
 const path = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 
-export const OUTPUT = path("dist/ha-idokep-hu-cards.js");
+export const OUTPUT = path("dist/ha-skyscape-cards.js");
 
 export async function bundle(options = {}) {
   const { version } = JSON.parse(await readFile(path("package.json"), "utf8"));
@@ -26,7 +26,7 @@ export async function bundle(options = {}) {
     charset: "utf8",
     legalComments: "none",
     banner: {
-      js: `/*! Időkép kártyák ${version} | MIT | https://github.com/FabianGabor/ha-idokep-hu-cards */`,
+      js: `/*! Skyscape Weather Cards ${version} | MIT | https://github.com/FabianGabor/ha-skyscape-cards */`,
     },
     ...options,
   });

@@ -11,7 +11,7 @@ frontend:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /local/ha-idokep-hu-cards.js
+    - url: /local/ha-skyscape-cards.js
       type: module
 idokep_hu:
 sun:
