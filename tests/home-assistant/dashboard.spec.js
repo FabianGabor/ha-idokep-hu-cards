@@ -163,10 +163,11 @@ test("the present sky fills a low section and can be set in the editor", async (
     .first()
     .click({ position: { x: 150, y: 90 } });
   const dialog = page.locator("hui-dialog-edit-card");
-  await expect(dialog.getByText("Csak a mostani ég")).toBeVisible();
+  await expect(dialog.getByText("Csak a mostani ég", { exact: true })).toBeVisible();
   await expect(dialog.locator(".hour")).toHaveCount(0);
   await dialog.getByText("Megjelenés", { exact: true }).click();
   await expect(dialog.getByText("Legkisebb magasság (px)")).toBeVisible();
+  await expect(dialog.getByText("Felhők mozgása").first()).toBeVisible();
   await expect(dialog.locator("a.source")).toHaveCount(1);
   await dialog
     .locator("ha-formfield, ha-selector-boolean", { hasText: "Időkép-link elrejtése" })
