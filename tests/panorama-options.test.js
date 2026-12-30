@@ -127,6 +127,7 @@ const PARTS = {
   hide_sun: ['class="sun-label', null],
   hide_day_names: ['class="day"', null],
   hide_times: ['class="time"', 'class="date'],
+  hide_row_names: ['class="row-name', 'class="row-name'],
 };
 // A sunset inside the forecast.
 const SUNSET = withState(createHass(), "sensor.a2", "2026-12-19T14:55:00Z");
@@ -159,6 +160,8 @@ for (const [option, parts] of Object.entries(PARTS)) {
       assert.ok(full.includes(parts[index]));
       assert.ok(!html.includes(parts[index]));
       for (const [other, otherParts] of Object.entries(PARTS)) {
+        // The only named row of the hours is the wind.
+        if (option === "hide_wind" && other === "hide_row_names") continue;
         if (other !== option && otherParts[index])
           assert.ok(html.includes(otherParts[index]), other);
       }
@@ -197,6 +200,28 @@ test("without the current weather the card says why there is no forecast", () =>
     assert.match(show(type, {}), /Az előrejelzés betöltése/);
     assert.match(show(type, { [type]: [] }), /most nem elérhető/);
   }
+});
+
+test("without texts on the left the forecast starts at the edge", () => {
+  const names = ["name", "current_temperature", "condition", "short_forecast", "alert"];
+  const noCurrent = Object.fromEntries(names.map((name) => [`hide_${name}`, true]));
+  const left = (html) => Number(html.match(/class="hours[^"]*" style="left:([\d.]+)%/)[1]);
+  const line = (html) => Number(html.match(/class="ridge" d="M([\d.]+) /)[1]);
+  for (const type of ["hourly", "daily"]) {
+    const config = { forecast_type: type, hours: 12, days: 7 };
+    const full = render(config);
+    const named = render({ ...config, ...noCurrent });
+    const bare = render({ ...config, ...noCurrent, hide_row_names: true });
+    assert.ok(left(full) > left(named) && left(named) > left(bare));
+    assert.ok(left(bare) < 4, "no gap");
+    assert.ok(line(full) > left(full) * 10, "the line doesn't cross the current weather");
+    assert.equal(line(named), 0);
+    assert.equal(line(bare), 0);
+    // The names alone don't change anything next to the current weather.
+    assert.equal(left(render({ ...config, hide_row_names: true })), left(full));
+  }
+  // Without any named row the option is not needed.
+  assert.ok(left(render({ ...noCurrent, hours: 12, hide_wind: true })) < 4);
 });
 
 test("day names move down when there are no bars under them", () => {

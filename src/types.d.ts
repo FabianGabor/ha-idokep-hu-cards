@@ -75,6 +75,7 @@ export interface CardConfig {
   hide_sun?: boolean;
   hide_day_names?: boolean;
   hide_times?: boolean;
+  hide_row_names?: boolean;
   hide_land?: boolean;
   hide_background?: boolean;
   hide_source?: boolean;

@@ -92,6 +92,7 @@ var HU = {
   "form.hide_sun": "Napkelte és napnyugta elrejtése",
   "form.hide_day_names": "Napok nevének elrejtése",
   "form.hide_times": "Órák vagy dátumok elrejtése",
+  "form.hide_row_names": "Sorok feliratának elrejtése",
   "form.items": "Megjelenített adatok",
   "form.hide_levels": "Figyelmeztetési szintek elrejtése",
   "form.hide_types": "Riasztástípusok elrejtése",
@@ -112,6 +113,7 @@ var HU = {
   "helper.hide_temperature": "Csak óránkénti és napi előrejelzésnél",
   "helper.hide_precipitation": "Csak óránkénti és napi előrejelzésnél",
   "helper.hide_times": "Csak óránkénti és napi előrejelzésnél",
+  "helper.hide_row_names": "Csak óránkénti és napi előrejelzésnél",
   "helper.min_height": "Mindegyik módban. 0 esetén a kártya a rendelkezésre álló helyet tölti ki, üresen hagyva az alapértelmezett magasság marad",
   "helper.fade_start": "Mindegyik módban. Felülről mérve ettől a magasságtól halványul az ég; üresen 0, ha a vége meg van adva",
   "helper.fade_end": "Mindegyik módban. Felülről mérve innentől teljesen átlátszó az ég; üresen 100, ha a kezdete meg van adva",
@@ -256,6 +258,7 @@ var EN = {
   "form.hide_sun": "Hide sunrise and sunset",
   "form.hide_day_names": "Hide names of the days",
   "form.hide_times": "Hide hours or dates",
+  "form.hide_row_names": "Hide names of the rows",
   "form.items": "Displayed data",
   "form.hide_levels": "Hide alert levels",
   "form.hide_types": "Hide alert types",
@@ -276,6 +279,7 @@ var EN = {
   "helper.hide_temperature": "Only in the hourly and the daily forecast",
   "helper.hide_precipitation": "Only in the hourly and the daily forecast",
   "helper.hide_times": "Only in the hourly and the daily forecast",
+  "helper.hide_row_names": "Only in the hourly and the daily forecast",
   "helper.min_height": "In every mode. With 0 the card fills the space it is given; leave empty for the default height",
   "helper.fade_start": "In every mode. The sky starts to fade at this height, measured from the top; 0 if empty and the end is set",
   "helper.fade_end": "In every mode. The sky is transparent from this height, measured from the top; 100 if empty and the start is set",
@@ -3052,7 +3056,8 @@ var FORECAST_OPTIONS = [
   "hide_wind_description",
   "hide_sun",
   "hide_day_names",
-  "hide_times"
+  "hide_times",
+  "hide_row_names"
 ];
 var LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source", "hide_animation"];
 var MINUTE = 6e4;
@@ -3060,7 +3065,12 @@ var HOUR = 36e5;
 var DAY2 = 24 * HOUR;
 var HOURLY_OPTIONS = ["hide_wind", "hide_wind_description", "hide_sun", "hide_day_names"];
 var DAILY_OPTIONS = ["hide_icons"];
-var ANY_FORECAST_OPTIONS = ["hide_temperature", "hide_precipitation", "hide_times"];
+var ANY_FORECAST_OPTIONS = [
+  "hide_temperature",
+  "hide_precipitation",
+  "hide_times",
+  "hide_row_names"
+];
 var SKY_STEP = 5 * MINUTE;
 var ROW_HEIGHT = 56;
 var ROW_GAP = 8;
@@ -3071,6 +3081,7 @@ var HOUR_WIDTH = 27.5;
 var DAY_WIDTH = 46;
 var NOW_WIDTH = 247.5;
 var NO_NOW_WIDTH = { hourly: 82.5, daily: 130 };
+var EDGE_WIDTH = 12;
 var DAYLIGHT = 170;
 var SKY_COLORS = [
   [-170, "#0B1B3A", "#1B3A5C"],
@@ -3453,7 +3464,7 @@ function curve(points) {
   return path;
 }
 var landscape = (layers, line2 = "") => `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line2}</svg>`;
-function land(timeline, heights, showLand, showLine) {
+function land(timeline, heights, showLand, showLine, fromEdge) {
   const ridge = (layer) => heights.map((height, index) => [
     timeline.column(index + 0.5) * 10,
     MIDDLE + (height - MIDDLE) * (1 - layer * 0.22) + layer * 7
@@ -3468,7 +3479,7 @@ function land(timeline, heights, showLand, showLine) {
     return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
   });
   const top = ridge(0);
-  const line2 = showLine ? `<path class="ridge" d="${curve([...top, [1e3, top.at(-1)[1]]])}"/>` : "";
+  const line2 = showLine ? `<path class="ridge" d="${curve([...fromEdge ? [[0, top[0][1]]] : [], ...top, [1e3, top.at(-1)[1]]])}"/>` : "";
   return landscape(showLand ? layers : [], line2);
 }
 var flatLand = () => landscape(
@@ -3548,12 +3559,13 @@ function hourColumn(location, timeline, height, hour, index, config, rain) {
   });
 }
 var drawnItems = (location, items) => items.map((item) => ({ ...item, condition: location.drawn(item.condition) }));
-function hourly(location, hours, config, nowWidth, sun) {
-  const timeline = new HourTimeline(drawnItems(location, hours), nowWidth);
+function hourly(location, hours, config, roomFor, sun) {
   const rain = rainOf(location, hours, config);
   const heights = curveHeights(hours);
   const windUnit = location.attribute(location.weather, "wind_speed_unit") ?? "km/h";
   const hasWind = !config.hide_wind && hours.some((hour) => isNumber(hour.wind_speed));
+  const hasNames = !config.hide_row_names && Boolean(rain.unit || hasWind);
+  const timeline = new HourTimeline(drawnItems(location, hours), roomFor(hasNames));
   const timesHeight = config.hide_times ? 0 : 20;
   const axisHeight = timesHeight + (config.hide_wind ? 0 : 35);
   const hasWindText = !config.hide_wind_description && hours.some((hour) => hour.wind_description);
@@ -3565,14 +3577,13 @@ function hourly(location, hours, config, nowWidth, sun) {
     base,
     glow: twilight(timeline, sun),
     lights: sunAndMoon(timeline, sun),
-    overlay: (config.hide_sun ? "" : sunLabels(location, timeline, sun)) + (hasWindText ? `<div class="winds" style="bottom:${axisHeight + 16}px">${windTexts(timeline)}</div>` : "") + (rain.unit ? rowName(timeline, base, location.t("precipitation.unit", { unit: rain.unit }), " over") : "") + (hasWind ? rowName(timeline, timesHeight + 7, location.t("wind.unit", { unit: windUnit })) : "") + (config.hide_day_names ? "" : dayLabels(location, timeline, rain)),
+    overlay: (config.hide_sun ? "" : sunLabels(location, timeline, sun)) + (hasWindText ? `<div class="winds" style="bottom:${axisHeight + 16}px">${windTexts(timeline)}</div>` : "") + (hasNames && rain.unit ? rowName(timeline, base, location.t("precipitation.unit", { unit: rain.unit }), " over") : "") + (hasNames && hasWind ? rowName(timeline, timesHeight + 7, location.t("wind.unit", { unit: windUnit })) : "") + (config.hide_day_names ? "" : dayLabels(location, timeline, rain)),
     columns: hours.map(
       (hour, index) => hourColumn(location, timeline, heights[index], hour, index, config, rain)
     )
   };
 }
-function daily(location, days, config, nowWidth, now) {
-  const timeline = new DayTimeline(drawnItems(location, days), nowWidth, now);
+function daily(location, days, config, roomFor, now) {
   const heights = curveHeights(days).map((height) => height - 8);
   const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
   const wettest = Math.max(
@@ -3581,6 +3592,8 @@ function daily(location, days, config, nowWidth, now) {
   );
   const hasRain = !config.hide_precipitation && days.some((day) => day.precipitation > 0);
   const hasLow = !config.hide_temperature && days.some((day) => isNumber(day.templow));
+  const hasNames = !config.hide_row_names && (hasRain || hasLow);
+  const timeline = new DayTimeline(drawnItems(location, days), roomFor(hasNames), now);
   const datesHeight = config.hide_times ? 0 : 36;
   const lowHeight = hasLow ? 22 : 0;
   const base = datesHeight + lowHeight + (config.hide_icons ? 0 : 28) + 16;
@@ -3614,7 +3627,7 @@ function daily(location, days, config, nowWidth, now) {
     base,
     glow: "",
     lights: { html: "", moons: [] },
-    overlay: (hasRain ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over") : "") + (hasLow ? rowName(timeline, datesHeight + 9, location.t("temperature.low")) : ""),
+    overlay: (hasNames && hasRain ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over") : "") + (hasNames && hasLow ? rowName(timeline, datesHeight + 9, location.t("temperature.low")) : ""),
     columns
   };
 }
@@ -3762,8 +3775,12 @@ function renderPanorama(location, forecasts, config, now = Date.now(), living = 
     return `<div class="panorama waiting${landClass(config)}"><div class="sky"${fadeStyle(config)}></div>${text}</div>`;
   }
   const sun = sunOf(location, now);
-  const nowWidth = CURRENT_OPTIONS.every((name) => config[name]) ? NO_NOW_WIDTH[forecastType(config)] : NOW_WIDTH;
-  const { timeline, heights, base, glow, lights, overlay, columns } = isDaily ? daily(location, days, config, nowWidth, now) : hourly(location, hours, config, nowWidth, sun);
+  const noCurrent = CURRENT_OPTIONS.every((name) => config[name]);
+  const roomFor = (hasNames) => {
+    if (!noCurrent) return NOW_WIDTH;
+    return hasNames ? NO_NOW_WIDTH[forecastType(config)] : EDGE_WIDTH;
+  };
+  const { timeline, heights, base, glow, lights, overlay, columns } = isDaily ? daily(location, days, config, roomFor, now) : hourly(location, hours, config, roomFor, sun);
   const random = randomNumbers();
   const condition = location.drawn(location.state(location.weather));
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
@@ -3771,7 +3788,7 @@ function renderPanorama(location, forecasts, config, now = Date.now(), living = 
   return `<div class="scroll"><div class="panorama${landClass(config)}" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
 <div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random, lights.moons)}${lights.html}
 ${weatherLayers(timeline, sun, condition, gusts(64, 9, random))}${snowflakes(timeline, random)}${hailstones(timeline, condition, random)}${lightning(timeline, random)}</div>
-${land(timeline, heights, !config.hide_land, showLine)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
+${land(timeline, heights, !config.hide_land, showLine, noCurrent)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
 ${current}</div></div>`;
 }
