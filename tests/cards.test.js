@@ -750,6 +750,21 @@ test("several locations show their alert or their weather", () => {
   assert.match(html, /class="alert orange">Narancs figyelmeztetés/);
 });
 
+test("a partly cloudy place has a moon when the integration says it is night", () => {
+  const config = { entities: [WEATHER] };
+  const iconOf = (card) => markup(card).match(/icon="mdi:([\w-]+)"/)[1];
+  const state = (value, icon) => withState(createHass(), WEATHER, value, { icon });
+  const card = create("skyscape-locations-card", config, state("partlycloudy"));
+  assert.equal(iconOf(card), "weather-partly-cloudy");
+  card.hass = state("partlycloudy", "mdi:weather-night-partly-cloudy");
+  assert.equal(iconOf(card), "weather-night-partly-cloudy");
+  card.hass = state("clear-night");
+  assert.equal(iconOf(card), "weather-night");
+  // Any other icon is not about the night.
+  card.hass = state("partlycloudy", "mdi:home");
+  assert.equal(iconOf(card), "weather-partly-cloudy");
+});
+
 test("a click, Enter and Space open the details, other keys do nothing", () => {
   const card = create("skyscape-summary-card", { entity: WEATHER });
   const opened = [];
