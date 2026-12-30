@@ -1,4 +1,4 @@
-/*! Skyscape Weather Cards 0.0.0 | MIT | https://github.com/FabianGabor/ha-skyscape-cards */
+/*! Skyscape Weather Cards 2026.12.2-beta.2 | MIT | https://github.com/FabianGabor/ha-skyscape-cards */
 
 // src/html.js
 var ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
