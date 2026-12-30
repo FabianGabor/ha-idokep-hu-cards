@@ -25,6 +25,7 @@ A panoráma, a napi előrejelzés és a helyszínek kártya bármelyik `weather`
 | Adat | Kártya |
 |---|---|
 | állapot, `temperature` | panoráma, helyszínek |
+| `icon`: `mdi:weather-night-partly-cloudy`, ha éjszaka részben felhős az ég | helyszínek |
 | `precipitation` (mai csapadék, mindig mm) | mai áttekintés |
 | `temperature_unit`, `precipitation_unit` | napi előrejelzés, az utóbbi a panorámán is |
 | `wind_speed_unit`, `precipitation_unit` | panoráma |
