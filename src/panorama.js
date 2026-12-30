@@ -2,7 +2,8 @@
  * Card that shows the next hours or days as one panorama of the sky.
  *
  * Every hour or day is a column of the same width. The space on the left is empty: the
- * current weather is written over it. The land is the temperature curve.
+ * current weather is written over it. When all of that is hidden, only the names of the rows
+ * need room there, if there are any. The land is the temperature curve.
  *
  * It can also show only the present sky, for example as the background of other cards.
  */
@@ -67,6 +68,7 @@ const FORECAST_OPTIONS = [
   "hide_sun",
   "hide_day_names",
   "hide_times",
+  "hide_row_names",
 ];
 /** Options for the look of the card, with every kind of forecast. */
 const LOOK_OPTIONS = ["hide_land", "hide_background", "hide_source", "hide_animation"];
@@ -77,7 +79,12 @@ const DAY = 24 * HOUR;
 const HOURLY_OPTIONS = ["hide_wind", "hide_wind_description", "hide_sun", "hide_day_names"];
 const DAILY_OPTIONS = ["hide_icons"];
 /** Those that every forecast has, but not the present sky. */
-const ANY_FORECAST_OPTIONS = ["hide_temperature", "hide_precipitation", "hide_times"];
+const ANY_FORECAST_OPTIONS = [
+  "hide_temperature",
+  "hide_precipitation",
+  "hide_times",
+  "hide_row_names",
+];
 /** The present sky changes in steps of this length, so other updates leave it alone. */
 const SKY_STEP = 5 * MINUTE;
 /** The least height of a section's row and the gap between two, in pixels. */
@@ -95,6 +102,8 @@ const DAY_WIDTH = 46;
 const NOW_WIDTH = 247.5;
 /** Room for the names of the rows when the whole current weather is hidden. */
 const NO_NOW_WIDTH = { hourly: 82.5, daily: 130 };
+/** Without them too, just enough that the texts of the first column are not cut. */
+const EDGE_WIDTH = 12;
 /** Minutes since sunrise from which the sky has the colors of the day. */
 const DAYLIGHT = 170;
 
@@ -172,6 +181,8 @@ class Timeline {
     this.count = items.length;
     this.columnWidth = columnWidth;
     this.now = nowWidth / columnWidth;
+    /** Without the current weather the space on the left belongs to the first column. */
+    this.hasCurrent = nowWidth === NOW_WIDTH;
     this.columns = this.count + this.now;
   }
 
@@ -187,7 +198,8 @@ class Timeline {
 
   /** Index of the column at a position, negative over the current weather. */
   indexAt(position) {
-    return Math.floor(this.offset(position));
+    const index = Math.floor(this.offset(position));
+    return this.hasCurrent ? index : Math.max(0, index);
   }
 
   /** How much of the sky the clouds cover at a position. */
@@ -250,6 +262,7 @@ class DayTimeline extends Timeline {
   }
 
   sunMinutes(position, sun) {
+    if (!this.hasCurrent) return DAYLIGHT;
     const now = Math.min(DAYLIGHT, sun.minutes(this.time));
     return now + (DAYLIGHT - now) * clamp(this.offset(position) + 1, 0, 1);
   }
@@ -328,7 +341,7 @@ const SEVERE_LAYERS = ["storm", "dust", "gusts", "rainfall downpour"];
 function weatherLayer(timeline, current, className, weight, content = "<i></i>") {
   const weights = timeline.items.map((item) => weight(item.condition));
   const at = (index) => weights[clamp(index, 0, weights.length - 1)];
-  const now = weight(current);
+  const now = timeline.hasCurrent ? weight(current) : weights[0];
   if (!now && !weights.some(Boolean)) return "";
   const stops = weights.map((_, i) => {
     // The weather changes slowly between hours, but every day has its own.
@@ -593,19 +606,24 @@ function land(timeline, heights, showLand, showLine) {
       timeline.column(index + 0.5) * 10,
       MIDDLE + (height - MIDDLE) * (1 - layer * 0.22) + layer * 7,
     ]);
+  // The land goes on under the current weather, or up to the left edge like the curve.
+  const start = (points, layer) => {
+    if (!timeline.hasCurrent) return [[0, points[0][1]]];
+    const plain = Math.max(70 + layer * 6, points[0][1] + 2);
+    return [
+      [0, 72 + layer * 6],
+      [(timeline.now / timeline.columns) * 500, plain],
+    ];
+  };
+  const end = (points) => [1000, points.at(-1)[1]];
   const layers = [0, 1, 2, 3].map((layer) => {
     const points = ridge(layer);
-    // The land goes on under the current weather and to the right edge.
-    const plain = [
-      (timeline.now / timeline.columns) * 500,
-      Math.max(70 + layer * 6, points[0][1] + 2),
-    ];
-    const path = curve([[0, 72 + layer * 6], plain, ...points, [1000, points.at(-1)[1]]]);
+    const path = curve([...start(points, layer), ...points, end(points)]);
     return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
   });
   const top = ridge(0);
   const line = showLine
-    ? `<path class="ridge" d="${curve([...top, [1000, top.at(-1)[1]]])}"/>`
+    ? `<path class="ridge" d="${curve([...(timeline.hasCurrent ? [] : start(top, 0)), ...top, end(top)])}"/>`
     : "";
   return landscape(showLand ? layers : [], line);
 }
@@ -740,12 +758,13 @@ const drawnItems = (location, items) =>
   items.map((item) => ({ ...item, condition: location.drawn(item.condition) }));
 
 /** The parts of the panorama that only hours have. */
-function hourly(location, hours, config, nowWidth, sun) {
-  const timeline = new HourTimeline(drawnItems(location, hours), nowWidth);
+function hourly(location, hours, config, roomFor, sun) {
   const rain = rainOf(location, hours, config);
   const heights = curveHeights(hours);
   const windUnit = location.attribute(location.weather, "wind_speed_unit") ?? "km/h";
   const hasWind = !config.hide_wind && hours.some((hour) => isNumber(hour.wind_speed));
+  const hasNames = !config.hide_row_names && Boolean(rain.unit || hasWind);
+  const timeline = new HourTimeline(drawnItems(location, hours), roomFor(hasNames));
   const timesHeight = config.hide_times ? 0 : 20;
   const axisHeight = timesHeight + (config.hide_wind ? 0 : 35);
   const hasWindText = !config.hide_wind_description && hours.some((hour) => hour.wind_description);
@@ -762,10 +781,10 @@ function hourly(location, hours, config, nowWidth, sun) {
       (hasWindText
         ? `<div class="winds" style="bottom:${axisHeight + 16}px">${windTexts(timeline)}</div>`
         : "") +
-      (rain.unit
+      (hasNames && rain.unit
         ? rowName(timeline, base, location.t("precipitation.unit", { unit: rain.unit }), " over")
         : "") +
-      (hasWind
+      (hasNames && hasWind
         ? rowName(timeline, timesHeight + 7, location.t("wind.unit", { unit: windUnit }))
         : "") +
       (config.hide_day_names ? "" : dayLabels(location, timeline, rain)),
@@ -776,8 +795,7 @@ function hourly(location, hours, config, nowWidth, sun) {
 }
 
 /** The parts of the panorama that only days have. */
-function daily(location, days, config, nowWidth, now) {
-  const timeline = new DayTimeline(drawnItems(location, days), nowWidth, now);
+function daily(location, days, config, roomFor, now) {
   // Higher than the hours, because more rows and bars are under it.
   const heights = curveHeights(days).map((height) => height - 8);
   const unit = location.attribute(location.weather, "precipitation_unit") ?? "mm";
@@ -787,6 +805,8 @@ function daily(location, days, config, nowWidth, now) {
   );
   const hasRain = !config.hide_precipitation && days.some((day) => day.precipitation > 0);
   const hasLow = !config.hide_temperature && days.some((day) => isNumber(day.templow));
+  const hasNames = !config.hide_row_names && (hasRain || hasLow);
+  const timeline = new DayTimeline(drawnItems(location, days), roomFor(hasNames), now);
   const datesHeight = config.hide_times ? 0 : 36;
   const lowHeight = hasLow ? 22 : 0;
   const base = datesHeight + lowHeight + (config.hide_icons ? 0 : 28) + 16;
@@ -829,9 +849,10 @@ function daily(location, days, config, nowWidth, now) {
     glow: "",
     lights: { html: "", moons: [] },
     overlay:
-      (hasRain
+      (hasNames && hasRain
         ? rowName(timeline, base, location.t("precipitation.unit", { unit }), " over")
-        : "") + (hasLow ? rowName(timeline, datesHeight + 9, location.t("temperature.low")) : ""),
+        : "") +
+      (hasNames && hasLow ? rowName(timeline, datesHeight + 9, location.t("temperature.low")) : ""),
     columns,
   };
 }
@@ -1067,12 +1088,15 @@ export function renderPanorama(location, forecasts, config, now = Date.now(), li
     return `<div class="panorama waiting${landClass(config)}"><div class="sky"${fadeStyle(config)}></div>${text}</div>`;
   }
   const sun = sunOf(location, now);
-  const nowWidth = CURRENT_OPTIONS.every((name) => config[name])
-    ? NO_NOW_WIDTH[forecastType(config)]
-    : NOW_WIDTH;
+  const noCurrent = CURRENT_OPTIONS.every((name) => config[name]);
+  /** The space on the left; the names of the rows need some even without the current weather. */
+  const roomFor = (hasNames) => {
+    if (!noCurrent) return NOW_WIDTH;
+    return hasNames ? NO_NOW_WIDTH[forecastType(config)] : EDGE_WIDTH;
+  };
   const { timeline, heights, base, glow, lights, overlay, columns } = isDaily
-    ? daily(location, days, config, nowWidth, now)
-    : hourly(location, hours, config, nowWidth, sun);
+    ? daily(location, days, config, roomFor, now)
+    : hourly(location, hours, config, roomFor, sun);
   const random = randomNumbers();
   const condition = location.drawn(location.state(location.weather));
   const layer = (...args) => weatherLayer(timeline, condition, ...args);
