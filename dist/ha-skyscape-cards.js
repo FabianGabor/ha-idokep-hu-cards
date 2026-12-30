@@ -3147,6 +3147,7 @@ var Timeline = class {
     this.count = items.length;
     this.columnWidth = columnWidth;
     this.now = nowWidth / columnWidth;
+    this.hasCurrent = nowWidth === NOW_WIDTH;
     this.columns = this.count + this.now;
   }
   /** Position of the left edge of a column; add 0.5 for its middle. */
@@ -3159,7 +3160,8 @@ var Timeline = class {
   }
   /** Index of the column at a position, negative over the current weather. */
   indexAt(position) {
-    return Math.floor(this.offset(position));
+    const index = Math.floor(this.offset(position));
+    return this.hasCurrent ? index : Math.max(0, index);
   }
   /** How much of the sky the clouds cover at a position. */
   cloudsAt(position) {
@@ -3206,6 +3208,7 @@ var DayTimeline = class extends Timeline {
     this.time = time;
   }
   sunMinutes(position, sun) {
+    if (!this.hasCurrent) return DAYLIGHT;
     const now = Math.min(DAYLIGHT, sun.minutes(this.time));
     return now + (DAYLIGHT - now) * clamp(this.offset(position) + 1, 0, 1);
   }
@@ -3267,7 +3270,7 @@ var SEVERE_LAYERS = ["storm", "dust", "gusts", "rainfall downpour"];
 function weatherLayer(timeline, current, className, weight, content = "<i></i>") {
   const weights = timeline.items.map((item) => weight(item.condition));
   const at = (index) => weights[clamp(index, 0, weights.length - 1)];
-  const now = weight(current);
+  const now = timeline.hasCurrent ? weight(current) : weights[0];
   if (!now && !weights.some(Boolean)) return "";
   const stops = weights.map((_, i) => {
     const smooth = timeline instanceof DayTimeline ? at(i) : (at(i - 2) + 2 * at(i - 1) + 3 * at(i) + 2 * at(i + 1) + at(i + 2)) / 9;
@@ -3464,22 +3467,27 @@ function curve(points) {
   return path;
 }
 var landscape = (layers, line2 = "") => `<svg class="land" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${layers.join("")}${line2}</svg>`;
-function land(timeline, heights, showLand, showLine, fromEdge) {
+function land(timeline, heights, showLand, showLine) {
   const ridge = (layer) => heights.map((height, index) => [
     timeline.column(index + 0.5) * 10,
     MIDDLE + (height - MIDDLE) * (1 - layer * 0.22) + layer * 7
   ]);
+  const start = (points, layer) => {
+    if (!timeline.hasCurrent) return [[0, points[0][1]]];
+    const plain = Math.max(70 + layer * 6, points[0][1] + 2);
+    return [
+      [0, 72 + layer * 6],
+      [timeline.now / timeline.columns * 500, plain]
+    ];
+  };
+  const end2 = (points) => [1e3, points.at(-1)[1]];
   const layers = [0, 1, 2, 3].map((layer) => {
     const points = ridge(layer);
-    const plain = [
-      timeline.now / timeline.columns * 500,
-      Math.max(70 + layer * 6, points[0][1] + 2)
-    ];
-    const path = curve([[0, 72 + layer * 6], plain, ...points, [1e3, points.at(-1)[1]]]);
+    const path = curve([...start(points, layer), ...points, end2(points)]);
     return `<path class="layer${layer}" d="${path}L1000 101L0 101Z"/>`;
   });
   const top = ridge(0);
-  const line2 = showLine ? `<path class="ridge" d="${curve([...fromEdge ? [[0, top[0][1]]] : [], ...top, [1e3, top.at(-1)[1]]])}"/>` : "";
+  const line2 = showLine ? `<path class="ridge" d="${curve([...timeline.hasCurrent ? [] : start(top, 0), ...top, end2(top)])}"/>` : "";
   return landscape(showLand ? layers : [], line2);
 }
 var flatLand = () => landscape(
@@ -3788,7 +3796,7 @@ function renderPanorama(location, forecasts, config, now = Date.now(), living = 
   return `<div class="scroll"><div class="panorama${landClass(config)}" style="min-width:${Math.round(timeline.columns * timeline.columnWidth)}px;--base:${base}px">
 <div class="sky"${fadeStyle(config)}>${skyGradients(timeline, sun)}${glow}${stars(timeline, sun, random, lights.moons)}${lights.html}
 ${weatherLayers(timeline, sun, condition, gusts(64, 9, random))}${snowflakes(timeline, random)}${hailstones(timeline, condition, random)}${lightning(timeline, random)}</div>
-${land(timeline, heights, !config.hide_land, showLine, noCurrent)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
+${land(timeline, heights, !config.hide_land, showLine)}${fadeFog(layer("fog", oneOf(["fog"]), FOG), config)}${overlay}
 <div class="hours${isDaily ? " daily" : ""}" style="left:${timeline.column(0).toFixed(2)}%">${columns.join("")}</div>
 ${current}</div></div>`;
 }

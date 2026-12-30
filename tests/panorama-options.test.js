@@ -224,6 +224,52 @@ test("without texts on the left the forecast starts at the edge", () => {
   assert.ok(left(render({ ...noCurrent, hours: 12, hide_wind: true })) < 4);
 });
 
+test("without the current weather the sky and the land on the left belong to the forecast", () => {
+  const names = ["name", "current_temperature", "condition", "short_forecast", "alert"];
+  const config = Object.fromEntries(names.map((name) => [`hide_${name}`, true]));
+  const paths = (html) =>
+    ["layer0", "ridge"].map(
+      (name) => html.match(new RegExp(`class="${name}" d="(M[^C]+C[^C]+)`))[1],
+    );
+  const conditions = ["sunny", "snowy", "hail"];
+  for (const type of ["hourly", "daily"]) {
+    // The first temperature is the highest one, then the lowest.
+    for (const sign of [1, -1]) {
+      const items = (i) => ({ temperature: sign * -i });
+      const html = render(
+        { ...config, forecast_type: type, hours: 12, days: 7 },
+        { hours: hourly(12, items), days: daily(7, items) },
+      );
+      const [land, line] = paths(html);
+      assert.equal(land, line, "the line lies on the land");
+    }
+    const show = (condition, current, extra) =>
+      render(
+        { ...extra, forecast_type: type, hours: 12, days: 7, hide_row_names: true },
+        {
+          hass: withState(createHass(), WEATHER, current),
+          hours: hourly(12, () => ({ condition })),
+          days: daily(7, () => ({ condition })),
+        },
+      );
+    // The present weather is not drawn when it isn't shown.
+    for (const condition of conditions) {
+      assert.equal(show(condition, "hail", config), show(condition, "fog", config));
+    }
+    assert.notEqual(show("sunny", "hail", {}), show("sunny", "fog", {}));
+    const snow = show("snowy", "sunny", config);
+    const first = Math.min(...[...snow.matchAll(/<b style="left:([\d.]+)%/g)].map(([, x]) => x));
+    assert.ok(first < 1, "it snows up to the edge");
+  }
+  const night = (extra) =>
+    render({ ...DAILY, ...extra }, { now: Date.parse("2026-12-18T22:00:00Z") });
+  const noon = (extra) =>
+    render({ ...DAILY, ...extra }, { now: Date.parse("2026-12-18T11:00:00Z") });
+  const sky = (html) => html.match(/class="sky"[^>]*>.*?<\/div>/s)[0];
+  assert.equal(sky(night(config)), sky(noon(config)), "the days have daylight");
+  assert.notEqual(sky(night({})), sky(noon({})));
+});
+
 test("day names move down when there are no bars under them", () => {
   assert.match(render({}), /class="day" .*?\+ 57px/);
   assert.match(render({ hide_precipitation: true }), /class="day" .*?\+ 2px/);
