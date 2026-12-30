@@ -104,6 +104,7 @@ A kártya elemei egyenként kikapcsolhatók, a szerkesztőben vagy YAML-ben a `t
 | `hide_wind_description` | A szél leírása | óránkénti |
 | `hide_sun` | Napkelte és napnyugta ideje | óránkénti |
 | `hide_day_names` | A napok neve éjfélnél | óránkénti |
+| `hide_row_names` | A sorok felirata bal oldalt, például „legalacsonyabb”. Ha az aktuális időjárás minden eleme is rejtett, a grafikon a kártya bal szélén kezdődik | óránkénti, napi |
 
 Például napi előrejelzés egy hétre, figyelmeztetés nélkül:
 

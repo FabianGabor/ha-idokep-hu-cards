@@ -247,6 +247,21 @@ for (const [language, type] of [
   });
 }
 
+for (const type of ["hourly", "daily"]) {
+  test(`the first ${type} texts are not cut without anything on the left`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const hidden = "name current_temperature condition short_forecast alert row_names".split(" ");
+    const config = Object.fromEntries(hidden.map((name) => [`hide_${name}`, true]));
+    await show(page, "panorama", { ...config, forecast_type: type });
+    const card = await page.locator(".panorama").boundingBox();
+    const first = page.locator(".hour").first();
+    expect((await first.boundingBox()).x - card.x).toBeLessThan(20);
+    for (const text of await first.locator(".degrees, .time, .chance span, .low").all()) {
+      expect((await text.boundingBox()).x).toBeGreaterThanOrEqual(card.x);
+    }
+  });
+}
+
 test("bars don't cover the temperatures in a low card", async ({ page }) => {
   await show(page, "panorama", { forecast_type: "daily" });
   await page.evaluate(() => {

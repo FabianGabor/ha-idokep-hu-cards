@@ -56,6 +56,7 @@ const HU = {
   "form.hide_sun": "Napkelte és napnyugta elrejtése",
   "form.hide_day_names": "Napok nevének elrejtése",
   "form.hide_times": "Órák vagy dátumok elrejtése",
+  "form.hide_row_names": "Sorok feliratának elrejtése",
   "form.items": "Megjelenített adatok",
   "form.hide_levels": "Figyelmeztetési szintek elrejtése",
   "form.hide_types": "Riasztástípusok elrejtése",
@@ -76,6 +77,7 @@ const HU = {
   "helper.hide_temperature": "Csak óránkénti és napi előrejelzésnél",
   "helper.hide_precipitation": "Csak óránkénti és napi előrejelzésnél",
   "helper.hide_times": "Csak óránkénti és napi előrejelzésnél",
+  "helper.hide_row_names": "Csak óránkénti és napi előrejelzésnél",
   "helper.min_height":
     "Mindegyik módban. 0 esetén a kártya a rendelkezésre álló helyet tölti ki, üresen hagyva az alapértelmezett magasság marad",
   "helper.fade_start":
@@ -234,6 +236,7 @@ const EN = {
   "form.hide_sun": "Hide sunrise and sunset",
   "form.hide_day_names": "Hide names of the days",
   "form.hide_times": "Hide hours or dates",
+  "form.hide_row_names": "Hide names of the rows",
   "form.items": "Displayed data",
   "form.hide_levels": "Hide alert levels",
   "form.hide_types": "Hide alert types",
@@ -254,6 +257,7 @@ const EN = {
   "helper.hide_temperature": "Only in the hourly and the daily forecast",
   "helper.hide_precipitation": "Only in the hourly and the daily forecast",
   "helper.hide_times": "Only in the hourly and the daily forecast",
+  "helper.hide_row_names": "Only in the hourly and the daily forecast",
   "helper.min_height":
     "In every mode. With 0 the card fills the space it is given; leave empty for the default height",
   "helper.fade_start":
