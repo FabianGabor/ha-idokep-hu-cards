@@ -750,6 +750,20 @@ test("several locations show their alert or their weather", () => {
   assert.match(html, /class="alert orange">Narancs figyelmeztetés/);
 });
 
+test("every moon in a forecast has the real surface and a mask of its own", () => {
+  const clear = hourly(36, () => ({ condition: "clear-night" }));
+  const html = panorama(createHass(), clear);
+  assert.equal(count(html, 'href="data:image/webp;base64,'), 2);
+  const ids = [...html.matchAll(/<mask id="([^"]+)"/g)].map(([, id]) => id);
+  assert.equal(new Set(ids).size, 2);
+  for (const id of ids) {
+    assert.ok(html.includes(`<g mask="url(#${id})">`));
+    assert.ok(
+      html.includes(`<filter id="${id}-soft">`) && html.includes(`filter="url(#${id}-soft)"`),
+    );
+  }
+});
+
 test("a partly cloudy place has a moon when the integration says it is night", () => {
   const config = { entities: [WEATHER] };
   const iconOf = (card) => markup(card).match(/icon="mdi:([\w-]+)"/)[1];

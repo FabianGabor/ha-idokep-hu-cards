@@ -718,6 +718,43 @@ test("the moon has seas, and its size follows the configuration", async ({ page 
   ignoreDriver();
 });
 
+test("the waning moon of a forecast has seas on its lit left side and no disc on the right", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-30T21:00:00+01:00"));
+  await page.reload();
+  await page.waitForFunction(() => globalThis.ready);
+  await showBehind(page, 400, 400, {
+    ...BACKGROUND,
+    forecast_type: "hourly",
+    hours: 12,
+    moon_size: 200,
+    hide_row_names: true,
+  });
+  await page.evaluate(() => {
+    const hours = globalThis.hourly().map((hour) => ({ ...hour, condition: "clear-night" }));
+    globalThis.card.hass.connection.send("hourly", hours);
+  });
+  const moon = page.locator(".moon").first();
+  await expect(moon).toBeVisible();
+  const box = await page.locator("#box").boundingBox();
+  const { x, y, width, height } = await moon.boundingBox();
+  const range = async (from) => {
+    const points = Array.from({ length: 60 }, (_, i) => [
+      Math.round(x - box.x + width * (from + 0.02 * (i % 12))),
+      Math.round(y - box.y + height * (0.4 + 0.04 * Math.floor(i / 12))),
+    ]);
+    const light = (await colorsOf(page, points)).map(
+      (color) => (color[0] + color[1] + color[2]) / 3,
+    );
+    return { min: Math.min(...light), max: Math.max(...light) };
+  };
+  const [lit, dark] = [await range(0.12), await range(0.66)];
+  expect(lit.max - lit.min).toBeGreaterThan(40);
+  expect(lit.max).toBeGreaterThan(dark.max * 2);
+  expect(dark.max - dark.min).toBeLessThan(25);
+});
+
 test("Sirius is where it should be at midnight at the new year", async ({ page }) => {
   const time = "2027-01-01T00:00:00+01:00";
   await page.clock.setFixedTime(new Date(time));

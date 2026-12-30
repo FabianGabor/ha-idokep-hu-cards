@@ -28,6 +28,7 @@ import {
 } from "./html.js";
 import { pageText } from "./i18n.js";
 import { supportsForecast } from "./location.js";
+import { MOON_SURFACE } from "./sky-moon.js";
 import { hasScene, sceneOf } from "./sky-scenes.js";
 import { LivingSky } from "./sky.js";
 import { bolt, gusts, iceCube, WEATHER_STYLES } from "./weather.js";
@@ -395,7 +396,7 @@ function stars(timeline, sun, random, moons) {
     if (opacity > 0.08) html += dot(x, y, opacity, size);
   }
   return moons.reduce((content, position) => {
-    const mask = `radial-gradient(circle at ${position.toFixed(2)}% 19%,transparent 28px,#000 29px)`;
+    const mask = `radial-gradient(circle at ${position.toFixed(2)}% 19%,transparent calc(29px * var(--moon-size, 1)),#000 calc(30px * var(--moon-size, 1)))`;
     return `<div class="stars" style="-webkit-mask-image:${mask};mask-image:${mask}">${content}</div>`;
   }, html);
 }
@@ -448,13 +449,21 @@ function moonPhase(time) {
   return ((((time - newMoon) / DAY / lunation) % 1) + 1) % 1;
 }
 
+/**
+ * The moon with its real surface. Its dark side is as dark as the sky around it, so only the
+ * lit part is drawn, and the edge between them is soft.
+ */
 function moon(time, position, opacity) {
   const phase = moonPhase(time);
   const cosine = Math.cos(2 * Math.PI * phase);
   const waxing = phase < 0.5;
   const radius = 24;
   const lit = `M0 ${-radius}A${radius} ${radius} 0 0 ${waxing ? 1 : 0} 0 ${radius}A${Math.abs(radius * cosine).toFixed(2)} ${radius} 0 0 ${cosine > 0 === waxing ? 0 : 1} 0 ${-radius}Z`;
-  return `<svg class="moon" viewBox="-26 -26 52 52" style="left:${position.toFixed(2)}%;opacity:${opacity.toFixed(2)}"><circle r="${radius}" fill-opacity=".16"/><path d="${lit}"/></svg>`;
+  const left = position.toFixed(2);
+  // There can be a moon for every night.
+  const id = `moon-${left.replace(".", "-")}`;
+  // The disc is a bit smaller than the lit part, so its outer edge stays sharp.
+  return `<svg class="moon" viewBox="-23 -23 46 46" style="left:${left}%;opacity:${opacity.toFixed(2)}"><filter id="${id}-soft"><feGaussianBlur stdDeviation="1"/></filter><mask id="${id}" maskUnits="userSpaceOnUse" x="-23" y="-23" width="46" height="46"><path d="${lit}" filter="url(#${id}-soft)"/></mask><g mask="url(#${id})"><image x="-22" y="-22" width="44" height="44" href="${MOON_SURFACE}"/></g></svg>`;
 }
 
 const sunDisc = (position, height, clouds) =>
@@ -1349,7 +1358,9 @@ ha-card { min-height: var(--panorama-min-height, 440px); --texture: url("data:im
 .sun::before { content: ""; position: absolute; inset: calc(-200px * var(--sun-size, 1)); border-radius: 50%; background: radial-gradient(closest-side, transparent calc(var(--size) / 2 - 1px), rgba(255,226,150,.4) calc(var(--size) / 2), rgba(255,226,150,.27) 38%, rgba(255,226,150,.1) 65%, rgba(255,226,150,.03) 84%, transparent); }
 .current .sky .sun { --size: calc(clamp(48px, 26cqh, 92px) * var(--sun-size, 1)); }
 .sky .sun.veiled { background: rgba(255,250,235,.55); filter: blur(16px); }
-.moon { position: absolute; --size: calc(62px * var(--moon-size, 1)); top: 19%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); fill: #f3efdf; filter: drop-shadow(0 0 16px rgba(243,239,223,.55)); }
+.moon { position: absolute; --size: calc(62px * var(--moon-size, 1)); top: 19%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); filter: drop-shadow(0 0 12px rgba(200,215,250,.5)); }
+.moon path { fill: #fff; }
+.moon image { clip-path: circle(50%); filter: brightness(.92) contrast(1.4) sepia(.15); }
 .shade { opacity: .62; }
 .clouds .puffs { inset: -4%; opacity: .8; -webkit-mask: var(--texture) 0 0 / 900px 420px; mask: var(--texture) 0 0 / 900px 420px; }
 .rainfall > i { background: repeating-linear-gradient(102deg, transparent 0 11px, rgba(225,240,248,.42) 11px 12px, transparent 12px 23px); -webkit-mask-image: linear-gradient(transparent 22%, #000 45%); mask-image: linear-gradient(transparent 22%, #000 45%); }
