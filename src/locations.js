@@ -5,14 +5,18 @@ import { degrees, escapeHtml, icon, isNumber, opens, weatherIcon } from "./html.
 import { pageText } from "./i18n.js";
 import { weatherEntities } from "./location.js";
 
+/** The icon that the integration gives a partly cloudy sky at night: it has no own condition. */
+const CLOUDY_NIGHT = "weather-night-partly-cloudy";
+
 export function renderPlace(location) {
   const { weather } = location;
   const condition = location.state(weather);
+  const night = location.attribute(weather, "icon") === `mdi:${CLOUDY_NIGHT}`;
   const temperature = location.attribute(weather, "temperature");
   const alert = location.alert;
   const text = alert?.active ? alert.text : (location.formatted(weather) ?? "");
   const measured = location.formatted(location.sensor("measured_temperature"));
-  return `<div class="place"${opens(weather)}>${icon(weatherIcon(condition))}
+  return `<div class="place"${opens(weather)}>${icon(night ? CLOUDY_NIGHT : weatherIcon(condition))}
 <b>${isNumber(temperature) ? degrees(temperature) : "–"}</b>
 <div><strong>${escapeHtml(location.name)}</strong><span${alert?.active ? ` class="alert ${alert.level ?? ""}"` : ""}>${escapeHtml(text)}</span>${measured === null ? "" : `<span>${escapeHtml(location.t("station.at", { value: measured }))}</span>`}</div></div>`;
 }
