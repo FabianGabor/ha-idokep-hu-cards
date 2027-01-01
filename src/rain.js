@@ -9,6 +9,8 @@ const MINUTE = 6e4;
 /** The scale has no unit; a full bar is at least this much. */
 const MIN_SCALE = 100;
 const MARKS = [10, 20, 30, 40, 50];
+/** "No rain" needs this many minutes, reaching this far ahead. */
+const DRY_MINUTES = 50;
 
 /**
  * @param {Location} location
@@ -27,6 +29,9 @@ export function renderRain(location, now) {
   if ((state !== "on" && state !== "off") || !minutes.length) return empty("rain.unknown");
   const first = minutes.find(({ value }) => value > 0);
   if (!first) {
+    const covered =
+      minutes.length >= DRY_MINUTES && minutes.at(-1).time >= now + DRY_MINUTES * MINUTE;
+    if (!covered) return empty("rain.unknown");
     return `<div class="rain"${opens(entity)}><p>${escapeHtml(location.t("rain.none"))}</p></div>`;
   }
   const text =
@@ -56,6 +61,25 @@ export class SkyscapeRainCard extends SkyscapeCard {
 
   static getConfigForm() {
     return configForm([ENTITY_FIELD, ...TITLE_FIELDS], ["entity", "title"]);
+  }
+
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  _clock;
+
+  _update() {
+    super._update();
+    // The bars move with the time, not only with the entity.
+    if (this.isConnected && this._config && !this._clock) {
+      this._clock = setInterval(() => this._render(), MINUTE);
+      // Node would wait for it at the end of the tests; browsers have no such thing.
+      /** @type {{ unref?: () => void }} */ (this._clock).unref?.();
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearInterval(this._clock);
+    this._clock = undefined;
   }
 
   content() {

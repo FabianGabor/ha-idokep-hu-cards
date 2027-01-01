@@ -4183,6 +4183,7 @@ ${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%
 var MINUTE2 = 6e4;
 var MIN_SCALE = 100;
 var MARKS = [10, 20, 30, 40, 50];
+var DRY_MINUTES = 50;
 function renderRain(location, now) {
   const empty = (key) => `<div class="empty">${escapeHtml(location.t(key))}</div>`;
   const entity = location.binarySensor("rain_within_hour");
@@ -4193,6 +4194,8 @@ function renderRain(location, now) {
   if (state !== "on" && state !== "off" || !minutes.length) return empty("rain.unknown");
   const first = minutes.find(({ value }) => value > 0);
   if (!first) {
+    const covered = minutes.length >= DRY_MINUTES && minutes.at(-1).time >= now + DRY_MINUTES * MINUTE2;
+    if (!covered) return empty("rain.unknown");
     return `<div class="rain"${opens(entity)}><p>${escapeHtml(location.t("rain.none"))}</p></div>`;
   }
   const text = first.time <= now ? location.t("rain.now") : location.t("rain.from", { time: location.time(first.time) });
@@ -4211,6 +4214,20 @@ var SkyscapeRainCard = class extends SkyscapeCard {
   static cardSize = 4;
   static getConfigForm() {
     return configForm([ENTITY_FIELD, ...TITLE_FIELDS], ["entity", "title"]);
+  }
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  _clock;
+  _update() {
+    super._update();
+    if (this.isConnected && this._config && !this._clock) {
+      this._clock = setInterval(() => this._render(), MINUTE2);
+      this._clock.unref?.();
+    }
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearInterval(this._clock);
+    this._clock = void 0;
   }
   content() {
     return `<div class="body">${this._title()}${renderRain(this.location, Date.now())}</div>`;

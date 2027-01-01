@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import "./dom.js";
+import { connect, disconnect, markup } from "./dom.js";
 import { createHass, NOW, rain, WEATHER, withState } from "./hass.js";
 
+await import("../src/index.js");
 const { renderDay } = await import("../src/day.js");
 const { renderRain } = await import("../src/rain.js");
 const { Location } = await import("../src/location.js");
@@ -59,6 +60,8 @@ test("a very high value does not overflow the chart", () => {
 test("a dry hour is said only with its minutes", () => {
   const dry = rain(NOW).map((minute) => ({ ...minute, intensity: 0 }));
   assert.match(shower("off", dry), /Nem várható eső/);
+  assert.match(shower("off", dry.slice(0, 3)), /most nem elérhető/);
+  assert.match(shower("off", dry.slice(0, 49)), /most nem elérhető/);
   for (const html of [
     shower("unavailable", dry),
     shower("unknown", dry),
@@ -71,4 +74,18 @@ test("a dry hour is said only with its minutes", () => {
     assert.match(html, /most nem elérhető/);
   }
   assert.match(renderRain(without("binary_sensor.b3"), NOW), /nincs egyórás esőjelzés szenzor/);
+});
+
+test("the rain card moves on with the time, until it is removed", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: NOW });
+  const card = new (customElements.get("skyscape-rain-card"))();
+  card.setConfig({ type: "custom:skyscape-rain-card", entity: WEATHER });
+  card.hass = createHass();
+  connect(card);
+  assert.match(markup(card), /Várható eső kezdete/);
+  t.mock.timers.tick(15 * 6e4);
+  assert.match(markup(card), /Már most várható eső/);
+  disconnect(card);
+  t.mock.timers.tick(36e5);
+  assert.match(markup(card), /Már most várható eső/);
 });
