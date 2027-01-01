@@ -4183,18 +4183,19 @@ ${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%
 var MINUTE2 = 6e4;
 var MIN_SCALE = 100;
 var MARKS = [10, 20, 30, 40, 50];
-var DRY_MINUTES = 50;
+var DRY_WINDOW = 50 * MINUTE2;
+var MAX_STEP = 1.5 * MINUTE2;
 function renderRain(location, now) {
   const empty = (key) => `<div class="empty">${escapeHtml(location.t(key))}</div>`;
   const entity = location.binarySensor("rain_within_hour");
   if (!entity) return empty("rain.no_entity");
   const state = location.state(entity);
   const attribute = location.attribute(entity, "forecast");
-  const minutes = (Array.isArray(attribute) ? attribute : []).map((item) => ({ time: Date.parse(item?.datetime), value: item?.intensity })).filter(({ time, value }) => time > now - MINUTE2 && isNumber(value) && value >= 0);
+  const minutes = (Array.isArray(attribute) ? attribute : []).map((item) => ({ time: Date.parse(item?.datetime), value: item?.intensity })).filter(({ time, value }) => time > now - MINUTE2 && isNumber(value) && value >= 0).filter(({ time }) => time <= now + 60 * MINUTE2);
   if (state !== "on" && state !== "off" || !minutes.length) return empty("rain.unknown");
   const first = minutes.find(({ value }) => value > 0);
   if (!first) {
-    const covered = minutes.length >= DRY_MINUTES && minutes.at(-1).time >= now + DRY_MINUTES * MINUTE2;
+    const covered = minutes.at(-1).time >= now + DRY_WINDOW && minutes.every(({ time }, i) => time - (minutes[i - 1]?.time ?? now) <= MAX_STEP);
     if (!covered) return empty("rain.unknown");
     return `<div class="rain"${opens(entity)}><p>${escapeHtml(location.t("rain.none"))}</p></div>`;
   }

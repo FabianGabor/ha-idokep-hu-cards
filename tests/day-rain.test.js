@@ -62,6 +62,10 @@ test("a dry hour is said only with its minutes", () => {
   assert.match(shower("off", dry), /Nem várható eső/);
   assert.match(shower("off", dry.slice(0, 3)), /most nem elérhető/);
   assert.match(shower("off", dry.slice(0, 49)), /most nem elérhető/);
+  assert.match(shower("off", [...dry.slice(0, 20), ...dry.slice(30)]), /most nem elérhető/);
+  assert.match(shower("off", dry.slice(11)), /most nem elérhető/);
+  const later = { datetime: new Date(NOW + 61 * 6e4).toISOString(), intensity: 5 };
+  assert.match(shower("off", [...dry, later]), /Nem várható eső/);
   for (const html of [
     shower("unavailable", dry),
     shower("unknown", dry),

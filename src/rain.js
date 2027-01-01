@@ -9,8 +9,9 @@ const MINUTE = 6e4;
 /** The scale has no unit; a full bar is at least this much. */
 const MIN_SCALE = 100;
 const MARKS = [10, 20, 30, 40, 50];
-/** "No rain" needs this many minutes, reaching this far ahead. */
-const DRY_MINUTES = 50;
+/** "No rain" needs minutes this far ahead, with no longer step between two of them. */
+const DRY_WINDOW = 50 * MINUTE;
+const MAX_STEP = 1.5 * MINUTE;
 
 /**
  * @param {Location} location
@@ -24,13 +25,16 @@ export function renderRain(location, now) {
   const attribute = location.attribute(entity, "forecast");
   const minutes = (Array.isArray(attribute) ? attribute : [])
     .map((item) => ({ time: Date.parse(item?.datetime), value: item?.intensity }))
-    .filter(({ time, value }) => time > now - MINUTE && isNumber(value) && value >= 0);
+    .filter(({ time, value }) => time > now - MINUTE && isNumber(value) && value >= 0)
+    .filter(({ time }) => time <= now + 60 * MINUTE);
   // Never claim a dry hour without its minutes.
   if ((state !== "on" && state !== "off") || !minutes.length) return empty("rain.unknown");
   const first = minutes.find(({ value }) => value > 0);
   if (!first) {
+    // From now on, so that a gap at the start counts as well.
     const covered =
-      minutes.length >= DRY_MINUTES && minutes.at(-1).time >= now + DRY_MINUTES * MINUTE;
+      minutes.at(-1).time >= now + DRY_WINDOW &&
+      minutes.every(({ time }, i) => time - (minutes[i - 1]?.time ?? now) <= MAX_STEP);
     if (!covered) return empty("rain.unknown");
     return `<div class="rain"${opens(entity)}><p>${escapeHtml(location.t("rain.none"))}</p></div>`;
   }
