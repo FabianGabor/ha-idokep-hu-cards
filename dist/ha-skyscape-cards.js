@@ -49,6 +49,22 @@ var HU = {
   "summary.name": "Skyscape mai áttekintés",
   "summary.description": "Várható csapadék, időjárási jelenségek, a legközelebbi észlelés és a vihar esélye.",
   "summary.title": "Mai áttekintés",
+  "day.name": "Skyscape szöveges előrejelzés",
+  "day.description": "A nap előrejelzése szövegben, öltözködési tanáccsal.",
+  "day.title": "Mai előrejelzés",
+  "day.wear": "Mit vegyek fel?",
+  "day.no_entity": "Ehhez a helyszínhez nincs szöveges előrejelzés szenzor, vagy le van tiltva",
+  "day.unknown": "A szöveges előrejelzés most nem elérhető",
+  "rain.name": "Skyscape egyórás esőjelzés",
+  "rain.description": "Várható-e eső a következő órában, percről percre.",
+  "rain.title": "Eshet-e 1 órán belül?",
+  "rain.none": "Nem várható eső a következő órában",
+  "rain.now": "Már most várható eső",
+  "rain.from": "Várható eső kezdete: {time}",
+  "rain.minutes": "{count} p",
+  "rain.scale": "Az Időkép saját, mértékegység nélküli skálája",
+  "rain.no_entity": "Ehhez a helyszínhez nincs egyórás esőjelzés szenzor, vagy le van tiltva",
+  "rain.unknown": "Az egyórás esőjelzés most nem elérhető",
   "alerts.name": "Skyscape riasztások",
   "alerts.description": "Sárga, narancs és piros figyelmeztetések, valamint a riasztások típusonként.",
   "alerts.title": "Riasztások",
@@ -97,6 +113,7 @@ var HU = {
   "form.hide_levels": "Figyelmeztetési szintek elrejtése",
   "form.hide_types": "Riasztástípusok elrejtése",
   "form.only_active": "Csak az érvényben lévők",
+  "form.hide_dress": "Öltözködési tanács elrejtése",
   "form.station": "Állomás",
   "form.hide_stations": "Állomások listájának elrejtése",
   "helper.entity": "A helyszín időjárás entitása",
@@ -215,6 +232,22 @@ var EN = {
   "summary.name": "Skyscape today",
   "summary.description": "Expected precipitation, weather phenomena, the nearest observation and the chance of a storm.",
   "summary.title": "Today",
+  "day.name": "Skyscape written forecast",
+  "day.description": "The forecast of the day in words, with what to wear.",
+  "day.title": "Forecast of the day",
+  "day.wear": "What to wear?",
+  "day.no_entity": "This location has no written forecast sensor, or it is disabled",
+  "day.unknown": "The written forecast is not available now",
+  "rain.name": "Skyscape rain within an hour",
+  "rain.description": "Whether it will rain in the next hour, minute by minute.",
+  "rain.title": "Rain within an hour?",
+  "rain.none": "No rain is expected in the next hour",
+  "rain.now": "Rain is expected right now",
+  "rain.from": "Rain is expected from {time}",
+  "rain.minutes": "{count} min",
+  "rain.scale": "Időkép's own scale without a unit",
+  "rain.no_entity": "This location has no rain sensor for the next hour, or it is disabled",
+  "rain.unknown": "The rain of the next hour is not available now",
   "alerts.name": "Skyscape alerts",
   "alerts.description": "Yellow, orange and red alerts, and the level of each type.",
   "alerts.title": "Alerts",
@@ -263,6 +296,7 @@ var EN = {
   "form.hide_levels": "Hide alert levels",
   "form.hide_types": "Hide alert types",
   "form.only_active": "Only active ones",
+  "form.hide_dress": "Hide what to wear",
   "form.station": "Station",
   "form.hide_stations": "Hide list of stations",
   "helper.entity": "The weather entity of the location",
@@ -1197,6 +1231,47 @@ var SkyscapeDailyCard = class extends SkyscapeCard {
 .date { font-size: 15px; font-weight: 500; line-height: 1.25; }
 .weekday { font-size: 12px; line-height: 1.3; color: var(--soft); }
 .weekend .date, .weekend .weekday { font-weight: 700; color: var(--ink); }
+`;
+};
+
+// src/day.js
+function renderDay(location, config) {
+  const empty = (key) => `<div class="empty">${escapeHtml(location.t(key))}</div>`;
+  const entity = location.sensor("day_forecast");
+  if (!entity) return empty("day.no_entity");
+  const value = (name) => location.attribute(entity, name);
+  const available = location.stateObj(entity)?.state !== "unavailable";
+  const title = available ? value("title") : null;
+  const text = available ? value("text") : null;
+  if (!title && !text) return empty("day.unknown");
+  const image2 = String(value("dress_image") ?? "");
+  const dress = value("dress_title");
+  const picture = image2.startsWith("https://") ? `<img src="${escapeHtml(image2)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "";
+  const wear = !config.hide_dress && dress ? `<figure>${picture}<figcaption><strong>${escapeHtml(location.t("day.wear"))}</strong><span>${escapeHtml(dress)}</span></figcaption></figure>` : "";
+  const byline = [value("author"), value("updated")].filter(Boolean).join(" · ");
+  return `<div class="day"${opens(entity)}>${title ? `<h3>${escapeHtml(title)}</h3>` : ""}<div class="columns">${wear}${text ? `<p>${escapeHtml(text)}</p>` : ""}</div>${byline ? `<small>${escapeHtml(byline)}</small>` : ""}</div>`;
+}
+var SkyscapeDayCard = class extends SkyscapeCard {
+  static key = "day";
+  static cardSize = 5;
+  static getConfigForm() {
+    return configForm(
+      [ENTITY_FIELD, ...TITLE_FIELDS, { name: "hide_dress", selector: { boolean: {} } }],
+      ["entity", "title"]
+    );
+  }
+  content() {
+    return `<div class="body">${this._title()}${renderDay(this.location, this._config)}</div>`;
+  }
+  static styles = `
+h3 { margin: 0 0 12px; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+p { flex: 3 1 200px; margin: 0; line-height: 1.5; }
+figure { flex: 1 1 110px; max-width: 160px; margin: 0; text-align: center; }
+img { display: block; width: 100%; height: auto; margin-bottom: 6px; border-radius: 10px; }
+figcaption strong, figcaption span { display: block; font-size: 14px; line-height: 1.35; }
+figcaption span, small { color: var(--soft); }
+small { display: block; margin-top: 12px; font-size: 12px; }
 `;
 };
 
@@ -4104,6 +4179,53 @@ ${WEATHER_STYLES}.land { position: absolute; inset: 0; width: 100%; height: 100%
 `;
 };
 
+// src/rain.js
+var MINUTE2 = 6e4;
+var MIN_SCALE = 100;
+var MARKS = [10, 20, 30, 40, 50];
+function renderRain(location, now) {
+  const empty = (key) => `<div class="empty">${escapeHtml(location.t(key))}</div>`;
+  const entity = location.binarySensor("rain_within_hour");
+  if (!entity) return empty("rain.no_entity");
+  const state = location.state(entity);
+  const attribute = location.attribute(entity, "forecast");
+  const minutes = (Array.isArray(attribute) ? attribute : []).map((item) => ({ time: Date.parse(item?.datetime), value: item?.intensity })).filter(({ time, value }) => time > now - MINUTE2 && isNumber(value) && value >= 0);
+  if (state !== "on" && state !== "off" || !minutes.length) return empty("rain.unknown");
+  const first = minutes.find(({ value }) => value > 0);
+  if (!first) {
+    return `<div class="rain"${opens(entity)}><p>${escapeHtml(location.t("rain.none"))}</p></div>`;
+  }
+  const text = first.time <= now ? location.t("rain.now") : location.t("rain.from", { time: location.time(first.time) });
+  const scale = Math.max(MIN_SCALE, ...minutes.map(({ value }) => value));
+  const place = (time) => Math.max(0, time - now) / (60 * MINUTE2) * 100;
+  const bars = minutes.filter(({ time, value }) => value > 0 && place(time) < 100).map(
+    ({ time, value }) => `<i style="left:${place(time).toFixed(2)}%;height:${(value / scale * 100).toFixed(1)}%"></i>`
+  ).join("");
+  const marks = MARKS.map(
+    (mark) => `<span style="left:${mark / 60 * 100}%">${escapeHtml(location.t("rain.minutes", { count: mark }))}</span>`
+  ).join("");
+  return `<div class="rain"${opens(entity)}><p>${escapeHtml(text)}</p><div class="chart" role="img" aria-label="${escapeHtml(text)}">${bars}</div><div class="marks" aria-hidden="true">${marks}</div><small>${escapeHtml(location.t("rain.scale"))}</small></div>`;
+}
+var SkyscapeRainCard = class extends SkyscapeCard {
+  static key = "rain";
+  static cardSize = 4;
+  static getConfigForm() {
+    return configForm([ENTITY_FIELD, ...TITLE_FIELDS], ["entity", "title"]);
+  }
+  content() {
+    return `<div class="body">${this._title()}${renderRain(this.location, Date.now())}</div>`;
+  }
+  static styles = `
+p { margin: 0 0 12px; line-height: 1.4; }
+.rain:last-child p:last-child { margin-bottom: 0; }
+.chart { position: relative; height: 96px; border-bottom: 1px solid var(--line); }
+.chart i { position: absolute; bottom: 0; width: 1.3%; min-height: 2px; border-radius: 2px 2px 0 0; background: var(--rain); }
+.marks { position: relative; height: 18px; margin-top: 4px; font-size: 12px; color: var(--soft); }
+.marks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+small { display: block; margin-top: 8px; font-size: 12px; color: var(--soft); }
+`;
+};
+
 // src/stations.js
 var MISSING2 = "–";
 var STATION_KEYS = {
@@ -4344,6 +4466,8 @@ var CARDS = [
   [SkyscapePanoramaCard, panoramaConfig],
   [SkyscapeDailyCard, dailyConfig],
   [SkyscapeSummaryCard, locationOf((entry) => isWeather2(entry) || isSummary(entry))],
+  [SkyscapeDayCard, locationOf(hasKey(/^day_forecast$/))],
+  [SkyscapeRainCard, locationOf(hasKey(/^rain_within_hour$/))],
   [SkyscapeAlertsCard, locationOf(hasKey(/^(alert_.*|weather_alert)$/))],
   [SkyscapeStationsCard, stationConfig],
   [SkyscapeLocationsCard, () => null]

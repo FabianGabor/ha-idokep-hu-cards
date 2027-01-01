@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { starView } from "../../src/sky-stars.js";
 
-const KEYS = ["panorama", "daily", "summary", "alerts", "stations", "locations"];
+const KEYS = ["panorama", "daily", "summary", "day", "rain", "alerts", "stations", "locations"];
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const TYPES = { html: "text/html", js: "text/javascript" };
 

@@ -2,10 +2,12 @@
 
 import { SkyscapeAlertsCard } from "./alerts.js";
 import { SkyscapeDailyCard } from "./daily.js";
+import { SkyscapeDayCard } from "./day.js";
 import { pageText } from "./i18n.js";
 import { SkyscapeLocationsCard } from "./locations.js";
 import { isIdokep, supportsForecast, weatherOf } from "./location.js";
 import { bestForecast, SkyscapePanoramaCard } from "./panorama.js";
+import { SkyscapeRainCard } from "./rain.js";
 import { SkyscapeStationsCard } from "./stations.js";
 import { SkyscapeSummaryCard } from "./summary.js";
 
@@ -50,6 +52,8 @@ const CARDS = [
   [SkyscapePanoramaCard, panoramaConfig],
   [SkyscapeDailyCard, dailyConfig],
   [SkyscapeSummaryCard, locationOf((entry) => isWeather(entry) || isSummary(entry))],
+  [SkyscapeDayCard, locationOf(hasKey(/^day_forecast$/))],
+  [SkyscapeRainCard, locationOf(hasKey(/^rain_within_hour$/))],
   [SkyscapeAlertsCard, locationOf(hasKey(/^(alert_.*|weather_alert)$/))],
   [SkyscapeStationsCard, stationConfig],
   [SkyscapeLocationsCard, () => null],

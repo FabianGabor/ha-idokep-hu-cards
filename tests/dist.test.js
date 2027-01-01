@@ -39,8 +39,10 @@ test("next to the cards of an older integration nothing is defined or listed twi
     "other-card",
     "skyscape-alerts-card",
     "skyscape-daily-card",
+    "skyscape-day-card",
     "skyscape-locations-card",
     "skyscape-panorama-card",
+    "skyscape-rain-card",
     "skyscape-stations-card",
     "skyscape-summary-card",
   ]);

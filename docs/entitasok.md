@@ -43,6 +43,7 @@ A `wind_description` és a `precipitation` attribútum nem része a Home Assista
 | `condition_hu` | | panoráma | a Home Assistant szövege látszik |
 | `short_forecast` | | panoráma | kimarad |
 | `sunrise`, `sunset` | | panoráma | a `sun.sun` entitás; ha az sincs, nincs éjszaka, nap és hold; a `current` mód `clear-night` állapotnál éjszakai eget mutat |
+| `day_forecast` | `title`, `text`, `author`, `updated`, `dress_title`, `dress_image` | szöveges előrejelzés | üzenet |
 | `next_phenomenon` | `phenomena`: `date`, `type`, `description` | napi előrejelzés | nincsenek jelenségek |
 | `phenomenon_today`, `phenomenon_tomorrow` | | mai áttekintés | üzenet |
 | `nearest_observation` | `place`, `distance`, `description`, `temperature` | mai áttekintés | üzenet |
@@ -56,6 +57,7 @@ A `wind_description` és a `precipitation` attribútum nem része a Home Assista
 | `weather_alert` | `alerts`: `level`, `description` | panoráma, helyszínek, riasztások | nincs figyelmeztetés a kártyán; a riasztások kártya a szintekből dolgozik |
 | `alert_yellow`, `alert_orange`, `alert_red` | `alerts`: `description` | riasztások | „–”; ha egyetlen riasztásszenzor sincs, üzenet |
 | `storm_expected_1h` | | mai áttekintés | üzenet |
+| `rain_within_hour` | `forecast`: `datetime`, `intensity` | egyórás esőjelzés | üzenet |
 
 ## Az állomások eszközeinek szenzorai
 

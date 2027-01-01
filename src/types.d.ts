@@ -92,6 +92,7 @@ export interface CardConfig {
   hide_levels?: boolean;
   hide_types?: boolean;
   only_active?: boolean;
+  hide_dress?: boolean;
   station?: string;
   hide_stations?: boolean;
 }

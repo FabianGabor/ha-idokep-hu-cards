@@ -29,6 +29,14 @@ export function hourly(count = 36, change = () => ({})) {
   }));
 }
 
+/** An hour of rain from `start`: dry for ten minutes, then a shower. */
+export function rain(start) {
+  return Array.from({ length: 60 }, (_, index) => ({
+    datetime: new Date(start + index * 6e4).toISOString(),
+    intensity: index < 10 || index > 40 ? 0 : 20 + index,
+  }));
+}
+
 export function daily(count = 30, change = () => ({})) {
   return Array.from({ length: count }, (_, index) => ({
     datetime: new Date(Date.UTC(2026, 11, 18 + index)).toISOString().slice(0, 10),
@@ -120,6 +128,14 @@ export function createHass({ stations = 0, language = "hu", platform = "idokep_h
     description: "borult",
     temperature: 1.5,
   });
+  add("sensor.a8", "Esős nap", "day_forecast", {
+    title: "Esős nap",
+    text: "Eső várható.",
+    author: "Időkép",
+    updated: "ma 08:20",
+    dress_title: "Esernyővel",
+  });
+  add("binary_sensor.b3", "on", "rain_within_hour", { forecast: rain(NOW) });
   add("binary_sensor.b1", "off", "storm_expected_1h");
   add("binary_sensor.b2", "off", "weather_alert", { alerts: [] });
   for (const level of ["yellow", "orange", "red"]) {

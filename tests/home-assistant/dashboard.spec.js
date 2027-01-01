@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-const KEYS = ["panorama", "daily", "summary", "alerts", "stations", "locations"];
+const KEYS = ["panorama", "daily", "summary", "day", "rain", "alerts", "stations", "locations"];
 const WEATHER = "weather.idokep_budapest";
 const NAMES = {
   panorama: "Skyscape panoráma",
   daily: "Skyscape napi előrejelzés",
   summary: "Skyscape mai áttekintés",
   alerts: "Skyscape riasztások",
+  day: "Skyscape szöveges előrejelzés",
+  rain: "Skyscape egyórás esőjelzés",
   stations: "Skyscape időjárás-állomások",
   locations: "Skyscape helyszínek",
 };
@@ -44,6 +46,8 @@ test("every card shows the data of the integration", async ({ page }) => {
     panorama: "Sárga figyelmeztetés sűrű ködre",
     daily: "A következő 30 nap",
     summary: "Szeles nap",
+    day: "Esernyővel",
+    rain: "Már most várható eső",
     alerts: "1 érvényben",
     stations: "ezt mutatja",
     locations: "4,8 °C az állomáson mérve",

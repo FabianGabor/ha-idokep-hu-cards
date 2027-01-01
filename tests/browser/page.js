@@ -40,6 +40,9 @@ function createHass(options) {
   // Sunrise and sunset of today, whatever the time is.
   hass = data.withState(hass, "sensor.a1", new Date(new Date().setHours(7, 30, 0)).toISOString());
   hass = data.withState(hass, "sensor.a2", new Date(new Date().setHours(16, 1, 0)).toISOString());
+  hass = data.withState(hass, "binary_sensor.b3", "on", {
+    forecast: data.rain(Date.now()),
+  });
   const red = { alerts: [{ level: "red", description: "Piros figyelmeztetés viharos szélre" }] };
   hass = data.withState(hass, "binary_sensor.b2", "on", red);
   hass = data.withState(hass, "binary_sensor.level_red", "on", red);

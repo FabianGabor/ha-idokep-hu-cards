@@ -55,6 +55,16 @@ async def async_setup_entry(_hass, entry, async_add_entities):
     sensors = [
         TestSensor(entry, "condition_hu", "Erősen felhős"),
         TestSensor(entry, "short_forecast", "Nem várható front"),
+        TestSensor(
+            entry,
+            "day_forecast",
+            "Esős nap",
+            attributes={
+                "title": "Esős nap",
+                "text": "Eső várható.",
+                "dress_title": "Esernyővel",
+            },
+        ),
         TestSensor(entry, "sunrise", today.replace(hour=7), kind=timestamp),
         TestSensor(entry, "sunset", today.replace(hour=16), kind=timestamp),
         TestSensor(entry, "phenomenon_today", "Köd"),
