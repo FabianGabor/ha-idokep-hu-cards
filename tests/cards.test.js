@@ -15,9 +15,16 @@ const { renderStations } = await import(`${SRC}/stations.js`);
 const { renderSummary } = await import(`${SRC}/summary.js`);
 await import(`${SRC}/index.js`);
 
-const TYPES = ["panorama", "daily", "summary", "alerts", "stations", "locations"].map(
-  (key) => `skyscape-${key}-card`,
-);
+const TYPES = [
+  "panorama",
+  "daily",
+  "summary",
+  "day",
+  "rain",
+  "alerts",
+  "stations",
+  "locations",
+].map((key) => `skyscape-${key}-card`);
 const entryOf = (type) => globalThis.customCards.find((card) => card.type === type);
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 const count = (html, text) => html.split(text).length - 1;

@@ -22,7 +22,7 @@ const translations = () => ({
 });
 
 test("every entity of the test data is documented", () => {
-  assert.ok(documented.sensor.length > 30 && documented.binary_sensor.length === 5);
+  assert.ok(documented.sensor.length > 30 && documented.binary_sensor.length === 6);
   for (const { entity_id: id, translation_key: key } of Object.values(
     createHass({ stations: 2 }).entities,
   )) {
@@ -35,7 +35,7 @@ test("a key that disappears from the integration is reported", () => {
   assert.deepEqual(missingKeys(changed), []);
   delete changed.entity.sensor.alert_fog;
   delete changed.entity.binary_sensor;
-  assert.equal(missingKeys(changed).length, 6);
+  assert.equal(missingKeys(changed).length, 7);
   assert.ok(missingKeys(changed).includes("sensor.alert_fog"));
   assert.throws(() => documentedKeys("# Empty"), /Missing section/);
 });

@@ -190,6 +190,23 @@ A hold felszíne a Clementine holdszonda felvételeiből készült, közkincs [U
 | `entity` | A helyszín `weather` entitása | kötelező |
 | `items` | A megjelenített adatok és a sorrendjük: `precipitation`, `phenomenon_today`, `phenomenon_tomorrow`, `observation`, `storm` | mindegyik |
 
+### Skyscape szöveges előrejelzés
+
+`custom:skyscape-day-card`: az Időkép napi előrejelzése szövegben, a „Mit vegyek fel?” tanáccsal.
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entity` | A helyszín `weather` entitása | kötelező |
+| `hide_dress` | Öltözködési tanács elrejtése | `false` |
+
+### Skyscape egyórás esőjelzés
+
+`custom:skyscape-rain-card`: várható-e eső a településen a következő órában, percről percre. Az oszlopok magassága az Időkép saját, mértékegység nélküli skálája, nem mm.
+
+| Beállítás | Leírás | Alapérték |
+|---|---|---|
+| `entity` | A helyszín `weather` entitása | kötelező |
+
 ### Skyscape riasztások
 
 `custom:skyscape-alerts-card`: sárga, narancs és piros figyelmeztetések, és a riasztások típusonként.

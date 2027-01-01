@@ -1,6 +1,9 @@
 """Alerts and storms."""
 
+from datetime import timedelta
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.util import dt as dt_util
 
 from .entity import TestEntity
 
@@ -19,6 +22,11 @@ class TestBinarySensor(TestEntity, BinarySensorEntity):
 
 async def async_setup_entry(_hass, entry, async_add_entities):
     """Add the entities."""
+    now = dt_util.utcnow()
+    rain = [
+        {"datetime": (now + timedelta(minutes=i)).isoformat(), "intensity": 30}
+        for i in range(60)
+    ]
     async_add_entities(
         [
             TestBinarySensor(entry, "weather_alert", True, {"alerts": [ALERT]}),
@@ -26,5 +34,6 @@ async def async_setup_entry(_hass, entry, async_add_entities):
             TestBinarySensor(entry, "alert_orange", False, {"alerts": []}),
             TestBinarySensor(entry, "alert_red", False, {"alerts": []}),
             TestBinarySensor(entry, "storm_expected_1h", False),
+            TestBinarySensor(entry, "rain_within_hour", True, {"forecast": rain}),
         ]
     )
